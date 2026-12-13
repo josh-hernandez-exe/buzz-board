@@ -5,6 +5,8 @@ import { cn } from "@/app/_lib/utils";
 import { buttonVariants } from "@/app/_components/ui/button";
 import { HeaderMenu } from "@/app/_components/client/HeaderMenu";
 import { ThemeToggle } from "@/app/_components/client/ThemeToggle";
+import { LogoMark } from "@/app/_components/server/LogoMark";
+import type { LogoVariant } from "@/utils/logo/logo";
 
 /**
  * Page-level building blocks. Pages compose these instead of repeating
@@ -20,8 +22,18 @@ const WIDTH = {
   full: "max-w-7xl",
 } as const;
 
-/** The brand wordmark: a buzzer dot and the name. */
-export function Wordmark({ className }: { className?: string }) {
+/**
+ * The brand wordmark: the logo mark and the name. The mark scales with the
+ * text; `mark="none"` gives the name alone (for a hero that shows a larger
+ * `LogoMark` above it).
+ */
+export function Wordmark({
+  className,
+  mark = "compact",
+}: {
+  className?: string;
+  mark?: LogoVariant | "none";
+}) {
   return (
     <span
       className={cn(
@@ -29,10 +41,9 @@ export function Wordmark({ className }: { className?: string }) {
         className,
       )}
     >
-      <span
-        aria-hidden
-        className="bg-primary ring-primary/30 inline-block size-[0.8em] rounded-full ring-4"
-      />
+      {mark !== "none" && (
+        <LogoMark variant={mark} className="size-[1.4em]" />
+      )}
       Buzz Board
     </span>
   );

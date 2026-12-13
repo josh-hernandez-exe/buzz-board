@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./public/brand/logo-dark.svg">
+    <img alt="Buzz Board logo: a hexagon around a red buzzer" src="./public/brand/logo-light.svg" width="128" height="128">
+  </picture>
+</p>
+
 # Buzz Board
 
 ## Summary

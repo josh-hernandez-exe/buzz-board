@@ -12,7 +12,8 @@ How Buzz Board looks, and how to change it without editing dozens of files.
 | --- | --- |
 | Brand palette, semantic tokens, the stage theme, fonts' CSS variables, the `field` input style, Help prose styles | [globals.css](../src/styles/globals.css) |
 | Fonts (Bricolage Grotesque for headings and the board, Atkinson Hyperlegible for text) | [layout.tsx](../src/app/layout.tsx) |
-| Page building blocks: `PageShell`, `SiteHeader`, `PageHeading`, `Panel`, `StatusPill`, `Notice`, `MessagePage`, `LinkButton`, `Wordmark` | [ui/page.tsx](../src/app/_components/ui/page.tsx) |
+| Page building blocks: `PageShell`, `SiteHeader`, `PageHeading`, `Panel`, `StatusPill`, `Notice`, `MessagePage`, `LinkButton`, `Wordmark` (the logo mark plus "Buzz Board") | [ui/page.tsx](../src/app/_components/ui/page.tsx) |
+| The logo: the inline `LogoMark`, the renderer that every static copy is built from, the generator and the static files | [LogoMark](../src/app/_components/server/LogoMark/index.tsx), [logo.ts](../src/utils/logo/logo.ts), [public/brand](../public/brand), [Logo and brand assets](#logo-and-brand-assets) |
 | The header with signed-in links | [AppHeader](../src/app/_components/server/AppHeader/index.tsx) |
 | Light/dark switching: the pre-paint script and stored choice; the header button; the narrow-screen menu | [theme.ts](../src/utils/theme.ts), [ThemeToggle](../src/app/_components/client/ThemeToggle/index.tsx), [HeaderMenu](../src/app/_components/client/HeaderMenu/index.tsx) |
 | Buttons, dialogs, tabs, cards | shadcn components in `src/app/_components/ui` (they read the same tokens) |
@@ -40,6 +41,91 @@ How Buzz Board looks, and how to change it without editing dozens of files.
 | `overlay` | Dialog backdrops |
 | `stage`, `stage-foreground`, `stage-muted`, `stage-tile`, `stage-tile-border`, `stage-tile-revealed`, `stage-highlight`, `stage-strike` | The board and audience display |
 | `qr` | QR code backgrounds: always white, so codes scan in either theme |
+
+## Logo and brand assets
+
+The logo is a hexagon around a red buzzer dome, with vibration arcs and three score tiles. The hexagon, arcs and tiles take the surrounding text colour; the dome is always the brand red. How it was chosen is in the [logo selection archive](./archive/logo-selection.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/brand/logo-dark.svg">
+  <img alt="The Buzz Board logo" src="../public/brand/logo-light.svg" width="96" height="96">
+</picture>
+
+### Variants and palettes
+
+| | Where to use it | Detail |
+| --- | --- | --- |
+| `full` | 32px and larger: the home page hero, README, slides | Hexagon, two arcs each side, dome, three score tiles |
+| `compact` | Below about 32px: the site header, favicons | Thicker outline, bigger dome, no arcs or tiles, so it stays readable at 16px |
+| `light` palette | Light backgrounds | Ink (`#151e35`) outline |
+| `dark` palette | Dark backgrounds | Paper (`#faf6ee`) outline |
+| Tile | Places that need an opaque square | Mark on a navy tile; the `favicon.ico` and Apple touch icon use it |
+
+The dome is `#d02e1e` with a `#fb5b40` highlight in both palettes. The colours are the `--brand-*` tokens in [globals.css](../src/styles/globals.css) (`--brand-ink`, `--brand-paper`, `--brand-buzzer`, `--brand-buzzer-deep`, `--brand-buzzer-light`, `--brand-navy-tile`) converted from `oklch()` to hex by [assets.ts](../src/utils/logo/assets.ts), so a change to a token flows into every file when the assets are regenerated.
+
+### Where it is used
+
+| Place | How |
+| --- | --- |
+| App header (`Wordmark`, used by `SiteHeader`, `AppHeader`, Help and game pages) | Inline [LogoMark](../src/app/_components/server/LogoMark/index.tsx), `compact`. It takes the text colour, so it follows light, dark and the stage theme |
+| Home page hero | Inline `LogoMark`, `full`, above the heading |
+| Browser tab | Next's file-based icons in `src/app`: [icon.svg](../src/app/icon.svg) (follows the browser's light or dark scheme), `favicon.ico` (16, 32 and 48px, on the navy tile) and `apple-icon.png` (180px) |
+| Link previews (Open Graph and Twitter cards) | [opengraph-image.png](../src/app/opengraph-image.png) and `twitter-image.png` in `src/app`: the mark centred on navy, 1200 x 630. See [Social sharing card](#social-sharing-card) |
+| [README](../README.md) | `<picture>` that switches between `logo-light.svg` and `logo-dark.svg` |
+| Anywhere else (docs, slides, social profiles) | The files in [public/brand](../public/brand), listed below |
+
+The files in `public/brand` are named `logo-{palette}[-size].{svg,png}`:
+
+- `logo-light.svg`, `logo-dark.svg`: full mark. PNGs at 128, 256 and 512px.
+- `logo-compact-light.svg`, `logo-compact-dark.svg`: compact mark. PNGs at 16, 32 and 64px.
+- `logo-tile.svg`, `logo-tile-512.png`: the mark on a navy rounded square.
+
+They are served from `/brand/` like any file in `public`.
+
+### Changing or regenerating the logo
+
+```mermaid
+flowchart LR
+  Tokens["--brand-* tokens<br/>globals.css"] --> Assets["assets.ts<br/>palettes and job lists"]
+  Geometry["logo.ts<br/>logoSvg()"] --> Assets
+  Geometry --> Inline["LogoMark<br/>inline, currentColor"]
+  Assets --> Script["bun run brand:generate"]
+  Script --> Static["public/brand, icon.svg,<br/>favicon.ico, apple-icon.png,<br/>opengraph-image.png, twitter-image.png"]
+```
+
+- The shape lives in one place, `logoSvg` in [logo.ts](../src/utils/logo/logo.ts). It is a pure function with no randomness, so the same input always gives the same SVG.
+- After changing the shape, a `--brand-*` colour or the size lists, run `bun run brand:generate` and commit the changed files. The script ([generate-logos.ts](../scripts/build/generate-logos.ts)) writes the SVGs, renders the PNGs with `sharp`, packs the `favicon.ico` and writes the social sharing card.
+- [assets.test.ts](../tests/unit/utils/logo/assets.test.ts) fails if a committed SVG differs from what the generator produces, if a PNG or favicon entry has the wrong size, if the social card is not an opaque 1200 x 630 PNG or its alt text differs, or if a stray `public/favicon.ico` would clash with `src/app/favicon.ico`. PNG bytes depend on the `sharp` version, so only their sizes are checked.
+- Inside the app use `LogoMark` rather than an `<img>` of the static file, so the outline follows the theme. Set the size with `className` (`size-6`); pass `title` only when the mark is not next to the product name.
+
+### Social sharing card
+
+When someone pastes a link to Buzz Board into a chat, a social network or a document, the app that shows the preview reads the page's Open Graph (`og:`) and Twitter (`twitter:`) tags. The root layout sets them, and the card image is the logo.
+
+```mermaid
+flowchart LR
+  Env["NEXT_PUBLIC_QRCODE_BASE_URL"] --> Meta["buildSiteMetadata()<br/>siteMetadata.ts"]
+  Meta --> Layout["layout.tsx<br/>metadata export"]
+  Files["src/app/opengraph-image.png<br/>twitter-image.png + .alt.txt"] --> Next["Next adds og:image,<br/>twitter:image and alt tags"]
+  Layout --> Next
+  Next --> Head["every page's head"]
+```
+
+| Tag | Value |
+| --- | --- |
+| `og:type`, `og:site_name`, `og:title`, `og:description`, `og:locale` | `website`, "Buzz Board", the site title and description, `en_US` |
+| `og:image`, `og:image:type`, `og:image:width`, `og:image:height`, `og:image:alt` | The card: an absolute URL, `image/png`, 1200, 630 and its alt text |
+| `twitter:card` | `summary_large_image`, with the same title, description and image |
+| `og:url` | Not set. See below |
+
+- **The card.** [socialCard.ts](../src/utils/logo/socialCard.ts) draws the full mark, 420px tall, centred on the `--brand-navy-tile` colour with a faint buzzer-red glow, using the same geometry as the logo. The generator renders it to an opaque PNG (no alpha, because some apps paint transparency black; SVG is not accepted by most) and writes it as both `opengraph-image.png` and `twitter-image.png`, plus the `.alt.txt` files Next turns into `og:image:alt` and `twitter:image:alt`. Next adds the width, height and type itself.
+- **Cropping.** Chat apps and thumbnails often keep only the middle 630px square of a wide card, so the mark and its margin sit inside that square. [socialCard.test.ts](../tests/unit/utils/logo/socialCard.test.ts) checks it.
+- **No text.** The card has no wordmark, so it renders identically on any machine without a bundled font. The preview shows the page title and description from the tags next to the image.
+- **Absolute URLs.** Link previews are fetched by other servers, so the image URL must be absolute. [siteMetadata.ts](../src/utils/siteMetadata.ts) sets `metadataBase` from `NEXT_PUBLIC_QRCODE_BASE_URL`, the public origin the app already uses for join, invite and recovery links. It is read at build time, so set it correctly for the deployment (it falls back to `http://localhost:3000` when missing or not an `http(s)` URL, which gives useless previews but does not fail the build).
+- **`og:url` is deliberately not set.** Every page inherits the root tags, and a fixed URL would be wrong for all but the home page and could name a private link. Without it, previews use the URL that was shared.
+- **Pages inherit the tags.** A page that exports its own `openGraph` replaces the root object entirely (Next merges metadata one top-level field at a time), so it must repeat `type`, `siteName` and the rest. A page that only sets `title` keeps `og:title` as "Buzz Board", which suits private pages. Invite and recovery pages are `noindex`; a preview of one shows the logo and the product name, and fetching the preview does not use the link.
+- **Checking it.** Run the app and read the tags, for example `curl -s -A Slackbot http://localhost:3000/ | tr -d '\n' | grep -o '<meta[^>]*\(og:\|twitter:\)[^>]*>'`; or paste a deployed URL into the Facebook Sharing Debugger, the LinkedIn Post Inspector or any chat app. Chat apps cache previews, so a changed card can take a while to appear (the image URL carries a content hash, so a new card is fetched as a new image).
+- **GitHub.** The repository's own social preview is a setting, not a file in the repo. Upload `opengraph-image.png` under Settings, General, Social preview.
 
 ## Common changes
 

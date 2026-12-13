@@ -4,14 +4,15 @@ import type { Metadata } from "next";
 import { Atkinson_Hyperlegible, Bricolage_Grotesque } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
+import { env } from "@/env";
 import { TRPCReactProvider } from "@/trpc/react";
+import { buildSiteMetadata } from "@/utils/siteMetadata";
 import { THEME_INIT_SCRIPT } from "@/utils/theme";
 
-export const metadata: Metadata = {
-  title: "Buzz Board",
-  description: "Buzzer & Scoreboard System by Josh Hernandez",
-  icons: [{ rel: "icon", url: "/favicon.ico" }],
-};
+// The Open Graph image is src/app/opengraph-image.png; Next adds its tags.
+export const metadata: Metadata = buildSiteMetadata(
+  env.NEXT_PUBLIC_QRCODE_BASE_URL,
+);
 
 // Atkinson Hyperlegible is designed for readability, including low vision;
 // Bricolage Grotesque gives headings and the board their game-show feel.

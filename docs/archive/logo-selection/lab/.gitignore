@@ -1,0 +1,8 @@
+# Output of the logo lab scripts (see ../../logo-selection.md).
+logos/
+logos2/
+logos3/
+out-*.svg
+var-*.svg
+logo-sheet.png
+logo-variants.png

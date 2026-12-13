@@ -1,5 +1,6 @@
 import { signInPath } from "@/server/auth/devLoginGate";
 import { AppHeader } from "@/app/_components/server/AppHeader";
+import { LogoMark } from "@/app/_components/server/LogoMark";
 import {
   LinkButton,
   PageShell,
@@ -17,8 +18,9 @@ export default async function Home() {
     <HydrateClient>
       <PageShell header={<AppHeader />} width="normal" center>
         <section className="flex flex-col items-center gap-4 py-6 text-center">
+          <LogoMark variant="full" className="size-28 sm:size-32" />
           <h1 className="text-5xl sm:text-6xl">
-            <Wordmark />
+            <Wordmark mark="none" />
           </h1>
           <p className="text-muted-foreground max-w-md text-lg">
             Buzzers, a live scoreboard, and family-feud and jeopardy style
