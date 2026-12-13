@@ -8,16 +8,27 @@ import { logger } from "@/logger";
 
 const ROUTE = "/api/game-credential";
 
+/** A stalled answer must not hold a player on the entry screen. */
+export const CREDENTIAL_ROUTE_TIMEOUT_MS = 5_000;
+
 async function ask(
   url: string,
   init: RequestInit,
   expect: "valid" | "cleared",
 ): Promise<boolean> {
+  // One deadline covers the request and reading the body: aborting the signal
+  // rejects a pending `fetch` and a pending `response.json()` alike.
+  const controller = new AbortController();
+  const deadline = setTimeout(
+    () => controller.abort(),
+    CREDENTIAL_ROUTE_TIMEOUT_MS,
+  );
   try {
     const response = await fetch(url, {
       ...init,
       cache: "no-store",
       credentials: "same-origin",
+      signal: controller.signal,
     });
     if (!response.ok) return false;
     const body = (await response.json()) as Record<string, unknown>;
@@ -25,6 +36,8 @@ async function ask(
   } catch (error) {
     logger.warn(`Credential route unreachable: ${String(error)}`);
     return false;
+  } finally {
+    clearTimeout(deadline);
   }
 }
 
