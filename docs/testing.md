@@ -66,7 +66,7 @@ Override the service URLs with `TEST_DATABASE_URL` and `TEST_KV_URL`. Integratio
 
 [integration.ts](../tests/support/integration.ts) calls the real `appRouter` with the real `gameAuth` scoping. Only `next/headers` is stubbed, because there is no Next request scope; callers authenticate with the same `x-buzz-board-*` headers the browser client sends, plus an explicit NextAuth session for hosts. `requestCaller` resolves a new context on every call, like a separate HTTP request.
 
-The browser tests sign a host in by seeding a NextAuth database session and cookie ([e2e/support.ts](../tests/e2e/support.ts)). No OAuth provider or credential is used.
+The browser tests sign a host in by seeding a NextAuth database session and cookie ([e2e/support.ts](../tests/e2e/support.ts)). The row stores `hashToken(sessionToken)` and the cookie carries the raw token, as in production; the load runner ([run.ts](../scripts/load/run.ts)) and the two-instance spike ([twoInstance.ts](../tests/spike/twoInstance.ts)) seed their sessions the same way. No OAuth provider or credential is used.
 
 ### Guest and account players
 

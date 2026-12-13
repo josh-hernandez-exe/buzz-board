@@ -16,6 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { createClient } from "redis";
 
+import { hashToken } from "../../src/server/utils/tokenHash";
 import {
   assertDisposableDatabase,
   testDatabaseUrl,
@@ -78,7 +79,11 @@ async function seedGame() {
       name: "Spike Host",
       email: `${randomUUID()}@example.test`,
       sessions: {
-        create: { sessionToken, expires: new Date(Date.now() + 3_600_000) },
+        // Sessions are stored hashed; the request cookie carries the raw token.
+        create: {
+          sessionToken: hashToken(sessionToken),
+          expires: new Date(Date.now() + 3_600_000),
+        },
       },
     },
   });

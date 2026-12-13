@@ -39,6 +39,7 @@ import {
   type Profile,
 } from "./profiles";
 import { processTree, ResourceSampler } from "./resources";
+import { hashToken } from "../../src/server/utils/tokenHash";
 import { mergeChannelView, sinceFor } from "../../src/utils/chatChannelMerge";
 import {
   applyRosterUpdate,
@@ -284,7 +285,11 @@ async function seedUser(name: string) {
       name,
       email: `load-${runId}-${randomUUID()}@example.test`,
       sessions: {
-        create: { sessionToken, expires: new Date(Date.now() + 86_400_000) },
+        // Sessions are stored hashed; the bot sends the raw token as its cookie.
+        create: {
+          sessionToken: hashToken(sessionToken),
+          expires: new Date(Date.now() + 86_400_000),
+        },
       },
     },
   });
