@@ -15,7 +15,7 @@ The tRPC server every browser and server component talks to: how a request becom
 
 One tRPC router (`appRouter`) is served at `/api/trpc` by a single Next.js route handler. It is a thin layer: a procedure authorizes the caller, validates input with Zod, calls one service function and translates the result. Game rules, locking and persistence live in the services ([game-transactions.md](./game-transactions.md)); this layer owns:
 
-- **Context**: who is calling (an NextAuth account, a player token, or nobody) and which game they are talking about.
+- **Context**: who is calling (an NextAuth account, a player credential, or nobody) and which game they are talking about, plus a way to set cookies on the response.
 - **Procedure builders**: the reusable authorization steps (`protectedGameStaffProcedure`, `staffProcedure("runGame")`, …).
 - **The error model**: services return `neverthrow` results; routers throw `toTRPCError(error)`; clients get a code, a message and often a Help link.
 - **Cross-cutting limits**: rate limits for joining, recovery links and quiz answers (and, in `rateLimit.ts`, chat), plus request IDs for safe retries.
@@ -49,19 +49,21 @@ Authorization runs before input parsing because Zod validation is a link in the 
 
 ## Context
 
-[`createTRPCContext`](../../src/server/api/trpc.ts) runs for every HTTP request and returns `{ headers, db, session, gameSession }`:
+[`createTRPCContext`](../../src/server/api/trpc.ts) runs for every HTTP request and returns `{ headers, resHeaders, cookie, db, session, gameSession }`:
 
 | Field | Source |
 | --- | --- |
 | `headers` | The request headers (the route copies them; RSC callers copy the incoming page headers and add `x-trpc-source: rsc`) |
+| `resHeaders` | The response's headers, passed in by the [route handler](../../src/app/api/trpc/[trpc]/route.ts) from the fetch adapter. A procedure appends `Set-Cookie` here (`setCredentialCookie`). Server-side callers (`gameApi`, tests without one) get a throwaway `Headers`, so what they set is dropped |
+| `cookie(name)` | A request cookie's value, from `next/headers` |
 | `db` | The shared Prisma client from [src/server/db](../../src/server/db/index.ts) |
 | `session` | `auth()` from NextAuth (cached per React render): the signed-in account, or `null` |
 | `gameSession` | [`gameAuth`](../../src/server/auth/game.ts): the game being addressed plus who the caller is in it, or `{}` |
 
-`gameAuth` resolves the game id from the first of: an explicit `gameId` argument (used by `gameApi` in server components), the `x-buzz-board-game-id` header, the `buzz-board-game-id` cookie. The player credential comes from the `x-buzz-board-game-user-token` header, then the per-game cookie `buzz-board-game-user-token.<gameId>`, then the legacy shared cookie. It returns `{}` when there is no game id or the game does not exist; otherwise the game row plus:
+`gameAuth` resolves the game id from the first of: an explicit `gameId` argument (used by `gameApi` in server components), the `x-buzz-board-game-id` header, the `buzz-board-game-id` cookie. The player credential comes from the first non-empty of the `x-buzz-board-game-user-token` header, the per-game `HttpOnly` cookie `buzz-board-game-user-token.<gameId>`, then the legacy shared cookie. It returns `{}` when there is no game id or the game does not exist; otherwise the game row plus:
 
 - `gameAdmin`: the `GameAdmin` row for this account and game (a `findUnique` on `userId_gameId`), or `null`.
-- `gameUser`: the player the token belongs to, or `null` when the token is unknown, belongs to another game, or the player was removed (`removedAt`).
+- `gameUser`: the player whose `tokenHash` matches the hash of the credential (`checkCredential`), or `null` when the credential is unknown, belongs to another game, the player was removed (`removedAt`), or the game was finished longer than the reopen window ago.
 
 Nothing is cached across requests, so a removed helper or player loses access on the very next call (see [staff-and-invites.md](./staff-and-invites.md)).
 
@@ -107,11 +109,11 @@ Two routers define a local builder on top of these:
 | `user.deleteGame` | signed-in | `deleteGame` (service checks owner and typed name), emits |
 | `user.invite.preview` | public | `previewStaffInvite` |
 | `user.invite.accept` | signed-in | `acceptStaffInvite`, emits when something changed |
-| `public.joinGame` | public, rate limited | `joinGame`; emits unless the player resumed |
+| `public.joinGame` | public, rate limited | `joinGame` (input `resume?: boolean`); sets the credential cookie, omits the credential from the body when it came from the cookie, emits unless the player resumed |
 | `public.linkedPlayers` | public (empty without an account) | `linkedPlayers` |
-| `public.resumeLinked` | signed-in | `resumeLinkedPlayer` |
-| `public.recoveryPreview` / `redeemRecovery` | public; redeem is rate limited | `previewRecovery` / `redeemRecovery`, emits |
-| `public.resumePreview` | public | `resumePreview` |
+| `public.resumeLinked` | signed-in, rate limited | `resumeLinkedPlayer` (rotates the credential), sets the cookie |
+| `public.recoveryPreview` / `redeemRecovery` | public; redeem is rate limited | `previewRecovery` / `redeemRecovery`, sets the cookie, emits |
+| `public.resumePreview` | public | `resumePreview` (`token` optional: falls back to the cookie) |
 | `public.currentGameState` | public query | `getPublicGameState` (`NOT_FOUND` on error) |
 | `public.gameState` | public subscription | `liveFeeds.publicGameState`, ended when the game is deleted |
 
@@ -267,8 +269,8 @@ Signed-in procedures are keyed by account rather than address, so an office shar
 ## Serialization, batching and links
 
 - **superjson** on both sides (`initTRPC`, `httpBatchLink`, `httpSubscriptionLink`, and the query-client dehydrate/hydrate), so `Date`, `Map`, `Set` and `BigInt` survive the wire and server-to-client hydration.
-- **Batching**: queries and mutations go through `httpBatchLink` to `/api/trpc`; calls made in the same tick share one HTTP request. Headers are a function (`buildHeaders`) so each request carries the current `x-buzz-board-game-id` and `x-buzz-board-game-user-token` (set through `updateExtraHeaders`) plus `x-trpc-source: nextjs-react`.
-- **Subscriptions** use `httpSubscriptionLink` over Server-Sent Events, with `EventSourcePolyfill` so custom headers can carry the game id and token. A `splitLink` picks the link by operation type. What the subscriptions stream is in [live-updates.md](./live-updates.md).
+- **Batching**: queries and mutations go through `httpBatchLink` to `/api/trpc`; calls made in the same tick share one HTTP request. Headers are a function (`buildHeaders`) so each request carries the current `x-buzz-board-game-id` and, only in the fallback when the browser refuses the credential cookie, `x-buzz-board-game-user-token` (set through `updateExtraHeaders`) plus `x-trpc-source: nextjs-react`.
+- **Subscriptions** use `httpSubscriptionLink` over Server-Sent Events, with `EventSourcePolyfill` so custom headers can carry the game id (and the fallback credential). Only headers that are set are sent, so the cookie path still works. A `splitLink` picks the link by operation type. What the subscriptions stream is in [live-updates.md](./live-updates.md).
 - **Query client**: `staleTime` 30 s; the browser keeps one `QueryClient`, the server makes a new one per render, and pending queries are dehydrated so server components can prefetch.
 - **Base URL** ([utils.ts](../../src/trpc/utils.ts)): the window origin, else `https://$VERCEL_URL`, else `http://localhost:$PORT`.
 

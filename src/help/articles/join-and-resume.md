@@ -18,6 +18,8 @@ Open the same link or code again on the same browser. Buzz-Board remembers you a
 
 If several people share one device, choose **Join as someone new** to join as a different player.
 
+Once a game has been finished for a day, players can no longer resume.
+
 ## What does "Leave this room on this device" do?
 
 It makes this browser forget you in that game. Your name, team and points stay in the game for the host's records. Use it on a shared or borrowed device.
@@ -30,7 +32,11 @@ Yes. If you're signed in, select **Save this player to my account** at the top o
 
 Joining while signed in doesn't save your player automatically. Each account can have one saved player per game.
 
+Your player lives on one device at a time. When you resume on a new device, the device you were using before is signed out of that player. It can get back in the same way: sign in and choose **Resume as**.
+
 ## I lost my device or cleared my browser. Can I get my player back?
+
+Your browser keeps a private key for each game you join, in a cookie. Clearing your cookies or site data removes it, and then this browser can't resume as you.
 
 - **Saved to an account:** sign in on the new device and choose **Resume as** your name.
 - **Playing as a guest:** ask your host for a **recovery link**. It brings back your name, team and points, and signs out your old device. It only works once, for a short time.

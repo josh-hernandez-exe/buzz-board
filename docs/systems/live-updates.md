@@ -163,7 +163,7 @@ There is **no per-role projection of the game state**. Each stream's snapshot co
 
 Per stream, on top of the shared snapshot ([gameGeneral.ts](../../src/server/api/routers/gameGeneral.ts)):
 
-- `streamAccess` re-checks access **before every update**, one indexed query per stream per update: a player must still exist, not be removed, and hold the current token (else "recovered on another device"); staff must still hold a role ("Your role in this game was removed."). If the game is gone, the error is the deleted-game `NOT_FOUND` instead of `FORBIDDEN`. Open streams therefore lose access on the next change, not only at connect.
+- `streamAccess` re-checks access **before every update**, one indexed query per stream per update: a player must still exist, not be removed, and hold the current credential (its `tokenHash` is compared, else "recovered on another device"); staff must still hold a role ("Your role in this game was removed."). If the game is gone, the error is the deleted-game `NOT_FOUND` instead of `FORBIDDEN`. Open streams therefore lose access on the next change, not only at connect.
 - A snapshot that does not list the joining player yet is skipped: shared reads can start slightly before the join committed.
 - The roster update is built for this stream ([next section](#roster-tracking-and-presence)).
 

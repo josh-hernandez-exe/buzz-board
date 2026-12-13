@@ -22,7 +22,7 @@ Related: [subsystem documents](./systems/README.md) (how each part of the code u
 | --- | --- | --- |
 | **PostgreSQL** (via Prisma, `DATABASE_URL`) | Everything on this page: accounts, games, players, scores, buzzes, chat, mode state | **Yes.** Every durable fact is here |
 | **Redis** (`KV_URL`) | Change notifications ("this game changed") and rate-limit counters | **No.** It carries no game data and is never the only record of anything. Rate limits let requests through while Redis is down; live views fall back to polling the database. See [live updates](./systems/live-updates.md) |
-| **Browser** (cookies, local storage) | The player's credential and the current game scope, the question library | Not authoritative; see [auth and identity](./systems/auth-and-identity.md) and [question bank](./systems/question-bank-and-media.md) |
+| **Browser** (cookies, local storage) | The player's credential (an `HttpOnly` cookie; `localStorage` only as a fallback) and the current game scope, the question library | Not authoritative; see [auth and identity](./systems/auth-and-identity.md) and [question bank](./systems/question-bank-and-media.md) |
 
 The 21 tables fall into six groups, all hanging off `Game`:
 
@@ -813,7 +813,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  Join["joinGame(code, nickname, token?)"] --> Known{"hash of token matches a GameUser\nin this game, and the game was not\nfinished over 24 hours ago?"}
+  Join["joinGame(code, nickname, resume?)"] --> Known{"resuming, and the hash of the credential\n(the httpOnly cookie) matches a GameUser\nin this game, and the game was not\nfinished over 24 hours ago?"}
   Known -- yes --> Resume[Return the same player: resume]
   Known -- no --> Lock[[withGameLock]]
   Lock --> Open{"status is not finished\nand joiningOpen?"}
@@ -829,7 +829,7 @@ flowchart TD
   Row --> Cap["repairCaptains: fill\nGameTeam.captainId"]
 ```
 
-The player's credential is a random token that is shown once; `GameUser.tokenHash` holds its SHA-256, so a copy of the database cannot be used to play as anyone. There is no account. Linking to an account later sets `GameUser.userId`. Removal sets `removedAt` and replaces the hash so the old credential is dead. Full detail: [roster and teams](./systems/roster-and-teams.md), [auth and identity](./systems/auth-and-identity.md).
+The player's credential is a random token that is shown once; `GameUser.tokenHash` holds its SHA-256, so a copy of the database cannot be used to play as anyone. The server hands the credential to the browser as an `HttpOnly` cookie. There is no account. Linking to an account later sets `GameUser.userId`. Removal sets `removedAt` and replaces the hash so the old credential is dead. Full detail: [roster and teams](./systems/roster-and-teams.md), [auth and identity](./systems/auth-and-identity.md).
 
 ### Who may act: staff, owner and players
 
@@ -846,7 +846,7 @@ flowchart TD
     Row -- no --> NoStaff[Not staff]
   end
   subgraph Player["Player: from the player credential"]
-    T["Token from header or cookie"] --> Find{"GameUser with the hash of this token,\nsame game, removedAt is null,\ngame not finished over 24 hours ago?"}
+    T["Credential from the httpOnly cookie\n(or the fallback header)"] --> Find{"GameUser with the hash of this credential,\nsame game, removedAt is null,\ngame not finished over 24 hours ago?"}
     Find -- yes --> Pl[Player]
     Find -- no --> NoPlayer[Not a player]
   end

@@ -8,7 +8,7 @@ One document per subsystem, explaining how it works today: what it owns, the dat
 | --- | --- | --- |
 | API layer | [api-layer.md](./api-layer.md) | `src/server/api/`, `src/trpc/`, `src/server/utils/` |
 | Game transactions | [game-transactions.md](./game-transactions.md) | `src/server/db/` |
-| Auth and identity | [auth-and-identity.md](./auth-and-identity.md) | `src/server/auth/`, `src/server/identity/`, `src/app/api/dev-login/`, `src/app/dev-login/`, `src/app/join/`, `src/app/recover/` |
+| Auth and identity | [auth-and-identity.md](./auth-and-identity.md) | `src/server/auth/`, `src/server/identity/`, `src/app/api/dev-login/`, `src/app/api/game-credential/`, `src/app/dev-login/`, `src/app/join/`, `src/app/recover/`, `src/app/_hooks/` |
 | Staff and invites | [staff-and-invites.md](./staff-and-invites.md) | `src/server/staff/`, `src/utils/capabilities.ts`, `src/app/invite/` |
 | Game lifecycle | [game-lifecycle.md](./game-lifecycle.md) | `src/server/games/`, `src/utils/gameRules.ts`, `scripts/ops/` |
 | Roster and teams | [roster-and-teams.md](./roster-and-teams.md) | `src/server/roster/`, `src/utils/liveRoster.ts`, `src/utils/displayName.ts` |
@@ -51,7 +51,7 @@ These documents are part of the code. A change that alters how a subsystem works
 | If you change… | Update |
 | --- | --- |
 | `prisma/schema.prisma` or add a migration in `prisma/migrations/` | [database.md](../database.md): the ER diagram, the table reference, the migration history, and the subsystem document(s) that use the changed models. A unit test fails when a model, enum or migration is missing from it |
-| An authorization rule, a credential, a cookie, a session, an invite or a role | [auth-and-identity.md](./auth-and-identity.md) or [staff-and-invites.md](./staff-and-invites.md), and [data-and-auth-flows.md](../data-and-auth-flows.md) |
+| An authorization rule, a credential (how it is stored, issued, hashed or expires), a cookie, a session, an invite or a role | [auth-and-identity.md](./auth-and-identity.md) or [staff-and-invites.md](./staff-and-invites.md), and [data-and-auth-flows.md](../data-and-auth-flows.md). Also [frontend.md](./frontend.md) for the browser side and [api-layer.md](./api-layer.md) for the context |
 | A tRPC router, procedure, error mapping or rate limit | [api-layer.md](./api-layer.md) |
 | Locking, idempotency or the transaction helpers | [game-transactions.md](./game-transactions.md) |
 | A game status, create/duplicate/delete/finish/reopen, or cleanup | [game-lifecycle.md](./game-lifecycle.md) |

@@ -14,7 +14,7 @@ Who is in a game and on which team: joining, names and name locks, moving, remov
 
 ## Overview
 
-A **player** is a `GameUser` row in one game. Players are guests: joining never needs an account, the browser holds a random token, and the token is the player's credential. A player may be saved to an account later (`gameUser.linkAccount`) or recovered by a host after losing the device; both are described in [auth-and-identity](./auth-and-identity.md) and summarised here only where they touch the roster.
+A **player** is a `GameUser` row in one game. Players are guests: joining never needs an account, the server issues a random credential, and that credential (kept in an `HttpOnly` cookie, stored only as a hash) is the player's identity. A player may be saved to an account later (`gameUser.linkAccount`) or recovered by a host after losing the device; both are described in [auth-and-identity](./auth-and-identity.md) and summarised here only where they touch the roster.
 
 A **team** is a `GameTeam` row. In a team game, teams are the unit players belong to and scores accrue to. In an individual game there are no host-managed teams; each player gets a hidden **backing team** named after them, because the score and buzzer code is team-based throughout.
 
@@ -76,7 +76,7 @@ Every membership change runs under `withGameLock` ([game-transactions](./game-tr
 | `name`, `nameVersion` | Display name and a counter that goes up on every name change, so a stale editor can be refused (`nameChanged`). |
 | `allowSelfRename` | When `false`, the player cannot rename themselves; staff still can. Default `true`. |
 | `gameTeamId` | The team, or `null` (not placed yet, team deleted, or unassigned by staff). In an individual game it is the backing team. |
-| `token` | The credential, unique. Replaced with a fresh unknown value on removal and with a new real value on recovery. |
+| `tokenHash` | SHA-256 of the credential, unique. The raw value is never stored. Replaced with the hash of a fresh unknown value on removal, and with the hash of a new real value on recovery and on `resumeLinked`. |
 | `userId` | Set when the player is saved to an account. Joining while signed in never sets it. |
 | `removedAt` | Set when staff remove the player. Everything that lists or authenticates players filters on `removedAt: null`. |
 | `data` | JSON, never written. |
@@ -115,7 +115,7 @@ Names are not NFKC-folded and are not made unique: two players can share a name.
 
 ### Joining
 
-`public.joinGame` is a public procedure with a rate limit. The client sends the code, a nickname and, if the browser already has one for this code, its stored token.
+`public.joinGame` is a public procedure with a rate limit. The client sends the code and a nickname. To resume it sends `resume: true`, and the server finds the credential in the player's `HttpOnly` cookie (an older client may still send a `token`).
 
 ```mermaid
 sequenceDiagram
@@ -124,12 +124,12 @@ sequenceDiagram
   participant S as joinGame
   participant D as Database
   participant F as Live feed
-  C->>R: gameCode, nickname, stored token
+  C->>R: gameCode, nickname (resume true to resume), cookie
   R->>R: rate limit "join"
-  R->>S: joinGame(code, token, nickname)
+  R->>S: joinGame(code, token?, resume?, cookieToken, nickname)
   S->>D: find Game by upper-cased code
   Note over R,S: unknown code returns gameNotFound and counts against "unknownCode"
-  opt token belongs to an active player of this game
+  opt credential (token, or the cookie when resume) belongs to an active player of this game
     S-->>R: resumed, same player, name and team unchanged
   end
   S->>S: validate nickname if given (invalidName)
@@ -137,17 +137,17 @@ sequenceDiagram
   S->>D: refuse if finished or joining closed
   S->>D: index = max GameUser.index + 1
   S->>D: team: backing team, fewest players, or none
-  S->>D: create GameUser with a new token
+  S->>D: create GameUser with the hash of a new credential
   S->>D: repairCaptains
-  S-->>R: gameUser, token, resumed false
+  S-->>R: gameUser (no hash), token, resumed false
   R->>F: emitUpdatedGameState (new players only)
-  R-->>C: token, gameId
-  C->>C: store token, open /game/id/user
+  R-->>C: Set-Cookie httpOnly, gameId, token (once)
+  C->>C: confirm the cookie, open /game/id/user
 ```
 
 Details:
 
-- **Resume first.** A token that matches an active (not removed) player of this game returns that player with `resumed: true` and ignores the new nickname. It runs before the finished and joining-closed checks and without the lock, so a returning player can still open a finished game or one that has closed joining.
+- **Resume first.** A credential that matches an active (not removed) player of this game, in a game not finished longer than the reopen window, returns that player with `resumed: true` and ignores the new nickname. It runs before the finished and joining-closed checks and without the lock, so a returning player can still open a game that has just finished or one that has closed joining. The cookie is only consulted when `resume` is `true`, so "Join as someone new" on a shared device always creates a new player. A resume from the cookie leaves the credential out of the response and renews the cookie; the body has `token: undefined`.
 - **Name.** A non-blank nickname is validated; a blank or missing one becomes `Player <index>`. The nickname field is `nickname` in errors.
 - **Team placement** depends on the format and `Game.teamAssignment`:
 
@@ -158,13 +158,13 @@ Details:
 | Team, `choose` | With no team. The player picks on the Team tab (`changeTeams`). |
 | Team, `staff` | With no team. A host moves them (`movePlayerToTeam`). |
 
-- **Guests only.** The returned token is stored in the browser by `useGameTokenData`. A signed-in joiner is still a guest; no account data is stored in the player's name or row. Saving the player to an account is a separate action.
-- **Signed-in players** see `linkedPlayers` (players already saved to their account for this code) and can `resumeLinked`, which returns the existing credential and does not create a player.
-- **Preview.** `resumePreview` returns the game name, nickname and team name (team games only) so the join screen can offer "Resume as". It does not authenticate anything.
+- **Guests only.** The server sets the credential as an `HttpOnly` cookie and returns it once; the browser keeps it out of page storage when the cookie took (see [auth-and-identity](./auth-and-identity.md#player-credential)). A signed-in joiner is still a guest; no account data is stored in the player's name or row. Saving the player to an account is a separate action.
+- **Signed-in players** see `linkedPlayers` (players already saved to their account for this code) and can `resumeLinked`, which rotates the credential (a new one is issued and set as the cookie) and does not create a player.
+- **Preview.** `resumePreview` returns the game name, nickname and team name (team games only) so the join screen can offer "Resume as". It answers only for the holder of a working credential (the cookie, or a `token` from an older client) and is null for an unknown code, so it does not authenticate anything or reveal which codes exist.
 
 ### Guest recovery
 
-A guest who lost the device asks a host (`recoverGuests`: owner and co-host) for a link. `roster.createRecoveryLink` stores only a hash, makes the link valid for `RECOVERY_LINK_LIFETIME_MINUTES` (15), revokes earlier unused links for the same player, and refuses a player who is already saved to an account (`playerLinked`) or removed (`playerNotFound`). `public.redeemRecovery` (rate limited) swaps in a **new token** under the game lock and marks the link used, so the old device stops working. Name, team, points and name locks are untouched. The recover page only redeems when the person selects "Continue as <nickname>"; loading the page just previews the link. See [auth-and-identity](./auth-and-identity.md).
+A guest who lost the device asks a host (`recoverGuests`: owner and co-host) for a link. `roster.createRecoveryLink` stores only a hash, makes the link valid for `RECOVERY_LINK_LIFETIME_MINUTES` (15), revokes earlier unused links for the same player, and refuses a player who is already saved to an account (`playerLinked`) or removed (`playerNotFound`). `public.redeemRecovery` (rate limited) swaps in a **new credential** (a new `tokenHash`, set as the cookie on the new device) under the game lock and marks the link used, so the old device stops working. Name, team, points and name locks are untouched. The recover page only redeems when the person selects "Continue as <nickname>"; loading the page just previews the link. See [auth-and-identity](./auth-and-identity.md).
 
 ### Team assignment, switching and the lock
 
@@ -193,7 +193,7 @@ sequenceDiagram
   participant K as repairCaptains
   participant F as Live feed
   P->>R: target team (null allowed for staff)
-  R->>R: token valid, or moveRoster capability
+  R->>R: credential valid, or moveRoster capability
   R->>M: movePlayer(actor, player, target)
   M->>D: withGameLock: load game and active player
   M->>M: actor checks, buzzer closed, target exists
@@ -262,7 +262,7 @@ Staff can also set the lock in the same save (`allowSelfRename`, `allowMemberRen
 
 `roster.removePlayer` (`removePlayers`, which moderators have) calls `removePlayer` under the lock. It is idempotent (`changed: false` for a player already removed).
 
-- Sets `removedAt` and replaces `token` with a fresh value nobody holds, so the credential stops working immediately, even while the buzzer is open.
+- Sets `removedAt` and replaces `tokenHash` with the hash of a fresh value nobody holds, so the credential stops working immediately, even while the buzzer is open.
 - Keeps the row, their `gameTeamId` and their history. A buzz they already won, and the points their team earned, stay.
 - In individual games, skips the player's queue place; in all team games, runs `repairCaptains`.
 - Drops them from every roster query, the live state, `numPlayers`, auto-balancing and the team member lists.
@@ -305,7 +305,7 @@ sequenceDiagram
   participant T as rosterTracker
   participant B as LiveGameStateProvider
   Q-->>G: snapshot (shared feed)
-  G->>G: streamAccess (removed, replaced token, deleted)
+  G->>G: streamAccess (removed, replaced credential, deleted)
   G->>T: updateFor(gameId, snapshot, sentVersion)
   T-->>G: full, delta or same, with a version
   G-->>B: withoutRoster(snapshot, roster)
@@ -337,7 +337,7 @@ sequenceDiagram
 | Situation | What the caller sees |
 | --- | --- |
 | Unknown join code | `gameNotFound`, NOT_FOUND, and counts against the "unknownCode" limit |
-| Join a finished game or one with joining closed | `gameFinished` (PRECONDITION_FAILED) or `joiningClosed` (FORBIDDEN); a returning player with a valid token still resumes |
+| Join a finished game or one with joining closed | `gameFinished` (PRECONDITION_FAILED) or `joiningClosed` (FORBIDDEN); a returning player with a working credential still resumes |
 | Blank nickname | Accepted: the player is called `Player N` |
 | Name empty, too long or with control characters | `invalidName`, BAD_REQUEST |
 | Switch teams while the buzzer is open | `buzzerOpen`, CONFLICT: "Pause it first" |
@@ -351,7 +351,7 @@ sequenceDiagram
 | Random assignment during play or with nobody to place | `shuffleUnavailable` or `noPlayers`, PRECONDITION_FAILED, with a specific message |
 | Random assignment retried with changed input | `requestIdReused`, CONFLICT |
 | Concurrent host changes | `busy`, CONFLICT, after the lock timeout |
-| A removed player's open page | Their stream ends with FORBIDDEN "You were removed from this game."; their token is rejected |
+| A removed player's open page | Their stream ends with FORBIDDEN "You were removed from this game."; their credential is rejected |
 | A recovered player's old device | The stream ends with FORBIDDEN "This player was recovered on another device." |
 
 Behaviours that look surprising and are true of the code today:
@@ -371,4 +371,4 @@ Behaviours that look surprising and are true of the code today:
 - **Deleting or reindexing teams:** keep the members released before the delete, renumber row by row, and keep the evidence tables free of team foreign keys.
 - **Captains:** update [team-captains](../game-flow/team-captains.md) as well, and `captains.test.ts`.
 - **The live roster:** `liveRoster.ts` is shared by the server, the page and the load runner; change the types, `rosterTracker` and `liveRoster.test.ts` together.
-- **Credentials:** recovery, account links and removal change `GameUser.token` or `userId`; keep [auth-and-identity](./auth-and-identity.md) in step.
+- **Credentials:** recovery, account resume, account links and removal change `GameUser.tokenHash` or `userId`, and the join/resume cookie is set in `public.ts`; keep [auth-and-identity](./auth-and-identity.md) in step.

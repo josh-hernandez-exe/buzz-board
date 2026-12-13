@@ -6,9 +6,9 @@ How the server decides who a request is from: signed-in accounts (hosts and help
 
 | | |
 | --- | --- |
-| Code | [auth/](../../src/server/auth/) ([config.ts](../../src/server/auth/config.ts), [game.ts](../../src/server/auth/game.ts), [devLogin.ts](../../src/server/auth/devLogin.ts), [devLoginGate.ts](../../src/server/auth/devLoginGate.ts), [devServerExposure.ts](../../src/server/auth/devServerExposure.ts)), [identityService.ts](../../src/server/identity/identityService.ts), [staffService.ts](../../src/server/staff/staffService.ts) (`staffRoleFor`, `hashToken`), [capabilities.ts](../../src/utils/capabilities.ts), [trpc.ts](../../src/server/api/trpc.ts) (procedure middleware), [gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts) (browser storage), [assert-no-dev-login.mjs](../../scripts/build/assert-no-dev-login.mjs) |
+| Code | [auth/](../../src/server/auth/) ([config.ts](../../src/server/auth/config.ts), [game.ts](../../src/server/auth/game.ts), [gameCredential.ts](../../src/server/auth/gameCredential.ts) (credential check and cookie), [sessionAdapter.ts](../../src/server/auth/sessionAdapter.ts), [devLogin.ts](../../src/server/auth/devLogin.ts), [devLoginGate.ts](../../src/server/auth/devLoginGate.ts), [devServerExposure.ts](../../src/server/auth/devServerExposure.ts)), [game-credential route](../../src/app/api/game-credential/route.ts), [tokenHash.ts](../../src/server/utils/tokenHash.ts) (`hashToken`), [gameCredential.ts](../../src/utils/gameCredential.ts) (names and expiry, shared with the browser), [identityService.ts](../../src/server/identity/identityService.ts), [staffService.ts](../../src/server/staff/staffService.ts) (`staffRoleFor`), [capabilities.ts](../../src/utils/capabilities.ts), [trpc.ts](../../src/server/api/trpc.ts) (procedure middleware), [gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts) and [gameCredentialRoute.ts](../../src/app/_hooks/gameCredentialRoute.ts) (browser side), [assert-no-dev-login.mjs](../../scripts/build/assert-no-dev-login.mjs) |
 | Data | [Account](../database.md#account), [Session](../database.md#session), [User](../database.md#user), [VerificationToken](../database.md#verificationtoken), [GameUser](../database.md#gameuser), [GameAdmin](../database.md#gameadmin), [GameInvite](../database.md#gameinvite) |
-| Tests | [staff.test.ts](../../tests/integration/staff.test.ts), [rosterIdentity.test.ts](../../tests/integration/rosterIdentity.test.ts), [roster.test.ts](../../tests/integration/roster.test.ts) (game and token scoping), [devLogin.test.ts](../../tests/integration/devLogin.test.ts), [devLoginGate.test.ts](../../tests/unit/server/auth/devLoginGate.test.ts), [capabilities.test.ts](../../tests/unit/utils/capabilities.test.ts), [auth.spec.ts](../../tests/e2e/auth.spec.ts), [devLogin.spec.ts](../../tests/e2e/devLogin.spec.ts) |
+| Tests | [staff.test.ts](../../tests/integration/staff.test.ts), [rosterIdentity.test.ts](../../tests/integration/rosterIdentity.test.ts), [roster.test.ts](../../tests/integration/roster.test.ts) (game and token scoping, hashing, expiry), [gameCredential.test.ts](../../tests/integration/gameCredential.test.ts) (cookie and route), [sessionAdapter.test.ts](../../tests/unit/server/auth/sessionAdapter.test.ts), [devLogin.test.ts](../../tests/integration/devLogin.test.ts), [devLoginGate.test.ts](../../tests/unit/server/auth/devLoginGate.test.ts), [capabilities.test.ts](../../tests/unit/utils/capabilities.test.ts), [auth.spec.ts](../../tests/e2e/auth.spec.ts), [devLogin.spec.ts](../../tests/e2e/devLogin.spec.ts), [hostJourney.spec.ts](../../tests/e2e/hostJourney.spec.ts) (httpOnly cookie, older stored credentials, fallback) |
 | Related docs | [staff-and-invites.md](./staff-and-invites.md), [api-layer.md](./api-layer.md), [roster-and-teams.md](./roster-and-teams.md), [game-transactions.md](./game-transactions.md), [live-updates.md](./live-updates.md), [data-and-auth-flows.md](../data-and-auth-flows.md), [testing.md](../testing.md) |
 
 ## Overview
@@ -16,19 +16,19 @@ How the server decides who a request is from: signed-in accounts (hosts and help
 There are two kinds of people, plus the audience.
 
 - **Signed-in accounts** sign in with Discord or Google through NextAuth (Auth.js v5). They create games and, as helpers, run them. An account is a `User` row with a database-backed `Session`.
-- **Guest players** never sign in. Joining a game creates a `GameUser` row whose `token` is the player's credential. The browser keeps it and sends it with every request.
+- **Guest players** never sign in. Joining a game creates a `GameUser` row and a random credential. The server stores only the credential's SHA-256 hash (`GameUser.tokenHash`) and gives the browser the credential in an httpOnly cookie, so page scripts never see it. The browser sends it with every request by itself.
 - **The audience** has no credential. It can use `publicProcedure` endpoints and the public scoreboard of a game whose id it knows.
 
-An account can also *own* a player: "Save this player to my account" links a `GameUser` to a `User`. The credential stays the same token. The account is only a way to get it back on another device.
+An account can also *own* a player: "Save this player to my account" links a `GameUser` to a `User`. The account is a way to get the player back on another device: resuming through it issues that device a new credential and the earlier device resumes the same way.
 
-Identity is decided once per request, in `createTRPCContext`, from two independent inputs: the account session cookie (`auth()`) and the game scope plus player token (`gameAuth()`). There is no `middleware.ts` or `proxy.ts`. Authorization is done by tRPC procedure middleware and by the server pages that call `gameAuth` themselves. Role semantics (owner, co-host, moderator) are in [staff-and-invites.md](./staff-and-invites.md).
+Identity is decided once per request, in `createTRPCContext`, from two independent inputs: the account session cookie (`auth()`) and the game scope plus player credential (`gameAuth()`). There is no `middleware.ts` or `proxy.ts`. Authorization is done by tRPC procedure middleware and by the server pages that call `gameAuth` themselves. Role semantics (owner, co-host, moderator) are in [staff-and-invites.md](./staff-and-invites.md).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
   B["Browser"] -->|"session cookie"| CTX["createTRPCContext"]
-  B -->|"x-buzz-board-game-id and player token headers"| CTX
+  B -->|"httpOnly player credential cookie, game id header"| CTX
   PG["Server pages"] --> AU
   PG --> GA
   CTX --> AU["auth(): session.user"]
@@ -41,19 +41,19 @@ flowchart LR
 
 - `auth()` is the NextAuth helper from [index.ts](../../src/server/auth/index.ts), wrapped in React `cache`. It reads the `Session` by the cookie and runs the `session` callback.
 - `gameAuth()` ([game.ts](../../src/server/auth/game.ts)) turns headers and cookies into a game scope. Its signature is `gameAuth({ headers, user })`.
-- The tRPC route ([route.ts](../../src/app/api/trpc/[trpc]/route.ts)) passes `req.headers` to `createTRPCContext`, which returns `{ headers, db, session, gameSession }`.
+- The tRPC route ([route.ts](../../src/app/api/trpc/[trpc]/route.ts)) passes `req.headers` and the response's `resHeaders` to `createTRPCContext`, which returns `{ headers, resHeaders, cookie, db, session, gameSession }`. `cookie(name)` reads a request cookie. A procedure that issues a credential appends its `Set-Cookie` to `resHeaders`. Server-side callers ([server.ts](../../src/trpc/server.ts)) get an empty `Headers`, so anything set there is dropped.
 
 ## Credentials
 
 | Credential | Issued by | Stored on the server | Stored in the browser | Lifetime | Revoked or rotated by |
 | --- | --- | --- | --- | --- | --- |
-| Account session | Auth.js after a provider sign-in (`createSession`) | `Session.sessionToken`, raw random UUID | httpOnly cookie `authjs.session-token` (`__Secure-` prefix on https) | 30 days, extended when used and more than 1 day old | Sign-out deletes the row. An expired row is deleted on use. Deleting the `User` cascades |
-| Dev-login session | `startDevSession` | `Session.sessionToken`, 32 random bytes as hex | Same cookie as above, set by the dev route | 12 hours | Same as above |
-| Player token | `joinGame` via `generateToken()`: 32 random bytes, base64url | `GameUser.token`, unique, plaintext | `localStorage` plus cookies, see below | No server expiry | Guest recovery replaces it. `removePlayer` sets `removedAt` and replaces it with an unknown value |
+| Account session | Auth.js after a provider sign-in (`createSession`, through [sessionAdapter.ts](../../src/server/auth/sessionAdapter.ts)) | `Session.sessionToken`, the SHA-256 hash of a random UUID | httpOnly cookie `authjs.session-token` holding the raw UUID (`__Secure-` prefix on https) | 30 days, extended when used and more than 1 day old | Sign-out deletes the row. An expired row is deleted on use. Deleting the `User` cascades |
+| Dev-login session | `startDevSession` | `Session.sessionToken`, the SHA-256 hash of 32 random bytes as hex | Same cookie as above, set by the dev route | 12 hours | Same as above |
+| Player credential | `joinGame`, `resumeLinkedPlayer` and `redeemRecovery` via `generateToken()`: 32 random bytes, base64url | `GameUser.tokenHash`, unique, the SHA-256 hash | httpOnly cookie `buzz-board-game-user-token.<gameId>`, one per game. Page storage only as a fallback, see below | The cookie lasts 400 days, renewed on every game page load. The server stops honoring it once the game has been finished longer than `GAME_LIMITS.reopenWindowMs` (24 hours) | Guest recovery and account resume replace it. `removePlayer` sets `removedAt` and replaces it with an unknown value |
 | Recovery link token | `createRecoveryLink` | `GameInvite.tokenHash`, SHA-256 hex of the token | In the URL only (`/recover/<token>`) | 15 minutes, single use | A newer link for the same player, redemption, or removal of the player |
 | Staff invite token | `createStaffInvite` | `GameInvite.tokenHash`, SHA-256 hex | In the URL only (`/invite/<token>`) | 24 hours, single use | Cancel (`revokedAt`), acceptance, expiry |
 
-Invite and recovery tokens come from `generateToken()` too and are hashed with `hashToken` (exported from [staffService.ts](../../src/server/staff/staffService.ts), reused by [identityService.ts](../../src/server/identity/identityService.ts)). The raw token is returned once from the issuing call and never stored. Unsalted SHA-256 is sufficient for 256-bit random values.
+Every credential above is random and is stored only as a hash, made with `hashToken` ([tokenHash.ts](../../src/server/utils/tokenHash.ts), used by [staffService.ts](../../src/server/staff/staffService.ts), [identityService.ts](../../src/server/identity/identityService.ts), [gameService.ts](../../src/server/games/gameService.ts), `gameAuth`, the session adapter and dev-login). The raw value is handed out once by the issuing call and never stored, so a database leak or a log of rows does not let anyone act as a player or an account. Unsalted SHA-256 is sufficient for random values with this much entropy. A stored hash presented as a credential does not work: it is hashed again and matches nothing.
 
 ### Account session
 
@@ -64,22 +64,54 @@ Invite and recovery tokens come from `generateToken()` too and are hashed with `
 - The only callback is `session`: it copies `user.id` onto `session.user`. The module augments `Session` so `session.user.id` is typed ([config.ts](../../src/server/auth/config.ts)).
 - Providers are added only when both the client id and secret exist. With neither configured, the sign-in page has no buttons.
 
-### Player token
+### Player credential
 
-Where the browser keeps it ([gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts), `useGameTokenData`):
+The credential lives in an httpOnly cookie, so page scripts (and anything injected into the page) cannot read it. The server puts it there itself: `public.joinGame`, `public.resumeLinked` and `public.redeemRecovery` append `Set-Cookie` to `ctx.resHeaders` ([gameCredential.ts](../../src/server/auth/gameCredential.ts), `setCredentialCookie`).
 
-- `localStorage` key `buzz-board-game-token-storage`, holding the current `token` and `gameId`, plus `tokenStorage[code]` and `tokensByGame[gameId]`.
-- Non-httpOnly cookies from cookies-next, path `/`, `maxAge` 86400 (24 hours), re-set on every page load: `buzz-board-game-id`, `buzz-board-game-user-token`, and the per-game `buzz-board-game-user-token.<gameId>`. No `SameSite` or `Secure` attribute is set explicitly.
-- The cookies exist so server-rendered pages can run `gameAuth`. Browser tRPC calls use headers instead ([react.tsx](../../src/trpc/react.tsx), `updateExtraHeaders`): `x-buzz-board-game-id` and `x-buzz-board-game-user-token`, sent by the HTTP batch link and by the subscription link.
-- `GameScope` calls `useGameTokenData({ scopeGameId })` so each tab sends its own page's game, not the shared cookie from the most recently opened tab.
+| Cookie | Holds | Attributes |
+| --- | --- | --- |
+| `buzz-board-game-user-token.<gameId>` | The player's credential for that game, one cookie per game | `Path=/`, `Max-Age` 400 days (`CREDENTIAL_COOKIE_MAX_AGE_SECONDS`), `HttpOnly`, `SameSite=Lax`, and `Secure` when the request came over https |
+| `buzz-board-game-id` | Which game the browser opened last (not secret). Set by page scripts | `Path=/`, 24 hours |
 
-"Leave this room on this device" clears the local entries, the cookies and the headers. The `GameUser` row is untouched.
+`Secure` follows the request (`x-forwarded-proto`, else an `https` `Origin`), not `NODE_ENV`, so a plain-http local run keeps working. The cookie's lifetime is only an outer bound. The server decides whether a credential still works, and the 400 days are renewed whenever a game page loads.
+
+Because the browser cannot read the cookie, page scripts ask the server about it through [`/api/game-credential`](../../src/app/api/game-credential/route.ts):
+
+| Call | Does | Guarded by |
+| --- | --- | --- |
+| `GET ?gameId=` (optional `gameUserId`) | Says `{ valid }` for the cookie's credential, and renews the cookie when it is good. With `gameUserId` the cookie must belong to that player, which is how a freshly issued credential is known to have reached the cookie | Nothing needed: it only reports on the caller's own cookie |
+| `POST { gameId, token }` | Takes a credential an older version of the app kept in page storage into the cookie, if it is valid | Same site only (`Origin` host equals the host, or `Sec-Fetch-Site: same-origin`), and a JSON content type |
+| `DELETE ?gameId=` | Expires the cookie (leaving the game) | Same site only |
+
+Every answer carries `Cache-Control: no-store`. The routes never put a credential in a response.
+
+```mermaid
+flowchart TD
+  I["join, resume through an account, or recovery"] --> SC["Response sets the httpOnly cookie, body carries the credential once"]
+  SC --> V{"GET game-credential with the player id: cookie is that player?"}
+  V -->|yes| OK["Page storage keeps no credential, no header is sent"]
+  V -->|"no: cookies blocked, offline"| FB["Fallback: credential kept in localStorage and sent in a header, as before"]
+  OLD["Credential saved by an older version in localStorage"] --> AD{"POST game-credential accepts it?"}
+  AD -->|yes| OK
+  AD -->|no| FB
+```
+
+Browser side ([gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts), `useGameTokenData`, with [gameCredentialRoute.ts](../../src/app/_hooks/gameCredentialRoute.ts)):
+
+- After a join, resume or recovery, `setGameTokenData` waits for the `GET` check. When the server confirms the cookie holds the new player, it removes any older credential for that game and join code from page storage and sends no credential header. When it cannot confirm, the credential stays in `localStorage` (key `buzz-board-game-token-storage`: `token`, `gameId`, `tokenStorage[code]`, `tokensByGame[gameId]`) and in script-set cookies, and is sent in the `x-buzz-board-game-user-token` header. This keeps a player in the game when cookies are blocked or the check fails.
+- `GameScope` calls `useGameTokenData({ scopeGameId })` so each tab sends its own page's game, not the shared cookie from the most recently opened tab. On the first load of a game page it hands any credential found in page storage (from before the cookie existed) to the server with `POST`, and drops it from page storage only after the server accepts it. With nothing stored it just renews the cookie. The old credential keeps working until that succeeds, so nobody is locked out in between.
+- Browser tRPC calls send `x-buzz-board-game-id` and, only in the fallback, `x-buzz-board-game-user-token` ([react.tsx](../../src/trpc/react.tsx), `updateExtraHeaders`). The live-stream (SSE) link sends only the headers that are set, and the cookie goes with it automatically.
+- `JoinGame` asks `public.resumePreview` for every complete code. The server finds the credential in the cookie (or in a `token` an older client sent) and answers with the name and team to resume as, or null. "Resume" calls `joinGame` with `resume: true`.
+
+"Leave this room on this device" clears page storage, the script-set cookies and the headers, then asks the server to expire the cookie (`DELETE`). The page waits for that before going to `/join`. The `GameUser` row is untouched.
+
+The trade-off: the cookie is now the only copy. A player who clears the site's cookies without clearing page storage can no longer resume on that device. They get back in through their saved account player or a recovery link from the host, which is also how a changed device works.
 
 How the server verifies it (`gameAuth`):
 
 1. **Game id**, first match wins: explicit `gameId` argument (server pages), header `x-buzz-board-game-id`, cookie `buzz-board-game-id`. With no id, or an id with no game, the result is `{}`.
-2. **Token**, first match wins: header `x-buzz-board-game-user-token`, cookie `buzz-board-game-user-token.<gameId>`, cookie `buzz-board-game-user-token`.
-3. `gameUserAuth` finds the `GameUser` by token. It discards the match (and logs a warning) if the player belongs to another game or has `removedAt` set. A token from game A never authenticates in a tab scoped to game B.
+2. **Credential**, first non-empty match wins: header `x-buzz-board-game-user-token`, cookie `buzz-board-game-user-token.<gameId>`, cookie `buzz-board-game-user-token` (written by older versions of the app). A blank header counts as none.
+3. `checkCredential` ([gameCredential.ts](../../src/server/auth/gameCredential.ts)) hashes the presented value and finds the `GameUser` by `tokenHash`. It discards the match (and logs) if the player belongs to another game, has `removedAt` set, or the game was finished longer than `GAME_LIMITS.reopenWindowMs` ago (`credentialExpired` in [gameCredential.ts](../../src/utils/gameCredential.ts)). A credential from game A never authenticates in a tab scoped to game B. `joinGame`, `resumePreview` and `/api/game-credential` use the same check.
 4. `gameAdminAuth` looks up `GameAdmin` by `(userId, gameId)` when a session user exists. Both lookups run in parallel.
 5. It returns `{ ...game, gameAdmin, gameUser }`.
 
@@ -174,35 +206,38 @@ sequenceDiagram
   B->>T: joinGame(gameCode, nickname)
   T->>T: Rate limit join per address
   T->>S: joinGame
-  S->>D: Find GameUser by token, none given
+  S->>D: No credential presented, so no resume
   S->>D: Lock game, check not finished and joining open
-  S->>D: Insert GameUser with generateToken()
-  S-->>T: token, gameUser, resumed false
+  S->>D: Insert GameUser with the hash of generateToken()
+  S-->>T: token, gameUser without the hash, resumed false
   T->>T: Emit updated game state
-  T-->>B: token and game id
-  Note over B: Saved to localStorage and 24 hour cookies
+  T-->>B: Set-Cookie httpOnly, body with game id (and the token once)
+  B->>T: GET /api/game-credential, is the cookie this player?
+  Note over B: Yes: nothing kept in page storage
   Note over B: Later visit to /join with the same code
-  B->>T: resumePreview(gameCode, token)
+  B->>T: resumePreview(gameCode), the cookie goes along
   T-->>B: nickname and team name
-  B->>T: joinGame(gameCode, token)
-  T->>S: joinGame
-  S->>D: Token belongs to a non-removed player of this game
-  S-->>T: same token, resumed true, no writes
+  B->>T: joinGame(gameCode, resume true)
+  T->>S: joinGame with the cookie's credential
+  S->>D: Hash belongs to a non-removed player of this game, not expired
+  S-->>T: resumed true, no writes
+  T-->>B: Set-Cookie renews the cookie, body without the token
 ```
 
-- `joinGame` first does an unlocked token lookup. A token for a non-removed player of this game returns `resumed: true` and changes nothing, even if joining is closed or the game is finished.
-- Otherwise it runs under `withGameLock`: a finished game is refused (`gameFinished`), a closed game is refused (`joiningClosed`), and the next `index` and a team are assigned (see [roster-and-teams.md](./roster-and-teams.md)). A removed player's old token falls through to creating a new player.
+- `joinGame` only looks for a credential when one is presented: a `token` in the input, or, when the input says `resume: true`, the game's cookie. A plain join never resumes by itself, so choosing "Join as someone new" on a shared device always creates a new player. A credential for a non-removed player of this game, inside the expiry window, returns `resumed: true` and changes nothing, even if joining is closed.
+- Otherwise it runs under `withGameLock`: a finished game is refused (`gameFinished`), a closed game is refused (`joiningClosed`), and the next `index` and a team are assigned (see [roster-and-teams.md](./roster-and-teams.md)). A removed player's old credential falls through to creating a new player. A credential for a game finished longer than the reopen window is ignored, so it falls through to `gameFinished`.
 - Joining never links the account, even when signed in.
+- The response never contains the stored hash (`withoutTokenHash`). A resume from the browser's own cookie also leaves out the credential, since the browser already holds it. A resume with a `token` from an older client, a new join, an account resume and a recovery return the credential once, as the way an older client or the fallback gets it.
 - `public.joinGame` is rate limited with `RATE_LIMITS.join` (300 per 60 seconds per address). An unknown game code also counts against `unknownCode` (30 per 300 seconds). The address is the first `x-forwarded-for` entry, else `x-real-ip`, else `unknown`.
 - The updated game state is emitted only when the call was not a resume.
-- `resumePreview` returns the game name, nickname and team name only to the holder of a valid token, or null when the code does not match.
-- If the browser has no stored token but is signed in, `JoinGame` offers `linkedPlayers` instead (below).
+- `resumePreview` returns the game name, nickname and team name only to the holder of a valid credential (cookie or `token`), or null when the code does not match, the credential is expired or the player was removed. It answers the same null for an unknown code, so it does not reveal which codes exist.
+- If the browser has no resumable player but is signed in, `JoinGame` offers `linkedPlayers` instead (below).
 
 ### Account-linked players
 
 - `gameUser.linkAccount` (`protectedGameUserProcedure`, and it needs a session) calls `linkPlayerToAccount` under `withGameLock`. It sets `GameUser.userId`. It is idempotent for the same account, `linkedToOtherAccount` (CONFLICT) if another account owns the player, and `accountHasOtherPlayer` (CONFLICT) if the account already has a different player in this game.
 - `public.linkedPlayers` returns an empty list when signed out, otherwise the account's non-removed players for the game code.
-- `public.resumeLinked` (`protectedUserProcedure`) runs `resumeLinkedPlayer`, which returns the player's existing token. Other devices keep working, because nothing rotates.
+- `public.resumeLinked` (`protectedUserProcedure`) runs `resumeLinkedPlayer`, which **rotates** the credential: it stores the hash of a new one and returns the raw value once (and sets the cookie on this device). The device that held the old credential is signed out of that player on its next request, and resumes the same way, through the account. This is because only a hash is stored, so the existing credential cannot be handed out again. It also refuses a game finished longer than the reopen window (`gameFinished`). It is rate limited like `join`.
 - A linked player cannot be recovered with a link (`playerLinked`): the owner of the account resumes by signing in.
 - A linked `GameUser` shows `user.id` and `image` in the private game state. Tokens are never included in game state.
 
@@ -228,17 +263,17 @@ sequenceDiagram
   T->>T: Rate limit redeemLink per address
   T->>I: redeemRecovery under withGameLock
   I->>D: Re-read invite: used, revoked, expired, player present and not linked
-  I->>D: Set a new GameUser.token and invite.usedAt
+  I->>D: Set the hash of a new credential and invite.usedAt
   T->>T: Emit updated game state, old streams end
-  T-->>G: new token, game id and code
-  Note over G: Stores the token, goes to /game/ID/user
+  T-->>G: Set-Cookie httpOnly, new token, game id and code
+  Note over G: Checks the cookie, goes to /game/ID/user
 ```
 
 - `createRecoveryLink` requires the `recoverGuests` capability (owner or co-host). The player must exist and not be removed (`playerNotFound`), and must not be linked (`playerLinked`, PRECONDITION_FAILED). Creating a link does not cut off a working device.
 - The page [recover/[token]](../../src/app/recover/[token]/page.tsx) is `noindex` and only previews, so link-preview bots cannot consume the link. It calls `previewRecovery` directly (the `public.recoveryPreview` procedure is the same call for API clients). The `RecoverPlayer` button performs the redemption.
 - `previewRecovery` reports `valid`, `used`, `revoked` (also for a removed player) or `expired`. The token must be 16 to 200 characters.
 - `redeemRecovery` checks used, then revoked, then expired, then that the player exists and is still unlinked. The check order is the order the errors are reported in.
-- Redemption replaces `GameUser.token`, so the old device's next request fails `gameUserAuth` and its stream ends with "This player was recovered on another device." (`streamAccess` in [gameGeneral.ts](../../src/server/api/routers/gameGeneral.ts)).
+- Redemption replaces `GameUser.tokenHash`, so the old device's next request fails `gameUserAuth` and its stream ends with "This player was recovered on another device." (`streamAccess` in [gameGeneral.ts](../../src/server/api/routers/gameGeneral.ts), which compares hashes).
 - A recovery token is not a staff invite token. Both services check `purpose`, and a mismatch reports not found.
 
 ### One authorized tRPC call
@@ -309,11 +344,13 @@ Not in `env.js` but read by Auth.js: `AUTH_TRUST_HOST` (host trust is on when `A
 ## Rules and invariants
 
 - The owner is `Game.createdById`. No stored row can make someone an owner or remove the owner ([staffService.ts](../../src/server/staff/staffService.ts), `staffRoleFor`, `findHelper`).
-- Player tokens are scoped to one game. `gameUserAuth` rejects a token whose `gameId` differs from the resolved game.
-- A removed player never authenticates: `removedAt` is checked on every request and the stored token is replaced.
+- Player credentials are scoped to one game. `checkCredential` rejects one whose `gameId` differs from the resolved game, and one older than the finished game's reopen window.
+- A removed player never authenticates: `removedAt` is checked on every request and the stored hash is replaced with the hash of an unknown value.
+- Credentials (player, session, invite, recovery) are stored hashed. The raw player credential is readable by page scripts only in the fallback described above.
 - Invite and recovery tokens are stored hashed, are single use, and are consumed only by an explicit redeem or accept call. Previews never consume them.
 - Role changes take effect on the next request, because `GameAdmin` is read on every request. A removed helper gets UNAUTHORIZED and a demoted one FORBIDDEN ([staff.test.ts](../../tests/integration/staff.test.ts)).
 - Never put private data (tokens, account names) in live messages. Redis messages say only which game changed.
+- Credentials never reach logs: the client redacts tokens in its log lines ([redact.ts](../../src/utils/redact.ts)) and the server logs only whether a token was given.
 - Services return `neverthrow` results and routers map them with `toTRPCError` ([errors.ts](../../src/server/api/errors.ts)). Auth middleware and tRPC endpoints throw `TRPCError` directly.
 
 ## Errors and edge cases
@@ -323,16 +360,17 @@ Not in `env.js` but read by Auth.js: `AUTH_TRUST_HOST` (host trust is on when `A
 - An account that was removed as staff but still has a player credential in the same game keeps playing as a player.
 - The owner's `GameAdmin` row is still created by `createGame` (role `admin`). `staffRoleFor` ignores it, but `protectedGameGeneralProcedure` and `/game/[gameId]/scoreboard` check for a `GameAdmin` row, so those two paths depend on it existing.
 - Known gaps, as the code stands:
-  - The player token and `Session.sessionToken` are stored raw in the database. The player token is readable by page scripts (non-httpOnly cookie and `localStorage`).
-  - There is no server-side expiry for a player token. The 24 hour cookie is renewed whenever the page loads.
   - `env.js` accepts `DEV_LOGIN="0"`, but `next.config.js` throws on any non-empty `DEV_LOGIN` outside `next dev`.
   - `VerificationToken` exists in the schema but is unused: only OAuth providers are configured.
+  - A game that was never finished keeps its player credentials working until the player is removed. Only a finished game ends them (after the reopen window).
 
 ## Changing this subsystem
 
 - [ ] Adding a provider: add its env vars to [env.js](../../src/env.js) (both schema and `runtimeEnv`), `.env.example`, CI placeholders, then a conditional entry in `providers` in [config.ts](../../src/server/auth/config.ts). Check the adapter's required `Account` fields.
 - [ ] Adding a session field: extend the `Session` module augmentation and the `session` callback together.
-- [ ] Changing a header or cookie name: update `gameAuth`, [gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts), [react.tsx](../../src/trpc/react.tsx), [server.ts](../../src/trpc/server.ts) (`gameApi`) and the test helper in [integration.ts](../../tests/support/integration.ts).
+- [ ] Changing a header or cookie name: update [gameCredential.ts](../../src/utils/gameCredential.ts) (the shared names), `gameAuth`, [gameCredential.ts](../../src/server/auth/gameCredential.ts), the [game-credential route](../../src/app/api/game-credential/route.ts), [gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts), [react.tsx](../../src/trpc/react.tsx), [server.ts](../../src/trpc/server.ts) (`gameApi`) and the test helper in [integration.ts](../../tests/support/integration.ts).
+- [ ] Issuing a player credential in a new place: store `hashToken(raw)`, return `withoutTokenHash(row)`, append `setCredentialCookie` to `ctx.resHeaders`, and have the client pass the player's id to `setGameTokenData` so it can confirm the cookie.
+- [ ] Adding a procedure that stores or compares a credential: use `hashToken`, never the raw value, and never select `tokenHash` into a response.
 - [ ] Adding a procedure type or capability: see [staff-and-invites.md](./staff-and-invites.md#changing-this-subsystem) and [api-layer.md](./api-layer.md).
 - [ ] Touching dev-login: keep every layer in the table above, run `bun run build` (it runs the assertion), and run [devLogin.test.ts](../../tests/integration/devLogin.test.ts) and [devLoginGate.test.ts](../../tests/unit/server/auth/devLoginGate.test.ts).
 - [ ] Changing token handling for players or invites: update the Help articles `join-and-resume.md` and `helpers-and-roles.md` in `src/help/articles/`, and [data-and-auth-flows.md](../data-and-auth-flows.md) if it describes the flow.

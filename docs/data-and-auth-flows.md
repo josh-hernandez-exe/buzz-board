@@ -22,10 +22,10 @@ There are two kinds of identity and they are independent. One person can have bo
 | Who | Proves who they are with | Verified against | Notes |
 | --- | --- | --- | --- |
 | **Staff** (owner, co-host, moderator) | A NextAuth session cookie from signing in with Discord or Google | [`Session`](./database.md#session) → [`User`](./database.md#user) | Which role they hold in a game is derived from [`Game.createdById`](./database.md#game) and [`GameAdmin`](./database.md#gameadmin) |
-| **Player** (guest) | A random bearer token for that one player | [`GameUser.token`](./database.md#gameuser) | No account needed. The token is the player's identity in that game |
+| **Player** (guest) | A random bearer credential for that one player, kept in an `HttpOnly` cookie | [`GameUser.tokenHash`](./database.md#gameuser) (a SHA-256 hash) | No account needed. The credential is the player's identity in that game, and stops working once the game has been finished for more than 24 hours |
 | **Audience** | Nothing | Nothing | Sees only the public scoreboard |
 
-A player can optionally be **saved to an account** (`GameUser.userId`), which lets them sign in on another device and get the same player back. Saving never changes the token and never makes anyone staff.
+A player can optionally be **saved to an account** (`GameUser.userId`), which lets them sign in on another device and get the same player back. Saving never changes the credential and never makes anyone staff. Resuming through the account later does replace it (flow 5).
 
 ```mermaid
 flowchart LR
@@ -33,10 +33,10 @@ flowchart LR
     U[User] --> S[Session cookie]
   end
   subgraph Guest["Guest player"]
-    T["Player token"]
+    T["Player credential"]
   end
   S -->|"createdById or GameAdmin row"| Staff["Staff role in one game"]
-  T -->|"GameUser.token"| Player["Player in one game"]
+  T -->|"hash matches GameUser.tokenHash"| Player["Player in one game"]
   U -.->|"optional: GameUser.userId"| Player
   None["Neither"] --> Aud[Audience]
 ```
@@ -52,14 +52,14 @@ sequenceDiagram
   participant A as NextAuth auth()
   participant G as gameAuth()
   participant D as Database
-  B->>T: Request with session cookie, game id header or cookie, player token header or cookie
+  B->>T: Request with session cookie, game id header or cookie, player credential cookie (or header)
   T->>A: Read the session cookie
-  A->>D: Session by sessionToken, with its User
+  A->>D: Session by the hash of the cookie value, with its User
   A-->>T: session.user.id, or no session
   T->>G: Headers and the session user
   G->>D: Game by id
   par Player and staff lookups run together
-    G->>D: GameUser by token (must be this game and not removed)
+    G->>D: GameUser by hash of the credential (this game, not removed, not expired)
     G->>D: GameAdmin by userId and gameId
   end
   G-->>T: gameSession = game plus gameUser plus gameAdmin
@@ -71,9 +71,9 @@ How `gameAuth` picks the game and the player token:
 | Input | Order of precedence |
 | --- | --- |
 | Game | The route's own `gameId` (server-rendered pages) → header `x-buzz-board-game-id` → cookie `buzz-board-game-id` |
-| Player token | Header `x-buzz-board-game-user-token` → cookie `buzz-board-game-user-token.<gameId>` → legacy cookie `buzz-board-game-user-token` |
+| Player credential | First non-empty of header `x-buzz-board-game-user-token` → `HttpOnly` cookie `buzz-board-game-user-token.<gameId>` → legacy cookie `buzz-board-game-user-token` |
 
-The browser sends the **headers** on every tRPC call, per tab, so two tabs can be in two different games. The **cookies** exist because server-rendered pages cannot read the headers, and every tab shares them, so they describe only the most recently opened game. The per-game token cookie lets a server-rendered page still find the right token after the browser joined another game in another tab. See [auth and identity](./systems/auth-and-identity.md) and the client side in [frontend](./systems/frontend.md).
+The browser sends the game id **header** on every tRPC call, per tab, so two tabs can be in two different games. The credential normally travels as the per-game `HttpOnly` **cookie**, which the server sets at join time and page scripts cannot read. That cookie also lets a server-rendered page, which cannot read headers, find the right player after the browser joined another game in another tab. The credential header exists only as a fallback for a browser that refuses the cookie. The `buzz-board-game-id` cookie is shared by every tab, so it describes only the most recently opened game. See [auth and identity](./systems/auth-and-identity.md) and the client side in [frontend](./systems/frontend.md).
 
 The staff role is **not stored on the request**. It is recomputed from current rows on every request (`staffRoleFor`):
 
@@ -164,35 +164,39 @@ sequenceDiagram
   participant R as Redis
   participant D as Database
   P->>B: Code and nickname
-  B->>J: gameCode, nickname, token if one is stored
+  B->>J: gameCode, nickname (and resume true when resuming, the cookie goes along)
   J->>R: Rate limit "join" per client address (fails open)
   J->>D: Game by code
   alt No such game
     J->>R: Rate limit "unknownCode"
     J-->>B: Not found
-  else Token matches a player of this game who is not removed
-    J-->>B: Same player, resumed
+  else Resuming, and the credential matches a player of this game (not removed, not expired)
+    J-->>B: Same player, resumed, cookie renewed
   else New player
     J->>D: Lock the game, then check not finished and joining open
-    J->>D: Next player number, backing team or auto team, then GameUser with a new token
+    J->>D: Next player number, backing team or auto team, then GameUser with the hash of a new credential
     J->>D: Repair captains
-    J-->>B: gameId and token
+    J-->>B: Set-Cookie httpOnly, gameId and the credential once
     J->>R: Publish game state change
   end
-  B->>B: Store token in localStorage and cookies, set request headers
+  B->>B: Confirm the cookie holds this player, keep nothing in page storage
   B->>B: Go to /game/gameId/user
 ```
 
-- **Auth:** none to start. The token **is** the credential, created here with 32 random bytes (base64url).
+- **Auth:** none to start. The credential is created here with 32 random bytes (base64url). The server stores only its SHA-256 hash and sets the credential as an `HttpOnly` cookie.
 - **Joining signed in does not link the player to the account.** Linking is explicit (flow 5).
 - **Placement:** individual format creates a backing `GameTeam` named after the player. Team format places the player on the least populated team when `teamAssignment` is `auto`, otherwise leaves them without a team (they choose, or the host moves them).
 - **Rate limits** ([rateLimit.ts](../src/server/utils/rateLimit.ts)): 300 joins per minute per address (a venue can share one address), 30 unknown-code attempts per 5 minutes. Signed-in procedures are limited per account instead: `resumeLinked` shares the join budget and `invite.accept` the link-redemption budget (30 per 10 minutes). If Redis is down the limit is skipped rather than blocking a game.
-- **Where the token lives in the browser** ([gameTokenData.ts](../src/app/_hooks/gameTokenData.ts)): `localStorage` key `buzz-board-game-token-storage` holds `tokensByGame`, `tokenStorage` (by join code) and the latest `token` and `gameId`. Cookies `buzz-board-game-id`, `buzz-board-game-user-token` and `buzz-board-game-user-token.<gameId>` are written for server-rendered pages with a 24 hour lifetime. They are set from JavaScript, so they are not `HttpOnly`.
+- **Where the credential lives in the browser** ([gameTokenData.ts](../src/app/_hooks/gameTokenData.ts), [game-credential route](../src/app/api/game-credential/route.ts)): in the `HttpOnly` cookie `buzz-board-game-user-token.<gameId>` (`Path=/`, 400 days, `SameSite=Lax`, `Secure` over https), which page scripts cannot read. After a join the page asks `/api/game-credential` whether the cookie holds the new player. If it does, nothing is kept in `localStorage`. If it does not (cookies blocked), the credential falls back to `localStorage` key `buzz-board-game-token-storage` and the request header, as it did before cookies. `buzz-board-game-id` is a plain script-set cookie (24 hours) that only says which game was opened last.
 - **Data:** [`GameUser`](./database.md#gameuser), and for individual format a [`GameTeam`](./database.md#gameteam).
 
 ### 4. A player comes back on the same device
 
-The join screen reads the stored token for the typed code and asks `public.resumePreview`, which answers only for the holder of the token (a matching code and token), then offers **Resume as …**. Accepting calls `joinGame` with the token, which returns the same player with `resumed: true` before any joining-open or finished check, so a player can always get back into a game that has closed its doors. **Leave this room on this device** removes only the browser's copy; the player stays on the server.
+The join screen asks `public.resumePreview` for every complete code. The server looks for a credential in the cookie and answers only for its holder (a matching game, a player not removed, not expired), then the screen offers **Resume as …**. Accepting calls `joinGame` with `resume: true`, which returns the same player with `resumed: true` before any joining-open or finished check, so a player can always get back into a game that has closed its doors, until the game has been finished for more than 24 hours. Choosing **Join as someone new** never resumes. **Leave this room on this device** clears the browser's copy and expires the cookie through the server; the player stays on the server.
+
+A player whose browser still holds a credential saved by an older version of the app in `localStorage` is moved into the cookie the first time they open a game page: the page hands it to the server (`POST /api/game-credential`), and drops its own copy only once the server has accepted it.
+
+If the cookie is gone (site cookies cleared) the device cannot resume by itself. The player signs in and resumes through an account they saved the spot to (flow 5), or the host sends a recovery link (flow 6).
 
 ### 5. A player saves their spot to an account and resumes elsewhere
 
@@ -204,20 +208,22 @@ sequenceDiagram
   participant S as Server
   participant DB as Database
   P->>D1: Sign in, then Save my spot
-  D1->>S: gameUser.linkAccount (player token and session)
+  D1->>S: gameUser.linkAccount (player credential and session)
   S->>DB: Lock game, GameUser.userId = this account
   Note over S,DB: Refused if already linked to another account<br/>or this account already has another player here
   P->>D2: Sign in, open the join screen with the code
   D2->>S: public.linkedPlayers (session)
   S->>DB: GameUsers with this userId in the game with this code
   D2->>S: public.resumeLinked (session)
-  S-->>D2: gameId and the player's existing token
-  Note over D1,D2: Both devices keep working, the token never changed
+  S->>DB: Store the hash of a new credential
+  S-->>D2: Set-Cookie httpOnly, gameId and the new credential once
+  Note over D1,D2: Device 1's old credential no longer matches, it resumes the same way
 ```
 
-- **Auth:** `linkAccount` needs both a player token and a session. `resumeLinked` needs a session and a player saved to that exact account.
-- **Data:** only `GameUser.userId`. A player is never moved between accounts.
-- **Side effect:** a linked player's account image appears next to their name in the live state other members receive.
+- **Auth:** `linkAccount` needs both a player credential and a session. `resumeLinked` needs a session and a player saved to that exact account.
+- **Data:** only `GameUser.userId` at link time. A player is never moved between accounts. `resumeLinked` also replaces `GameUser.tokenHash`, because only a hash is stored and the existing credential cannot be handed out again.
+- **Side effect:** a linked player's account image appears next to their name in the live state other members receive. The device that held the previous credential is signed out of that player and streams it had open end.
+- **Limits:** `resumeLinked` is refused (`gameFinished`) after the game has been finished for more than 24 hours.
 
 ### 6. A guest lost their device: recovery link
 
@@ -235,9 +241,9 @@ sequenceDiagram
   G->>S: Open /recover/token (preview only, nothing is used)
   G->>S: public.redeemRecovery
   S->>DB: Lock game, link must be unused, not revoked, not expired, player not linked
-  S->>DB: New GameUser.token, GameInvite.usedAt
-  S-->>G: New token for the same player
-  S->>S: Publish change, ends streams still open with the old token
+  S->>DB: New GameUser.tokenHash, GameInvite.usedAt
+  S-->>G: Set-Cookie httpOnly, new credential once
+  S->>S: Publish change, ends streams still open with the old credential
 ```
 
 - **Auth:** staff need `recoverGuests` (owner and co-host). The guest needs only the link. Only the SHA-256 hash of the link is stored.
@@ -280,8 +286,8 @@ sequenceDiagram
   participant S as gameUser.buzzIn
   participant D as Database
   participant L as Live feeds
-  P->>S: requestId (player token)
-  S->>S: protectedGameUserProcedure, token valid for this game
+  P->>S: requestId (player credential, normally the cookie)
+  S->>S: protectedGameUserProcedure, credential valid for this game
   S->>D: Team and captain rules (captains-only games)
   S->>D: Lock game, close the window, check the team is not rejected
   S->>D: BuzzClaim (first buzz wins) or BuzzQueueEntry (queue mode)
@@ -289,7 +295,7 @@ sequenceDiagram
   S-->>P: Outcome
 ```
 
-- **Auth:** the player token only. A staff session alone cannot buzz.
+- **Auth:** the player credential only. A staff session alone cannot buzz.
 - **Authority from data:** the player's team and whether they are the captain are read fresh, under the lock. A captain changed after the first check is respected.
 - **Idempotency:** a retried `requestId` returns the stored outcome.
 - **Data:** [`Game.isBuzzerListening`](./database.md#game), [`BuzzClaim`](./database.md#buzzclaim) or [`BuzzQueueEntry`](./database.md#buzzqueueentry), [`GameTeam.buzzerState`](./database.md#gameteam). See [buzzer](./systems/buzzer.md).
@@ -342,7 +348,7 @@ Mode actions (`rankedAnswers.*`, `categoryGrid.*`, `sequentialQuiz.*`) all use `
 
 ```mermaid
 flowchart TD
-  V[Opens /game/id/scoreboard] --> Q{"Staff GameAdmin row<br/>or valid player token?"}
+  V[Opens /game/id/scoreboard] --> Q{"Staff GameAdmin row<br/>or valid player credential?"}
   Q -- yes --> Full["Private view: roster, captains, buzz winner and queue"]
   Q -- no --> Pub["Redirect to /game/id/scoreboard/public"]
   Pub --> PS["public.currentGameState<br/>teams, scores, buzzer, mode projection"]
@@ -357,9 +363,9 @@ Players and staff subscribe to `gameGeneral.gameState`. Before **every** update 
 ```mermaid
 flowchart TD
   U["Update to send"] --> P{"Player stream?"}
-  P -- yes --> R{"GameUser removed, or token replaced?"}
+  P -- yes --> R{"GameUser removed, or credential replaced?"}
   R -- removed --> E1["Error: you were removed"]
-  R -- "token replaced" --> E2["Error: recovered on another device"]
+  R -- "credential replaced" --> E2["Error: recovered on another device"]
   R -- no --> Send
   P -- "no, staff" --> S{"Still staff?"}
   S -- no --> E3["Error: role removed"]
@@ -372,9 +378,9 @@ If the game itself is gone the stream ends with a "game deleted" error instead. 
 
 | Action | Who | What changes | Effect |
 | --- | --- | --- | --- |
-| Remove a player | `removePlayers` | `GameUser.removedAt` set and `token` replaced with a new random value | The player is out at once, cannot be recovered and their streams end. Points and a buzz already won stay |
-| Remove a helper | `manageHelpers` | `GameAdmin` row deleted | Takes effect on the next request, and the helper's open streams end |
-| Change a helper's role | `manageHelpers` | `GameAdmin.role` changed | The new capabilities apply on the next request |
+| Remove a player | `removePlayers` | `GameUser.removedAt` set and `tokenHash` replaced with the hash of a new random value | The player is out at once, cannot be recovered and their streams end. Points and a buzz already won stay |
+| Remove a helper | `manageHelpers` | `GameAdmin` row deleted, and the staff invites they issued that nobody used are revoked | Takes effect on the next request, the helper's open streams end, and links they handed out stop working |
+| Change a helper's role | `manageHelpers` | `GameAdmin.role` changed. Demoting to moderator also revokes the unused invites they issued | The new capabilities apply on the next request |
 | Revoke an invite | `manageHelpers` | `GameInvite.revokedAt` | The link stops working |
 | Delete the game | Owner only | `Game` deleted | Cascades to everything in it, open pages are told |
 
@@ -404,8 +410,8 @@ Players can: buzz for their team (subject to the captains-only rule), change the
 
 | Credential | Stored as | Lifetime | Rotated or ended by |
 | --- | --- | --- | --- |
-| Session cookie | `Session.sessionToken` | Set by NextAuth (12 hours for dev login) | Deleting the `Session` row |
-| Player token | `GameUser.token`, **raw** and unique | No expiry on the server | Guest recovery, player removal, game deletion. The browser cookies last 24 hours and the token stays in `localStorage` |
+| Session cookie | `Session.sessionToken`, the SHA-256 hash of the cookie value | Set by NextAuth (12 hours for dev login) | Deleting the `Session` row |
+| Player credential | `GameUser.tokenHash`, SHA-256, unique. The raw value is only in the `HttpOnly` cookie (400 days, renewed on game page loads) | Works until the game has been finished for 24 hours (`GAME_LIMITS.reopenWindowMs`) | Guest recovery, resuming through a saved account, player removal, game deletion |
 | Staff invite link | `GameInvite.tokenHash`, SHA-256 | 24 hours, single use | Used, revoked, expired |
 | Recovery link | `GameInvite.tokenHash`, SHA-256 | 15 minutes, single use | Used, revoked (a newer link for the same player revokes it), expired |
 | Join code | `Game.code`, 6 characters, unique | While the game exists. Shown publicly only while joining is open | Host closes joining or finishes the game |
@@ -414,15 +420,16 @@ Players can: buzz for their team (subject to the captains-only rule), change the
 
 | View | Includes | Never includes |
 | --- | --- | --- |
-| Public (audience) | Game name, format, status, buzzer state, teams with names, counts and scores, the buzz queue (positions and teams) and the current mode projection. The join code only while joining is open | Player names, tokens, accounts, chat, the host's draft |
-| Private (players and staff) | Everything above plus the roster (ids, names, numbers, team, rename locks, a linked player's account image), captains, settings and the buzz winner | `GameUser.token`, `GameUser.userId`, other people's emails |
+| Public (audience) | Game name, format, status, buzzer state, teams with names, counts and scores, the buzz queue (positions and teams) and the current mode projection. The join code only while joining is open | Player names, credentials, accounts, chat, the host's draft |
+| Private (players and staff) | Everything above plus the roster (ids, names, numbers, team, rename locks, a linked player's account image), captains, settings and the buzz winner | `GameUser.tokenHash`, `GameUser.userId`, other people's emails |
 | Dashboard list | Counts only (teams and active players) and the caller's role | Player rows and their credentials |
 | Invite and recovery pages | What the link restores or grants, without using it. Marked `noindex` | The stored hash |
 
 ## Things worth knowing
 
-- **Player tokens are stored raw.** Invite and recovery tokens are stored only as hashes, but `GameUser.token` is looked up by value. Anyone who has a player's token is that player until it is rotated.
+- **Only hashes are stored.** Player credentials, session cookies, invite links and recovery links are all kept as SHA-256 hashes, so a database leak does not hand out anything that can be presented to the server. The raw player credential exists in the `HttpOnly` cookie (and, only when cookies are refused, in `localStorage`).
+- **Credentials die with the finished game.** A credential stops working once the game has been finished for more than 24 hours, the same window in which the host may reopen the game.
 - **The scoreboard page and the owner's `GameAdmin` row.** The signed-in scoreboard page checks for a `GameAdmin` row, while API procedures use `staffRoleFor`, which gives the owner authority from `createdById` alone. `createGame` always inserts the owner's row, so both agree today.
-- **Resume ignores the lobby rules.** A player with a valid token gets back in even when joining is closed or the game is finished. Only new players are checked against those.
+- **Resume ignores the lobby rules.** A player with a valid credential gets back in even when joining is closed or the game has just finished. Only new players are checked against those.
 - **Rate limits fail open.** If Redis is down, joins, resumes and link redemptions are allowed rather than blocked.
 - **Preview before use.** Opening an invite or recovery link never consumes it, so link-preview bots do not burn it.

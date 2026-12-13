@@ -6,8 +6,8 @@ Every page a player, host or audience member sees: the routes in `src/app`, the 
 
 | | |
 | --- | --- |
-| **Code** | [src/app](../../src/app) (routes), [_components](../../src/app/_components) (`client/`, `server/`, `ui/`, [GenericCard](../../src/app/_components/GenericCard/index.tsx)), [gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts), [react.tsx](../../src/trpc/react.tsx), [securityHeaders.js](../../src/securityHeaders.js), [server.ts](../../src/trpc/server.ts), [query-client.ts](../../src/trpc/query-client.ts), [useHotkeys.ts](../../src/utils/useHotkeys.ts), [theme.ts](../../src/utils/theme.ts), [modeSounds.ts](../../src/utils/modeSounds.ts), [synthSounds.ts](../../src/utils/synthSounds.ts) |
-| **Data** | Nothing of its own. Reads game state through tRPC; keeps three `localStorage` keys, three cookies and one DOM attribute in the browser |
+| **Code** | [src/app](../../src/app) (routes), [_components](../../src/app/_components) (`client/`, `server/`, `ui/`, [GenericCard](../../src/app/_components/GenericCard/index.tsx)), [gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts), [gameCredentialRoute.ts](../../src/app/_hooks/gameCredentialRoute.ts), [game-credential route](../../src/app/api/game-credential/route.ts), [react.tsx](../../src/trpc/react.tsx), [securityHeaders.js](../../src/securityHeaders.js), [server.ts](../../src/trpc/server.ts), [query-client.ts](../../src/trpc/query-client.ts), [useHotkeys.ts](../../src/utils/useHotkeys.ts), [theme.ts](../../src/utils/theme.ts), [modeSounds.ts](../../src/utils/modeSounds.ts), [synthSounds.ts](../../src/utils/synthSounds.ts) |
+| **Data** | Nothing of its own. Reads game state through tRPC; keeps three `localStorage` keys, one script-set cookie and one DOM attribute in the browser, and holds the player credential in an `HttpOnly` cookie it cannot read |
 | **Tests** | `tests/unit/app/**` (components and pages), `tests/unit/designTokens.test.ts`, `tests/unit/utils/modeSounds.test.ts`, e2e `hostJourney`, `chat`, `helpAndDisplay`, `multiTab`, `liveStreams`, `dashboard` in `tests/e2e/` |
 | **Related docs** | [live-updates.md](./live-updates.md), [api-layer.md](./api-layer.md), [auth-and-identity.md](./auth-and-identity.md), [staff-and-invites.md](./staff-and-invites.md), [chat.md](./chat.md), [buzzer.md](./buzzer.md), [scores-and-scoreboard.md](./scores-and-scoreboard.md), [roster-and-teams.md](./roster-and-teams.md), [game-lifecycle.md](./game-lifecycle.md), [game-kit.md](./game-kit.md), [design-system.md](../design-system.md), [testing.md](../testing.md) |
 
@@ -18,7 +18,7 @@ Buzz Board is a Next.js App Router app. Pages are **server components** that che
 - `_components/server/` has `AppHeader`, `HelpMarkdown`, `FactPanels` and `LogoMark` (the inline logo). They need no browser APIs.
 - `_components/client/` (`"use client"`) holds everything interactive: panels, boards, forms, the live-state providers.
 - `_components/ui/` is shadcn primitives plus the page building blocks in `page.tsx` (`PageShell`, `PageHeading`, `Panel`, `StatusPill`, `Notice`, `MessagePage`, `LinkButton`, `SiteHeader`, `Wordmark`). See the [design system](../design-system.md) for how to use them and for the [logo and brand assets](../design-system.md#logo-and-brand-assets). `GenericCard` is a legacy wrapper over `Panel`.
-- `_hooks/` has one hook, `useGameTokenData`. `_lib/` is reserved for shadcn (`cn()`).
+- `_hooks/` has `useGameTokenData` (with the helpers in `gameCredentialRoute.ts` that call `/api/game-credential`). `_lib/` is reserved for shadcn (`cn()`).
 
 There is no `middleware.ts` or `proxy.ts`. Each page does its own access check and redirect.
 
@@ -38,7 +38,8 @@ There is no `middleware.ts` or `proxy.ts`. Each page does its own access check a
 | `/help`, `/help/[articleId]`, `/help/for/[audience]` | [help](../../src/app/help) | Anyone, statically prerendered, never reads a session | Markdown files at build time | See [help-system.md](./help-system.md) |
 | `/dev-login` | [page.dev.tsx](../../src/app/dev-login/page.dev.tsx), [route.dev.ts](../../src/app/api/dev-login/route.dev.ts) | Local development only (see below) | None | Sign-in form |
 | `/api/auth/[...nextauth]` | [route.ts](../../src/app/api/auth/[...nextauth]/route.ts) | NextAuth handlers | n/a | n/a |
-| `/api/trpc/[trpc]` | [route.ts](../../src/app/api/trpc/[trpc]/route.ts) | `fetchRequestHandler` for GET and POST; the context reads the request headers | n/a | n/a |
+| `/api/trpc/[trpc]` | [route.ts](../../src/app/api/trpc/[trpc]/route.ts) | `fetchRequestHandler` for GET and POST; the context reads the request headers and the fetch adapter's response headers (for `Set-Cookie`) | n/a | n/a |
+| `/api/game-credential` | [route.ts](../../src/app/api/game-credential/route.ts) | The player credential cookie: GET checks and renews it, POST adopts a credential saved by an older version, DELETE expires it. POST and DELETE are same-site only. See [auth-and-identity.md](./auth-and-identity.md#player-credential) | n/a | n/a |
 
 Notes:
 - [layout.tsx](../../src/app/layout.tsx) sets the fonts (Atkinson Hyperlegible for body, Bricolage Grotesque for headings), puts `THEME_INIT_SCRIPT` in `<head>` so the theme is right before first paint, wraps children in `TRPCReactProvider`, and loads Vercel `SpeedInsights` only when `process.env.VERCEL` is set. [loading.tsx](../../src/app/loading.tsx) is a `role="status"` spinner.
@@ -84,7 +85,7 @@ A page that needs live data follows one pattern:
 | --- | --- |
 | `QueryClient` | Created per request on the server and as a singleton in the browser ([query-client.ts](../../src/trpc/query-client.ts)). `staleTime` is 30 s. SuperJSON is used for dehydrate and hydrate |
 | `splitLink` | Subscriptions go through `httpSubscriptionLink` using `EventSourcePolyfill`, because the native `EventSource` cannot send custom headers. Everything else uses `httpBatchLink` |
-| Headers | `x-trpc-source: nextjs-react`, plus `x-buzz-board-game-id` and `x-buzz-board-game-user-token` from module-level `extraHeaders`, updated by `updateExtraHeaders` (called by `useGameTokenData`) |
+| Headers | `x-trpc-source: nextjs-react`, plus `x-buzz-board-game-id` and, only in the fallback described under [Browser state](#browser-state), `x-buzz-board-game-user-token`, from module-level `extraHeaders`, updated by `updateExtraHeaders` (called by `useGameTokenData`). The player credential normally travels in its `HttpOnly` cookie, which the browser attaches itself |
 | Logging | `loggerLink` in development, or when an operation fails; its `logOperation` redacts token fields (see [api-layer.md](./api-layer.md#logging)) |
 | Server heartbeat | Stream pings every 2 s and clients reconnect after 3 s of silence (set in [trpc.ts](../../src/server/api/trpc.ts)) |
 
@@ -113,7 +114,7 @@ sequenceDiagram
   T-->>P: initial state
   P-->>B: HTML plus initialState prop
   B->>B: hydrate GameScope and run useGameTokenData
-  B->>S: subscribe gameGeneral.gameState with credential headers
+  B->>S: subscribe gameGeneral.gameState (the credential cookie goes along)
   S-->>B: live state (full roster)
   B->>B: LiveGameStateProvider replaces initialState
   S-->>B: later: roster delta or same
@@ -126,22 +127,21 @@ Only [gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts), `ThemeToggle`, `
 
 | Store | Key | Purpose |
 | --- | --- | --- |
-| `localStorage` | `buzz-board-game-token-storage` | JSON `{ token, gameId, tokenStorage, tokensByGame }`. `tokenStorage` maps join code to credential and powers "Resume" on the join page; `tokensByGame` maps game id to credential. `token` and `gameId` are legacy fields kept for tabs opened before the maps existed |
+| `localStorage` | `buzz-board-game-token-storage` | **Fallback only.** JSON `{ token, gameId, tokenStorage, tokensByGame }`, written only when the browser refuses the `HttpOnly` cookie, and read once to move a credential saved by an older version into the cookie. `tokenStorage` maps join code to credential and `tokensByGame` maps game id to credential. `token` and `gameId` are legacy fields kept for tabs opened before the maps existed |
 | `localStorage` | `buzz-board-theme` | `light` or `dark`. Absent means follow the device |
 | `localStorage` | `buzz-board-single-key-shortcuts` | Boolean, default on. Turns single-key host shortcuts on or off |
-| Cookie | `buzz-board-game-id` | Most recently opened game. Not HttpOnly; set by the browser through `cookies-next`; 24 h |
-| Cookie | `buzz-board-game-user-token` | Most recent player credential; 24 h |
-| Cookie | `buzz-board-game-user-token.<gameId>` | Per-game credential, so a server-rendered page for one game finds that game's credential even when another game was opened last; 24 h |
+| Cookie | `buzz-board-game-id` | Most recently opened game. Not secret, not HttpOnly; set by the browser through `cookies-next`; 24 h |
+| Cookie (`HttpOnly`) | `buzz-board-game-user-token.<gameId>` | The per-game player credential. **Set by the server** (join, account resume, recovery), 400 days, renewed by `GET /api/game-credential`. Page scripts cannot see it. Only in the fallback does the script also write a 24 h copy under this name and the legacy name `buzz-board-game-user-token` |
 | DOM attribute | `data-theme-choice` on `<html>` | Current theme choice, so the theme works even when storage is blocked |
 
-The cookies exist so server-rendered pages can authenticate a player before any client code runs. On the server, `gameAuth` resolves the game id from the route `gameId`, then the `x-buzz-board-game-id` header, then the `buzz-board-game-id` cookie, and the credential from the `x-buzz-board-game-user-token` header, then `buzz-board-game-user-token.<gameId>`, then `buzz-board-game-user-token`. Staff authentication uses the NextAuth session cookie instead; see [auth-and-identity.md](./auth-and-identity.md).
+The credential cookie exists so server-rendered pages can authenticate a player before any client code runs, and so script (and anything injected into the page) cannot read it. On the server, `gameAuth` resolves the game id from the route `gameId`, then the `x-buzz-board-game-id` header, then the `buzz-board-game-id` cookie, and the credential from the `x-buzz-board-game-user-token` header, then `buzz-board-game-user-token.<gameId>`, then `buzz-board-game-user-token`. Staff authentication uses the NextAuth session cookie instead; see [auth-and-identity.md](./auth-and-identity.md#player-credential) for the cookie, the `/api/game-credential` route and the fallback.
 
 How the hook is used:
-- `useGameTokenData({ scopeGameId })` runs during first render. With a scope it uses only that game's credential, so a credential for game A is never sent to game B.
-- `GameScope` calls it before opening the live stream so the headers are set when the subscription starts.
-- `JoinGame` and `RecoverPlayer` store a new credential and then navigate to `/game/{id}/user`.
+- `useGameTokenData({ scopeGameId })` runs during first render. With a scope it sends only that game's id (and, in the fallback, its credential), so a credential for game A is never sent to game B.
+- `GameScope` calls it before opening the live stream so the headers are set when the subscription starts. On the first load of a game page it also moves a credential from an older version's page storage into the cookie (`POST /api/game-credential`), or renews the cookie (`GET`).
+- `JoinGame` and `RecoverPlayer` await `setGameTokenData({ ..., gameUserId })` and then navigate to `/game/{id}/user`. `setGameTokenData` asks the server whether the cookie holds that player and keeps the credential in page storage only when it does not.
 - `UserGameView` records the game id when a host opens a game from the dashboard.
-- "Leave this room on this device" (`leaveGame`) removes the credential from storage and cookies and clears the headers.
+- "Leave this room on this device" (`leaveGame`) removes the credential from storage and script-set cookies, clears the headers and then asks the server to expire the cookie (`DELETE /api/game-credential`). `PlayerStatus` waits for it before going to `/join`.
 
 ## The host desk
 
@@ -185,7 +185,7 @@ Details worth knowing:
   - Team: `TeamCaptainCard` and `TeamSwitcherTab` (`gameUser.changeTeams`, `getSelfInfo`, `handCaptaincy`).
   - Info: `GameBasicInfoCard`, `GameUserInfoCard` (with `GameUserEditSheet`: `changeName`, `changeTeamName`) and `GameUserTeamInfoCard` (`getSelfTeamInfo`).
 - **Wide screens:** when chat is on, from 1024 px (`useMediaQuery("(min-width: 64rem)")`) chat sits beside the tabs and the Chat tab is hidden. `ChatPanel as="player"` mounts only when it is beside the tabs or its tab is open, so there is never a second chat stream.
-- **Joining** (`JoinGame`): a 6-character `InputOTP` code, a nickname and `public.joinGame`. A stored credential adds a `resumePreview` query, and a signed-in account adds `linkedPlayers` with `resumeLinked`. Nothing joins automatically; "Resume" and "Join as someone new" are explicit buttons. Success calls `setGameTokenData` and navigates to `/game/{id}/user`. `RecoverPlayer` redeems a one-time recovery link with `public.redeemRecovery`. See [roster-and-teams.md](./roster-and-teams.md) and [auth-and-identity.md](./auth-and-identity.md).
+- **Joining** (`JoinGame`): a 6-character `InputOTP` code, a nickname and `public.joinGame`. Each complete code runs a `resumePreview` query (answered from the credential cookie, never cached), and a signed-in account with no resumable player adds `linkedPlayers` with `resumeLinked`. Nothing joins automatically; "Resume" (`joinGame` with `resume: true`) and "Join as someone new" are explicit buttons. Success awaits `setGameTokenData` and navigates to `/game/{id}/user`. `RecoverPlayer` redeems a one-time recovery link with `public.redeemRecovery`. See [roster-and-teams.md](./roster-and-teams.md) and [auth-and-identity.md](./auth-and-identity.md).
 
 ## Audience display and scoreboards
 
@@ -232,7 +232,7 @@ Why it is shaped this way:
 ## Errors and edge cases
 
 - Mutation errors render through `ErrorNotice`, which shows the server's message and, when the error carries `data.help`, a "What can I do?" link that opens in a new tab so the page and typed input survive. See [help-system.md](./help-system.md).
-- Blocked `localStorage` or cookies: the theme still works through the DOM attribute; a player must rejoin after a reload.
+- Blocked `localStorage` or cookies: the theme still works through the DOM attribute. If the browser refuses the `HttpOnly` cookie, the player credential falls back to `localStorage` and the request header, so it keeps working until the storage is cleared; with both blocked a player must rejoin after a reload.
 - Stream failures show the banners listed above; see [live-updates.md](./live-updates.md) for reconnection.
 - A removed or demoted helper loses access on the next request because the role is re-derived each time; open panels then show their error notices.
 - The audience display shows "Game not found" for an unknown game id; other errors surface as an error page.
