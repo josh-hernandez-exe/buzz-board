@@ -34,7 +34,7 @@ CI runs the same commands (`.github/workflows/ci.yml`). [docs/testing.md](./docs
 
 ## Rules of thumb
 
-- **Database changes** are additive Prisma migrations created with `bun db:migrate --name <change>`. Existing games, scores and history must keep working, and the populated-upgrade test in `tests/integration/migrations.test.ts` must still pass. Never edit a migration that has shipped.
+- **Database changes** are additive Prisma migrations created with `bun db:migrate --name <change>`. Existing games, scores and history must keep working, and the populated-upgrade test in `tests/integration/migrations.test.ts` must still pass. Never edit a migration that has shipped. Update [docs/database.md](./docs/database.md) in the same change (its "Adding a migration" section is the checklist); `bun run test` fails if a model, column, enum value or migration is missing from it.
 - **Game-state writes** (scores, buzzer, roster, lifecycle) go through the services in `src/server/**` under `withGameLock`. Routers stay thin: validate input, call a service, map errors with `toTRPCError`.
 - **Expected failures** are returned as `neverthrow` results by services and turned into typed tRPC errors with a message a player or host can act on. Give the error a Help link in `ERROR_HELP` (`src/server/api/errors.ts`) when an article explains it.
 - **Live updates** are published after commit with `emitUpdatedGameState`. Never put private data in Redis messages: they only say which game changed.
@@ -51,6 +51,15 @@ Help is part of the product. If a change affects what players or hosts see or do
 - Link to Help from the app with `helpHref("article-id", "heading-anchor")`. `tests/unit/help/help.test.ts` fails if any link, anchor or article is missing.
 - Add an article only for a feature that has shipped.
 - Keep topic docs about the current implementation, with useful historical context clearly labeled. Describe future work separately as proposals, not as shipped behavior. Use feature names rather than obsolete delivery-plan, phase or PR-step identifiers.
+
+The documents in [docs/](./docs/README.md) are part of the code and are updated in the same pull request as the change they describe:
+
+- [docs/database.md](./docs/database.md) covers every table, column, enum and migration.
+- [docs/systems/](./docs/systems/README.md) has one document per subsystem, with a map from code folders to documents. Add a document, and a row in that map, when you add a subsystem.
+- [docs/data-and-auth-flows.md](./docs/data-and-auth-flows.md) covers who can see or change what. Update it when a credential, role, capability or access rule changes.
+- [docs/game-flow/](./docs/game-flow/README.md) covers gameplay, from what hosts and players see.
+- Prefer Mermaid diagrams (flowchart, sequence, state, ER) to long prose. GitHub renders them.
+- `tests/unit/docs.test.ts` checks the database reference against the schema and migrations, every relative link and anchor, and the document indexes. It cannot judge prose, so reread the documents your change touches. [`.github/copilot-instructions.md`](./.github/copilot-instructions.md#documentation-stays-in-sync-with-the-code) gives the same rules to coding agents.
 
 ## Pull requests
 

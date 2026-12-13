@@ -69,7 +69,7 @@ If you notice a mistake, select **Reopen to correct results** shortly afterwards
 
 ## Can I run the same game again?
 
-Select **Duplicate** to make a new game with the same name, format, settings, buzzing mode, team names, and game mode rules and content (Ranked Answers boards or Category Grid clues). Players, scores and history are not copied, and the copy gets a new join code. You own the copy, even if you were helping run the original.
+Select **Duplicate** to make a new game named like the original with "(copy)" added, with the same format, settings, buzzing mode, captains-only option, team names, and game mode rules and content (Ranked Answers boards, Category Grid clues or Sequential Quiz questions). Players, scores and history are not copied, and the copy gets a new join code. You own the copy, even if you were helping run the original.
 
 ## How do I delete a game?
 

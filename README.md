@@ -31,11 +31,22 @@ The [T3 Stack](https://create.t3.gg/) is a modular and type-safe full-stack deve
 
 Players join with a code or link and a nickname; no account is needed. Hosts sign in to create games, share them, run the buzzer and scores, and finish, reopen, duplicate or delete them.
 
-Current features include [first-buzz and queued buzzing with undo/redo](./docs/buzzer-queue-and-history.md), [Ranked Answers](./docs/ranked-answers-mode.md), [Category Grid](./docs/category-grid-mode.md), [Sequential Quiz with typed answers](./docs/sequential-quiz-mode.md), and optional [team captains](./docs/team-captains.md). Hosts have quick per-team scoring and advanced score tools, helper roles, roster controls, chat and an audience display.
+Current features include [first-buzz and queued buzzing with undo/redo](./docs/game-flow/buzzer-queue-and-history.md), [Ranked Answers](./docs/game-flow/ranked-answers-mode.md), [Category Grid](./docs/game-flow/category-grid-mode.md), [Sequential Quiz with typed answers](./docs/game-flow/sequential-quiz-mode.md), and optional [team captains](./docs/game-flow/team-captains.md). Hosts have quick per-team scoring and advanced score tools, helper roles, roster controls, chat and an audience display.
 
 Instructions for players and hosts live in the app's public **Help** at `/help`. Its source is in [`src/help`](./src/help), so it is versioned with the features it describes. Contributors: see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 Owners and co-hosts can [randomly assign all current participants to balanced teams](./src/help/articles/teams-and-names.md#can-hosts-randomly-assign-teams), with confirmation and an optional player-switching lock applied atomically.
+
+### How it works
+
+Developer documentation is indexed in [docs/README.md](./docs/README.md):
+
+- [Database reference](./docs/database.md): every table, column and enum, Mermaid diagrams of how they fit together, and the migration history.
+- [Data and auth flows](./docs/data-and-auth-flows.md): who can see or change what, as user journeys.
+- [Systems](./docs/systems/README.md): one document per subsystem (API layer, auth, buzzer, scores, chat, live updates, game modes and more).
+- [Game flow](./docs/game-flow/README.md): gameplay-focused documents on modes, the buzzer and teams.
+
+These documents are kept in sync with the code; see [CONTRIBUTING.md](./CONTRIBUTING.md#help-and-documentation).
 
 ## Development Setup
 
@@ -127,7 +138,7 @@ Details: [devLoginGate.ts](./src/server/auth/devLoginGate.ts). Automated tests s
   ```bash
   bun db:migrate --name describe_the_change
   ```
-  Migrations must be additive and keep existing games, scores and history working. `tests/integration/migrations.test.ts` fails if the schema and migrations drift apart and rehearses an upgrade of a populated legacy database.
+  Migrations must be additive (apart from the one-off credential hashing in `20261213010000_hashed_credentials`) and keep existing games, scores and history working. `tests/integration/migrations.test.ts` fails if the schema and migrations drift apart and rehearses an upgrade of a populated legacy database.
 - Start the development server:
   ```bash
   bun dev
@@ -225,7 +236,7 @@ Buzz Board leverages Vercel's managed services for PostgreSQL and Redis to simpl
      ```bash
      bun prod:db:migrate
      ```
-   - Vercel rollback restores the application, not the database. Additive migrations alone do not guarantee that old code can safely handle new data. Rehearse application compatibility and the separate backup-restore fallback in the [migration plan](./docs/vercel-migration-plan.md#5-fallback-procedures).
+   - Vercel rollback restores the application, not the database. Additive migrations alone do not guarantee that old code can safely handle new data. Rehearse application compatibility and the separate backup-restore fallback in the [migration plan](./docs/vercel-migration-plan.md#5-fallback-procedures). `20261213010000_hashed_credentials` is the one migration that rewrites stored values: the application from before it cannot read the database after it, so deploy them together, and expect a rollback to the older application to sign every player and host out.
 
 4. **Verify Connections**:
    - Ensure that your application can connect to the managed PostgreSQL and Redis instances by testing locally or deploying to Vercel.
@@ -238,7 +249,7 @@ Buzz Board leverages Vercel's managed services for PostgreSQL and Redis to simpl
 
 These are ideas, not implemented features or release commitments:
 
-- Extend typed submissions beyond Sequential Quiz, starting with [Ranked Answers all-play or secret answers](./docs/typed-answers-exploration.md).
+- Extend typed submissions beyond Sequential Quiz, starting with [Ranked Answers all-play or secret answers](./docs/game-flow/typed-answers-exploration.md).
 - Add saved quick-score presets; the current panel lets the host change **Points per tap**.
 - Offer games without a visible scoreboard, or optional automatic scoring for buzzer judgments. Basic buzzer outcomes and manual score changes are currently separate.
 - Add Apple sign-in alongside the existing Google and Discord providers.

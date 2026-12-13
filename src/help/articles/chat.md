@@ -15,7 +15,7 @@ Chat is for this game only. Don't post private details such as recovery links, p
 ## Why can't I send a message?
 
 - **Chat is turned off for this game.** Ask your host to turn it on.
-- **You're muted.** An organizer muted you, for a few minutes or until they unmute you. You can still buzz and play.
+- **You're muted.** An organizer muted you for 10 minutes, or until they unmute you sooner. You can still buzz and play.
 - **Only organizers can post here right now.** The channel is in staff-only mode, for example while answers are being collected.
 - **Slow mode is on.** Wait a few seconds between messages.
 - **You're sending messages too quickly.** Wait a moment and try again.
@@ -29,7 +29,7 @@ Messages can be up to 2,000 bytes long (about 2,000 letters, fewer with emoji or
 Owners, co-hosts and moderators can moderate from the host desk's **Chat** tab:
 
 - **Remove** a message. Its text is erased for everyone and can't be restored.
-- **Mute** someone for 10 minutes or until you unmute them. They can still play. Moderators can mute players; owners and co-hosts can also mute moderators and co-hosts. Nobody can mute the owner.
+- **Mute** someone for 10 minutes. They stay in the **Muted** list until the time is up, and you can **Unmute** them sooner. They can still play. Moderators can mute players; owners and co-hosts can also mute moderators and co-hosts. Nobody can mute the owner.
 - **Staff only** stops participants posting in a channel. **Slow mode** makes people wait between messages.
 - **Pin** one message to the top of a channel, and **Clear history** to hide everything posted in a channel so far.
 

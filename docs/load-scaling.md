@@ -49,7 +49,7 @@ Chat every 30 s per player.
 | Completed | yes | yes | yes | stopped at the 5% error ceiling | yes |
 | Data invariants | all hold | all hold | all hold | all hold¹ | all hold |
 
-¹ The only failed check was the moderation probe ("a muted player can't buzz"), which couldn't finish its own steps under that overload; no muted buzz was accepted.
+¹ The only failed check was the moderation probe (`mutedCanStillBuzz`: a muted player's chat is refused, but their buzz still counts), which couldn't finish its own steps under that overload.
 
 Correctness held at every size, including 1,000, even when a run was stopped for errors:
 - one winner per buzzer window;

@@ -1,6 +1,6 @@
 /**
  * Worked examples of the historical Ranked Answers rules baseline
- * (docs/ranked-answers-reference.md), run against an independent reference model.
+ * (docs/game-flow/ranked-answers-reference.md), run against an independent reference model.
  */
 import { describe, expect, it } from "vitest";
 

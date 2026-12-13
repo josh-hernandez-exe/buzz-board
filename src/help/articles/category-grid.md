@@ -31,7 +31,7 @@ Yes, up to four per clue and four per answer, added by link:
 
 - **When media loads:** nothing loads while the grid is showing, only when its clue opens. Answer media appears with the answer.
 - **If something doesn't load:** the screen says so, with **Retry** and **Open original**. Nobody's score changes.
-- **Where the files live:** links are used as they are, straight from where the files are hosted. The app doesn't upload or copy them.
+- **Where the files live:** links must start with `https://` and point to a public website (not an IP address or a name that only works on your own network). They are used as they are, straight from where the files are hosted. The app doesn't upload or copy them.
   - Use only media you have the right to share.
   - Remember that anyone with the link can open it.
   - Check everything plays on the computer that shares the display before the event.

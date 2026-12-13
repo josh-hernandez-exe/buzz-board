@@ -5,7 +5,7 @@
  *
  * The host judges every answer (spoken, or posted in team chat) and records
  * the outcome; the engine applies the rules. Rules are documented in
- * docs/ranked-answers-rules.md.
+ * docs/game-flow/ranked-answers-rules.md.
  */
 import { err, ok, type Result } from "neverthrow";
 

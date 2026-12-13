@@ -1,8 +1,10 @@
 # Ranked Answers reference model
 
-This page documents the historical rules baseline kept in [referenceModel.ts](../tests/fixtures/ranked-answers/referenceModel.ts) and its executable examples. The app does not import this model. It provides independent scoring examples for regression tests, not the current runtime's full rules or content format.
+This page documents the historical rules baseline kept in [referenceModel.ts](../../tests/fixtures/ranked-answers/referenceModel.ts) and its executable examples. The app does not import this model. It provides independent scoring examples for regression tests, not the current runtime's full rules or content format.
 
 For current behavior, use [Ranked Answers mode](./ranked-answers-mode.md) and [the rule space](./ranked-answers-rules.md). The runtime supports six styles and up to ten rows per board; this reference model keeps four original styles and four to eight rows. Its separate two-team **Classic** and multi-team **Face-off ladder** styles correspond to the runtime's **Classic feud**.
+
+System docs: [Game Kit](../systems/game-kit.md) (the runtime that replaced this model), [Database](../database.md#gamemode).
 
 ## Reference rules
 
@@ -93,7 +95,7 @@ Each round evaluates all teams together. The reference model does not implement 
 
 ### Executable worked examples
 
-[referenceModel.ts](../tests/fixtures/ranked-answers/referenceModel.ts) encodes these rules, and [rankedAnswersSpec.test.ts](../tests/unit/rankedAnswersSpec.test.ts) checks worked examples, including:
+[referenceModel.ts](../../tests/fixtures/ranked-answers/referenceModel.ts) encodes these rules, and [rankedAnswersSpec.test.ts](../../tests/unit/rankedAnswersSpec.test.ts) checks worked examples, including:
 
 - **Points:** the 115-point default, custom rank points, a double-points board with survey counts, and preflight blocking bad points.
 - **Style fit:** a style blocked for the wrong number of teams, and warnings when turns or face-offs don't share out evenly.
@@ -102,13 +104,13 @@ Each round evaluates all teams together. The reference model does not implement 
 - **Round robin:** rotation, 12 turns for six teams, and early close.
 - **All-play:** 10 teams, several scoring the same row, and the round limit.
 
-The [runtime engine tests](../tests/unit/utils/rankedAnswers/engine.test.ts) compare the corresponding styles against these independent examples. Current option-specific behavior is covered separately in [variants.test.ts](../tests/unit/utils/rankedAnswers/variants.test.ts).
+The [runtime engine tests](../../tests/unit/utils/rankedAnswers/engine.test.ts) compare the corresponding styles against these independent examples. Current option-specific behavior is covered separately in [variants.test.ts](../../tests/unit/utils/rankedAnswers/variants.test.ts).
 
 ## Synthetic fixtures
 
-[synthetic-pack.json](../tests/fixtures/ranked-answers/synthetic-pack.json) contains one practice board, three main boards and a spare. All content is invented, and every board is marked `"source": { "kind": "synthetic" }`.
+[synthetic-pack.json](../../tests/fixtures/ranked-answers/synthetic-pack.json) contains one practice board, three main boards and a spare. All content is invented, and every board is marked `"source": { "kind": "synthetic" }`.
 
-This fixture uses the reference model's format, not the host editor's import format. For the editor's import format, start with the [sample boards](../src/utils/rankedAnswers/sample.ts).
+This fixture uses the reference model's format, not the host editor's import format. For the editor's import format, start with the [sample boards](../../src/utils/rankedAnswers/sample.ts).
 
 ## Preparing real boards
 
@@ -129,4 +131,4 @@ Real boards aren't in this repository and must never be committed. Two sources w
 
 **Either way**, review each board privately before use: duplicates, ambiguity, anything sensitive or identity-related, and whether you have the right to show any images or sounds you add.
 
-Current participant privacy guidance is in [Chat Help](../src/help/articles/chat.md); retention, backups and cleanup are documented in the [operations runbook](./operations.md). Asset and content rights are covered in [licensing](./licensing.md).
+Current participant privacy guidance is in [Chat Help](../../src/help/articles/chat.md); retention, backups and cleanup are documented in the [operations runbook](../operations.md). Asset and content rights are covered in [licensing](../licensing.md).

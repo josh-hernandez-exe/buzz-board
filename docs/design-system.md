@@ -138,8 +138,8 @@ flowchart LR
 ## Checks
 
 - **Accessibility:**
-  - Primary buttons use white text on buzzer red (contrast at least 4.5:1) in both modes.
-  - Every screen passes axe's colour-contrast rule in light and dark at phone and desktop widths.
+  - Primary buttons use white text on buzzer red (contrast 4.99:1, at least 4.5:1) in both modes, and on the hover colour (at least 6.4:1).
+  - Before merging a visual change, run axe's colour-contrast rule on the screens it touches, in light and dark at phone and desktop widths. This is a manual check; no automated test runs axe.
   - Focus outlines use `ring` and are visible on every interactive element.
   - The body font was chosen for legibility.
 - **Before merging a visual change:** look at the home page, dashboard, host desk, a 360px player phone, the audience display and a Help article, in light **and** dark. The browser tests check behaviour, not looks.

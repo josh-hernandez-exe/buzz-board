@@ -2,6 +2,8 @@
 
 > **Future proposal:** typed answers already work in Sequential Quiz. This page considers extending them to Ranked Answers and other formats; those extensions are not implemented or committed to a release.
 
+System docs: [Game Kit](../systems/game-kit.md) (Sequential Quiz answers), [Live updates](../systems/live-updates.md), [Roster and teams](../systems/roster-and-teams.md), [Database](../database.md#teamanswer).
+
 ## Current behavior
 
 | Area | Implemented behavior |

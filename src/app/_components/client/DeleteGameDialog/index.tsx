@@ -24,7 +24,7 @@ export type DeletableGame = {
   playerCount: number;
 };
 
-/** Finished games and lobbies nobody joined can be deleted directly. */
+/** Finished games and lobbies with no active players can be deleted directly. */
 export function needsFinishing(game: DeletableGame) {
   return !(
     game.status === "finished" ||

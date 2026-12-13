@@ -1,5 +1,5 @@
 /**
- * Historical Ranked Answers rules baseline (docs/ranked-answers-reference.md).
+ * Historical Ranked Answers rules baseline (docs/game-flow/ranked-answers-reference.md).
  * Independent scoring examples for regression tests, not the runtime.
  * Pure, and never imported by the app.
  */

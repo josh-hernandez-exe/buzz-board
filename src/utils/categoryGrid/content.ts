@@ -1,10 +1,10 @@
 /**
  * Category Grid content: a question bank and a grid that places questions
- * in columns (categories) and rows (values). The document shape follows the
- * plan's Shared JSON Question Bank v1, including image/GIF, audio and
- * YouTube media (see ../media.ts), so a bank exported here can be imported
- * elsewhere. The same bank feeds Category Grid (`modes.categoryGrid`) and
- * Sequential Quiz (`modes.pubQuiz`). Pure and browser-safe.
+ * in columns (categories) and rows (values). The bank is a versioned JSON
+ * document that includes image/GIF, audio and YouTube media (see
+ * ../media.ts), so a bank exported here can be imported elsewhere. The same
+ * bank feeds Category Grid (`modes.categoryGrid`) and Sequential Quiz
+ * (`modes.pubQuiz`). Pure and browser-safe.
  */
 import { z } from "zod";
 
