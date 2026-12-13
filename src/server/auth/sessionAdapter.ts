@@ -9,8 +9,6 @@ import { hashToken } from "@/server/utils/tokenHash";
  * cannot be used to sign in as anyone.
  */
 export function withHashedSessionTokens(adapter: Adapter): Adapter {
-  const { createSession, getSessionAndUser, updateSession, deleteSession } =
-    adapter;
   // Hand back the value Auth.js asked about, not the stored hash.
   const asIssued = <T extends AdapterSession | null | undefined>(
     session: T,
@@ -19,38 +17,41 @@ export function withHashedSessionTokens(adapter: Adapter): Adapter {
 
   return {
     ...adapter,
-    createSession: createSession
+    createSession: adapter.createSession
       ? async (session) =>
           asIssued(
-            await createSession({
+            await adapter.createSession!({
               ...session,
               sessionToken: hashToken(session.sessionToken),
             }),
             session.sessionToken,
           )
       : undefined,
-    getSessionAndUser: getSessionAndUser
+    getSessionAndUser: adapter.getSessionAndUser
       ? async (sessionToken) => {
-          const found = await getSessionAndUser(hashToken(sessionToken));
+          const found = await adapter.getSessionAndUser!(
+            hashToken(sessionToken),
+          );
           return found
             ? { ...found, session: asIssued(found.session, sessionToken) }
             : null;
         }
       : undefined,
-    updateSession: updateSession
+    updateSession: adapter.updateSession
       ? async (session) =>
           asIssued(
-            await updateSession({
+            await adapter.updateSession!({
               ...session,
               sessionToken: hashToken(session.sessionToken),
             }),
             session.sessionToken,
           )
       : undefined,
-    deleteSession: deleteSession
+    deleteSession: adapter.deleteSession
       ? async (sessionToken) =>
           asIssued(
-            (await deleteSession(hashToken(sessionToken))) ?? undefined,
+            (await adapter.deleteSession!(hashToken(sessionToken))) ??
+              undefined,
             sessionToken,
           )
       : undefined,

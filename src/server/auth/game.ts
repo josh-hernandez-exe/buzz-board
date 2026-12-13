@@ -11,6 +11,10 @@ import {
   gameCredentialCookieName,
 } from "@/utils/gameCredential";
 
+/** A blank credential counts as none, so the next source is still tried. */
+const nonBlank = (value: string | null | undefined) =>
+  value?.length ? value : undefined;
+
 /**
  * Finds if the client is a user for the current game.
  *
@@ -128,9 +132,9 @@ export async function gameAuth({
   // page find this game's player after the browser joined another game in
   // another tab. A blank header counts as none, so the cookie is still read.
   const gameUserToken =
-    headers.get(GAME_USER_TOKEN_HEADER) ||
-    cookieStore.get(gameCredentialCookieName(gameId))?.value ||
-    cookieStore.get(LEGACY_CREDENTIAL_COOKIE)?.value;
+    nonBlank(headers.get(GAME_USER_TOKEN_HEADER)) ??
+    nonBlank(cookieStore.get(gameCredentialCookieName(gameId))?.value) ??
+    nonBlank(cookieStore.get(LEGACY_CREDENTIAL_COOKIE)?.value);
 
   const game = await db.game.findUnique({ where: { id: gameId } });
 
