@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 
+import { hashToken } from "../../src/server/utils/tokenHash.ts";
 import { testDatabaseUrl } from "../support/testEnv.ts";
 
 export const db = new PrismaClient({
@@ -12,7 +13,7 @@ export const db = new PrismaClient({
 /**
  * Signs a browser context in as a new account without an OAuth provider by
  * seeding a NextAuth database session (the app uses the Prisma adapter's
- * default database strategy).
+ * database strategy). The database stores only the hash of the cookie value.
  */
 export async function signInAsNewHost(
   context: BrowserContext,
@@ -26,7 +27,7 @@ export async function signInAsNewHost(
       email: `${randomUUID()}@example.test`,
       sessions: {
         create: {
-          sessionToken,
+          sessionToken: hashToken(sessionToken),
           expires: new Date(Date.now() + 60 * 60 * 1000),
         },
       },
