@@ -417,7 +417,11 @@ describe("account linking", () => {
     await signedInPlayer.gameUser.linkAccount();
 
     // Another device: signed in, no credential.
-    const otherDevice = requestCaller({ user: account });
+    const otherCookies = new Headers();
+    const otherDevice = requestCaller({
+      user: account,
+      resHeaders: otherCookies,
+    });
     const linked = await otherDevice.public.linkedPlayers({
       gameCode: game.code,
     });
@@ -433,6 +437,13 @@ describe("account linking", () => {
       gameUserId: guest.gameUser.id,
     });
     expect(resumed.gameUser.id).toBe(guest.gameUser.id);
+    // The new credential reaches the device as an httpOnly cookie.
+    expect(otherCookies.getSetCookie()).toEqual([
+      expect.stringContaining(
+        `.${game.id}=${encodeURIComponent(resumed.token)}; Path=/; Max-Age=`,
+      ),
+    ]);
+    expect(otherCookies.getSetCookie()[0]).toContain("; HttpOnly;");
     const resumedPlayer = requestCaller({
       gameId: game.id,
       gameUserToken: resumed.token,
@@ -541,8 +552,16 @@ describe("guest recovery", () => {
       requestCaller({}).public.recoveryPreview({ token }),
     ).resolves.toMatchObject({ nickname: "Ada", status: "valid" });
 
-    const recovered = await requestCaller({}).public.redeemRecovery({ token });
+    const recoveredCookies = new Headers();
+    const recovered = await requestCaller({
+      resHeaders: recoveredCookies,
+    }).public.redeemRecovery({ token });
 
+    expect(recoveredCookies.getSetCookie()).toEqual([
+      expect.stringContaining(
+        `.${game.id}=${encodeURIComponent(recovered.token)}; Path=/; Max-Age=`,
+      ),
+    ]);
     expect(recovered.gameCode).toBe(game.code);
     expect(recovered.gameUser).toMatchObject({
       id: guest.gameUser.id,

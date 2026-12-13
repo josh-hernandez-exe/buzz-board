@@ -164,7 +164,7 @@ export async function createGame({
   return { host, game, admin, gameTeams };
 }
 
-const randomIp = () =>
+export const randomIp = () =>
   `10.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 254) + 1}`;
 
 /** Joins as a guest through the real `public.joinGame` procedure. */
