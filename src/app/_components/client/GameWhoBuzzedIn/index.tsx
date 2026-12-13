@@ -1,6 +1,6 @@
 "use client";
 
-import { GameFormat } from "@prisma/client";
+import { PlayerGrouping } from "@prisma/client";
 
 import { GameUserAvatar } from "@/app/_components/client/GameUserAvatar";
 import { noBuzzerTurn } from "@/app/_components/client/PlayerStatus/buzzerStatus";
@@ -40,7 +40,7 @@ export function GameWhoBuzzedIn({
   const selfTeamId = gameSelfInfo.data?.gameTeamId;
   const selfId = gameSelfInfo.data?.id ?? initialSelfUserId;
   const { game, buzzWinner: winner } = state;
-  const isTeamGame = game.format === GameFormat.team;
+  const isTeamGame = game.playerGrouping === PlayerGrouping.team;
   const teamName = (id: string) =>
     state.gameTeams.find((t) => t.id === id)?.name ?? "a removed team";
 

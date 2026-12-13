@@ -97,7 +97,7 @@ Every membership change runs under `withGameLock` ([game-transactions](./game-tr
 `joinGame` creates the backing team in the same transaction as the player: `name` is the player's name, `index` is the highest team index plus one. Rules that follow:
 
 - A rename keeps the two names equal and increments the backing team's `nameVersion` too.
-- There are no team procedures for these games: `addTeam`, `removeTeam` and `toggleFreezeTeams` return BAD_REQUEST ("Game format does not support teams"), and `movePlayer`, `renameTeam`, `randomizeTeams` and `setCaptain` return `teamsNotSupported`.
+- There are no team procedures for these games: `addTeam`, `removeTeam` and `toggleFreezeTeams` return BAD_REQUEST ("Individual player grouping does not support team controls."), and `movePlayer`, `renameTeam`, `randomizeTeams` and `setCaptain` return `teamsNotSupported`.
 - Removing a player skips their place in the buzz queue (`releaseTeamsFromQueue`), because they are their own team. No code deletes the backing team, so its score stays.
 
 ### Names
@@ -149,9 +149,9 @@ Details:
 
 - **Resume first.** A credential that matches an active (not removed) player of this game, in a game not finished longer than the reopen window, returns that player with `resumed: true` and ignores the new nickname. It runs before the finished and joining-closed checks and without the lock, so a returning player can still open a game that has just finished or one that has closed joining. The cookie is only consulted when `resume` is `true`, so "Join as someone new" on a shared device always creates a new player. A resume from the cookie leaves the credential out of the response and renews the cookie; the body has `token: undefined`.
 - **Name.** A non-blank nickname is validated; a blank or missing one becomes `Player <index>`. The nickname field is `nickname` in errors.
-- **Team placement** depends on the format and `Game.teamAssignment`:
+- **Team placement** depends on `Game.playerGrouping` and `Game.teamAssignment`:
 
-| Format and assignment | New player lands |
+| Player grouping and assignment | New player lands |
 | --- | --- |
 | Individual | On a new backing team named after them. |
 | Team, `auto` | On `leastPopulatedTeam`: the team with the fewest active (non-removed) players, lowest `index` on a tie. No teams at all gives no team. |

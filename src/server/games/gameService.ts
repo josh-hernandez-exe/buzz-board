@@ -18,7 +18,7 @@ import { sampleQuizBank } from "@/utils/sequentialQuiz/sample";
 import { repairCaptains } from "@/server/roster/captains";
 import {
   type BuzzerMode,
-  GameFormat,
+  PlayerGrouping,
   GameStatus,
   Prisma,
   TeamAssignment,
@@ -89,7 +89,7 @@ async function findByRequestId(ownerId: string, requestId: string) {
 async function insertGame(data: {
   ownerId: string;
   name: string;
-  format: GameFormat;
+  playerGrouping: PlayerGrouping;
   teamNames: string[];
   settings?: Prisma.InputJsonValue;
   teamAssignment?: TeamAssignment;
@@ -111,12 +111,13 @@ async function insertGame(data: {
           data: {
             name: data.name,
             code: generateShortCode(6),
-            format: data.format,
+            playerGrouping: data.playerGrouping,
             settings: data.settings ?? {},
             teamAssignment: data.teamAssignment,
             buzzerMode: data.buzzerMode,
             captainsOnly:
-              data.format === GameFormat.team && (data.captainsOnly ?? false),
+              data.playerGrouping === PlayerGrouping.team &&
+              (data.captainsOnly ?? false),
             creationRequestId: data.requestId,
             createdById: data.ownerId,
             gameAdmins: { create: { userId: data.ownerId } },
@@ -166,7 +167,7 @@ async function insertGame(data: {
 export async function createGame({
   ownerId,
   name,
-  format,
+  playerGrouping,
   teamCount = GAME_LIMITS.defaultTeams,
   buzzerMode,
   captainsOnly,
@@ -177,7 +178,7 @@ export async function createGame({
 }: {
   ownerId: string;
   name: string;
-  format: GameFormat;
+  playerGrouping: PlayerGrouping;
   teamCount?: number;
   buzzerMode?: BuzzerMode;
   /** Team games: only each team's captain buzzes and answers. */
@@ -200,7 +201,7 @@ export async function createGame({
     return err({ kind: "invalidName", field: "game", error: normalized.error });
   }
   if (
-    format === GameFormat.team &&
+    playerGrouping === PlayerGrouping.team &&
     (!Number.isInteger(teamCount) ||
       teamCount < GAME_LIMITS.minTeams ||
       teamCount > GAME_LIMITS.maxTeams)
@@ -212,9 +213,9 @@ export async function createGame({
     await insertGame({
       ownerId,
       name: normalized.value,
-      format,
+      playerGrouping,
       teamNames:
-        format === GameFormat.team
+        playerGrouping === PlayerGrouping.team
           ? Array.from({ length: teamCount }, (_, i) => `Team ${i + 1}`)
           : [],
       buzzerMode,
@@ -258,7 +259,7 @@ export async function createGame({
 }
 
 /**
- * Copies a game's name, format, settings, team policy, captains-only option,
+ * Copies a game's name, player grouping, settings, team policy, captains-only option,
  * buzzing mode, team names and game mode content (Ranked Answers rules and
  * boards, or a Category Grid / Sequential Quiz question bank) into a new
  * lobby game owned by `ownerId`. Players, credentials, scores, history and
@@ -286,7 +287,7 @@ export async function duplicateGame({
     await insertGame({
       ownerId,
       name,
-      format: source.format,
+      playerGrouping: source.playerGrouping,
       settings: source.settings ?? {},
       teamAssignment: source.teamAssignment,
       buzzerMode: source.buzzerMode,
@@ -294,7 +295,7 @@ export async function duplicateGame({
       // Game mode rules and content come along, ready to play again.
       modeDraft: copiedModeDraft(source.gameMode),
       teamNames:
-        source.format === GameFormat.team
+        source.playerGrouping === PlayerGrouping.team
           ? source.gameTeams.map((team) => team.name)
           : [],
       requestId,
@@ -434,7 +435,7 @@ export async function joinGame({
       const name = chosenName ?? `Player ${index}`;
 
       let gameTeamId: string | null = null;
-      if (current.format === GameFormat.individual) {
+      if (current.playerGrouping === PlayerGrouping.individual) {
         const { _max: teamMax } = await tx.gameTeam.aggregate({
           _max: { index: true },
           where: { gameId: game.id },
@@ -507,7 +508,8 @@ export async function resumePreview({
   return {
     gameName: game.name,
     nickname: checked.gameUser.name,
-    teamName: game.format === GameFormat.team ? (team?.name ?? null) : null,
+    teamName:
+      game.playerGrouping === PlayerGrouping.team ? (team?.name ?? null) : null,
   };
 }
 
@@ -606,7 +608,7 @@ export async function setTeamAssignment(
         const game = await tx.game.findUniqueOrThrow({
           where: { id: gameId },
         });
-        if (game.format !== GameFormat.team) {
+        if (game.playerGrouping !== PlayerGrouping.team) {
           return err({ kind: "teamsNotSupported" });
         }
         const { count } = await tx.game.updateMany({

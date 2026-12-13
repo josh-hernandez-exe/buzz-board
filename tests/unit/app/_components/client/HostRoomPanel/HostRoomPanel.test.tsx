@@ -42,7 +42,7 @@ function gameState(game: Partial<PrivateGameState["game"]> = {}, players = 0) {
       id: "g1",
       name: "Quiz night",
       code: "ABC123",
-      format: "team",
+      playerGrouping: "team",
       isBuzzerListening: false,
       settings: {},
       status: "lobby",

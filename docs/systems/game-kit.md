@@ -15,6 +15,8 @@ Game Kit is the shared runner behind every game mode. A mode such as [Ranked Ans
 
 A game has at most one mode. The mode is set up as a **draft** (any host may edit it before the game starts), frozen as **content** when the host starts it, and then played one **action** at a time. Each action runs the mode's pure `apply` function and persists the new `state`, its undo `history` and any points in one transaction under the game lock.
 
+`GameMode` describes the gameplay, not how players are grouped. `Game.playerGrouping` (`PlayerGrouping`: `individual` or `team`) controls that separate choice; individual players still have backing `GameTeam` scoring units.
+
 The runner owns everything that must be identical for every mode: the lock, retries, stale screens, draft conflicts, preflight, score writes, undo and the handoff back to basic controls. A mode supplies only its rules (a zod schema, a preflight, an engine) and a public projection.
 
 What Game Kit deliberately does not do:

@@ -23,15 +23,15 @@ const GAME = "game";
 const team = (id: string) => `team:${id}`;
 
 async function chatGame({
-  format = "team",
+  playerGrouping = "team",
   players = 2,
-}: { format?: "team" | "individual"; players?: number } = {}) {
-  const created = await createGame({ format });
+}: { playerGrouping?: "team" | "individual"; players?: number } = {}) {
+  const created = await createGame({ playerGrouping });
   await created.admin.chat.setEnabled({ enabled: true });
   const guests: Awaited<ReturnType<typeof joinAsGuest>>[] = [];
   for (let i = 0; i < players; i++) {
     const guest = await joinAsGuest(created.game.code, `P${i + 1}`);
-    if (format === "team") {
+    if (playerGrouping === "team") {
       await guest.player.gameUser.changeTeams({
         gameTeamId: created.gameTeams[i % 2]!.id,
       });
@@ -299,7 +299,7 @@ describe("who can see what", () => {
   });
 
   it("has only the game channel in individual games", async () => {
-    const { guests, admin } = await chatGame({ format: "individual" });
+    const { guests, admin } = await chatGame({ playerGrouping: "individual" });
 
     expect(
       (await guests[0]!.player.chat.status({})).channels.map((c) => c.key),

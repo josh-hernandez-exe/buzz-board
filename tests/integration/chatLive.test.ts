@@ -78,7 +78,7 @@ const revisionOf = (pulse: ChatPulse, key: string) =>
   pulse.channels.find((c) => c.key === key)?.revision;
 
 async function chatRoom() {
-  const created = await createGame({ format: "team" });
+  const created = await createGame({ playerGrouping: "team" });
   await created.admin.chat.setEnabled({ enabled: true });
   const [teamOne, teamTwo] = created.gameTeams;
   const one = await joinAsGuest(created.game.code, "Ana");

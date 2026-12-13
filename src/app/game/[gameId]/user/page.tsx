@@ -1,7 +1,7 @@
 import { MessagePage, PageShell, SiteHeader } from "@/app/_components/ui/page";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { GameFormat } from "@prisma/client";
+import { PlayerGrouping } from "@prisma/client";
 
 import { auth, gameAuth } from "@/server/auth";
 
@@ -65,7 +65,7 @@ export default async function GameUserPage({
   }
 
   const { game, gameTeams } = currentGameState;
-  const isTeamGame = game.format === GameFormat.team;
+  const isTeamGame = game.playerGrouping === PlayerGrouping.team;
   const hasTeamAssigned = gameUser.gameTeamId !== null;
 
   // Players without a team start on the team picker.

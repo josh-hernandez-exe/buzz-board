@@ -24,7 +24,7 @@ function state(
       id: "g",
       name: "Quiz",
       code: "ABC123",
-      format: "team",
+      playerGrouping: "team",
       isBuzzerListening: false,
       settings: {},
       status: "running",
@@ -125,7 +125,7 @@ describe("buzzerStatus", () => {
 
   it("names the player in individual games", () => {
     const won = state({
-      game: { format: "individual" },
+      game: { playerGrouping: "individual" },
       buzzWinner: { gameUserId: "rival", gameTeamId: "t2" },
     });
     expect(buzzerStatus(won, "me").message).toBe("Bo buzzed in first.");

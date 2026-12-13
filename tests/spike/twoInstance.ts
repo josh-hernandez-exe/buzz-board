@@ -86,7 +86,7 @@ async function seedGame() {
     data: {
       name: `Spike ${Date.now()}`,
       code: randomBytes(3).toString("hex").toUpperCase(),
-      format: "team",
+      playerGrouping: "team",
       createdById: host.id,
       gameAdmins: { create: { userId: host.id } },
       scoreboard: { create: {} },

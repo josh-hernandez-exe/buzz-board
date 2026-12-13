@@ -156,7 +156,7 @@ describe("buzzer", () => {
   });
 
   it("works for individual games through each player's backing team", async () => {
-    const { admin, game } = await createGame({ format: "individual" });
+    const { admin, game } = await createGame({ playerGrouping: "individual" });
     const alice = await joinAsGuest(game.code);
     await joinAsGuest(game.code);
     await admin.gameAdmin.startBuzzer();

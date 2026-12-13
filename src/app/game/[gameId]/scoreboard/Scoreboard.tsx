@@ -1,6 +1,6 @@
 "use client";
 
-import { BuzzerState, GameFormat } from "@prisma/client";
+import { BuzzerState, PlayerGrouping } from "@prisma/client";
 
 import { GameSoundEffects } from "@/app/_components/client/GameSoundEffects";
 import { LiveFinalStandings } from "@/app/_components/client/FinalStandings";
@@ -20,7 +20,7 @@ export function Scoreboard({
 }) {
   const state = useLiveGameState().data ?? initialGameState;
   const { game, gameUsers } = state;
-  const individual = game.format === GameFormat.individual;
+  const individual = game.playerGrouping === PlayerGrouping.individual;
   const teams = [...state.gameTeams].sort((a, b) =>
     individual ? b.score - a.score : a.index - b.index,
   );

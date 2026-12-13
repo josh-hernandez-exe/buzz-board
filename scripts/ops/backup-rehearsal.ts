@@ -100,9 +100,8 @@ try {
   const marker = await step("seed", async () => {
     const { createGame, joinGame } = await import("@/server/games/gameService");
     const { runScoreCommand } = await import("@/server/scores/scoreService");
-    const { sendMessage, setChatEnabled } = await import(
-      "@/server/chat/chatService"
-    );
+    const { sendMessage, setChatEnabled } =
+      await import("@/server/chat/chatService");
     const owner = await admin.user.create({
       data: {
         name: "Rehearsal owner",
@@ -113,7 +112,7 @@ try {
       await createGame({
         ownerId: owner.id,
         name: `Restore rehearsal ${stamp}`,
-        format: "team",
+        playerGrouping: "team",
         teamCount: 3,
       })
     )._unsafeUnwrap().game;

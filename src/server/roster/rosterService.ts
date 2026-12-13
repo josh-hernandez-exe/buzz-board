@@ -2,7 +2,7 @@ import { createHash, randomInt } from "node:crypto";
 
 import {
   BuzzerState,
-  GameFormat,
+  PlayerGrouping,
   GameStatus,
   TeamAssignment,
   type GameTeam,
@@ -100,7 +100,7 @@ export async function randomizeTeams({
         }
 
         const game = await loadGame(tx, gameId);
-        if (game.format !== GameFormat.team)
+        if (game.playerGrouping !== PlayerGrouping.team)
           return err({ kind: "teamsNotSupported" });
         if (game.status === GameStatus.finished)
           return err({ kind: "gameFinished" });
@@ -191,7 +191,7 @@ export async function addTeam(
       gameId,
       async (tx): Promise<Result<GameTeam, RosterError>> => {
         const game = await loadGame(tx, gameId);
-        if (game.format !== GameFormat.team)
+        if (game.playerGrouping !== PlayerGrouping.team)
           return err({ kind: "teamsNotSupported" });
         if (game.status === GameStatus.finished)
           return err({ kind: "gameFinished" });
@@ -225,7 +225,7 @@ export async function setTeamSwitching(
       gameId,
       async (tx): Promise<Result<Changed, RosterError>> => {
         const game = await loadGame(tx, gameId);
-        if (game.format !== GameFormat.team)
+        if (game.playerGrouping !== PlayerGrouping.team)
           return err({ kind: "teamsNotSupported" });
         const settings = (game.settings as GameSettings | null) ?? {};
         if (freeze === !!settings.freezeTeams) return ok({ changed: false });
@@ -326,7 +326,7 @@ export async function renamePlayer({
         // An individual player's scoring unit is shown under their name.
         if (
           nameChange &&
-          game.format === GameFormat.individual &&
+          game.playerGrouping === PlayerGrouping.individual &&
           player.gameTeamId
         ) {
           await tx.gameTeam.update({
@@ -373,7 +373,7 @@ export async function renameTeam({
         Result<Changed & { name: string; nameVersion: number }, RosterError>
       > => {
         const game = await loadGame(tx, gameId);
-        if (game.format !== GameFormat.team) {
+        if (game.playerGrouping !== PlayerGrouping.team) {
           return err({ kind: "teamsNotSupported" });
         }
         const team = await tx.gameTeam.findFirst({
@@ -468,7 +468,7 @@ export async function movePlayer({
       gameId,
       async (tx): Promise<Result<Changed, RosterError>> => {
         const game = await loadGame(tx, gameId);
-        if (game.format !== GameFormat.team) {
+        if (game.playerGrouping !== PlayerGrouping.team) {
           return err({ kind: "teamsNotSupported" });
         }
         const player = await activePlayer(tx, gameId, gameUserId);
@@ -546,9 +546,12 @@ export async function removePlayer({
         // player can't answer, so their place in the buzz queue is skipped.
         const game = await tx.game.findUniqueOrThrow({
           where: { id: gameId },
-          select: { format: true },
+          select: { playerGrouping: true },
         });
-        if (game.format === GameFormat.individual && player.gameTeamId) {
+        if (
+          game.playerGrouping === PlayerGrouping.individual &&
+          player.gameTeamId
+        ) {
           await releaseTeamsFromQueue(tx, gameId, [player.gameTeamId]);
         }
         await repairCaptains(tx, gameId);

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import {
-  GameFormat,
+  PlayerGrouping,
   GameStatus,
   Prisma,
   type ChatChannel,
@@ -92,7 +92,7 @@ function isUniqueViolation(error: unknown) {
   );
 }
 
-/** Keys of the channels an actor can read, for a game's format. */
+/** Keys of the channels an actor can read, for a game's player grouping. */
 export async function channelKeysFor(
   gameId: string,
   actor: ChatActor,
@@ -100,13 +100,13 @@ export async function channelKeysFor(
   const game = await db.game.findUniqueOrThrow({
     where: { id: gameId },
     select: {
-      format: true,
+      playerGrouping: true,
       gameTeams: { select: { id: true }, orderBy: { index: "asc" } },
     },
   });
   return channelKeysForActor(
     {
-      isTeamGame: game.format === GameFormat.team,
+      isTeamGame: game.playerGrouping === PlayerGrouping.team,
       teamIds: game.gameTeams.map((team) => team.id),
     },
     actor,
@@ -138,7 +138,11 @@ async function resolveChannel(
   if (key !== GAME_CHANNEL_KEY) {
     const teamId = key.startsWith("team:") ? key.slice(5) : "";
     const team = await client.gameTeam.findFirst({
-      where: { id: teamId, gameId, game: { format: GameFormat.team } },
+      where: {
+        id: teamId,
+        gameId,
+        game: { playerGrouping: PlayerGrouping.team },
+      },
       select: { id: true },
     });
     if (!team) return null;
@@ -191,7 +195,7 @@ async function authorsFor(gameId: string, keys: string[]) {
     db.game.findUniqueOrThrow({
       where: { id: gameId },
       select: {
-        format: true,
+        playerGrouping: true,
         createdById: true,
         gameAdmins: {
           where: { userId: { in: staffIds } },
@@ -209,7 +213,7 @@ async function authorsFor(gameId: string, keys: string[]) {
       name: player.removedAt ? "Removed player" : player.name,
       roleLabel: null,
       teamName:
-        game.format === GameFormat.team && !player.removedAt
+        game.playerGrouping === PlayerGrouping.team && !player.removedAt
           ? (player.gameTeam?.name ?? null)
           : null,
     });

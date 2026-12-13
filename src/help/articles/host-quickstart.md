@@ -3,12 +3,14 @@ Buzz-Board runs buzzers and a live scoreboard. Present your questions however yo
 ## How do I create a game?
 
 1. Choose **Host a game** on the home page and sign in.
-2. Give the game a name, choose whether players compete **as teams** or **individually**, and pick how many teams to start with.
+2. Give the game a name. Under **Player grouping**, choose **As teams** or **Individually**; for teams, pick how many to start with.
 3. Choose how buzzing works: **First buzz wins** or **Queue**. You can change this later between questions. See [Buzzing modes and undo](/help/buzzing).
 4. Under **Game**, keep **Buzzer and scoreboard**, or choose a game mode: **Ranked Answers** with its rules (see [Ranked Answers](/help/ranked-answers)), or **Category Grid** (see [Category Grid](/help/category-grid)).
 5. Select **Create game**. You'll go straight to the host desk.
 
 New games start in the **lobby**. Players can join and pick names before you begin.
+
+**Player grouping** means who competes together: teams share a score, while individuals each have their own score. It is separate from the **game mode**, which decides how the questions and rounds play. You choose the grouping when creating the game; duplicating a game keeps that choice.
 
 ## What's on the host desk?
 
@@ -69,7 +71,7 @@ If you notice a mistake, select **Reopen to correct results** shortly afterwards
 
 ## Can I run the same game again?
 
-Select **Duplicate** to make a new game named like the original with "(copy)" added, with the same format, settings, buzzing mode, captains-only option, team names, and game mode rules and content (Ranked Answers boards, Category Grid clues or Sequential Quiz questions). Players, scores and history are not copied, and the copy gets a new join code. You own the copy, even if you were helping run the original.
+Select **Duplicate** to make a new game named like the original with "(copy)" added, with the same player grouping, settings, buzzing mode, captains-only option, team names, and game mode rules and content (Ranked Answers boards, Category Grid clues or Sequential Quiz questions). Players, scores and history are not copied, and the copy gets a new join code. You own the copy, even if you were helping run the original.
 
 ## How do I delete a game?
 

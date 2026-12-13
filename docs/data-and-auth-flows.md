@@ -140,18 +140,18 @@ sequenceDiagram
   participant R as user.game.create
   participant S as createGame
   participant D as Database
-  H->>R: name, format, options, requestId
+  H->>R: name, playerGrouping, options, requestId
   R->>R: protectedUserProcedure needs a session
   R->>S: ownerId = session user
   S->>D: Retried requestId for this owner? Return that game
   S->>D: One transaction
-  Note over S,D: Game (random 6 character code, createdById = owner)<br/>GameAdmin for the owner<br/>Scoreboard and an empty ScoreboardState<br/>GameTeams (team format)<br/>GameMode draft (optional)
+  Note over S,D: Game (random 6 character code, createdById = owner)<br/>GameAdmin for the owner<br/>Scoreboard and an empty ScoreboardState<br/>GameTeams (team grouping)<br/>GameMode draft (optional)
   S-->>H: The game
 ```
 
 - **Auth:** any signed-in user can create a game and becomes its owner. Ownership is `Game.createdById`, set once and never moved.
 - **Idempotency:** `(createdById, creationRequestId)` is unique, so a retried request returns the existing game instead of a second room. A code collision retries with a new code.
-- **Data:** [`Game`](./database.md#game), [`GameAdmin`](./database.md#gameadmin), [`Scoreboard`](./database.md#scoreboard), [`ScoreboardState`](./database.md#scoreboardstate), [`GameTeam`](./database.md#gameteam), optionally [`GameMode`](./database.md#gamemode). In an individual-format game no teams exist yet: each player gets one when they join.
+- **Data:** [`Game`](./database.md#game), [`GameAdmin`](./database.md#gameadmin), [`Scoreboard`](./database.md#scoreboard), [`ScoreboardState`](./database.md#scoreboardstate), [`GameTeam`](./database.md#gameteam), optionally [`GameMode`](./database.md#gamemode). With individual player grouping no teams exist yet: each player gets one when they join.
 - **Authority:** the owner's `GameAdmin` row is a convenience (the dashboard and the scoreboard page look for it). Authority itself comes from `createdById`.
 
 ### 3. A guest joins
@@ -185,10 +185,10 @@ sequenceDiagram
 
 - **Auth:** none to start. The credential is created here with 32 random bytes (base64url). The server stores only its SHA-256 hash and sets the credential as an `HttpOnly` cookie.
 - **Joining signed in does not link the player to the account.** Linking is explicit (flow 5).
-- **Placement:** individual format creates a backing `GameTeam` named after the player. Team format places the player on the least populated team when `teamAssignment` is `auto`, otherwise leaves them without a team (they choose, or the host moves them).
+- **Placement:** individual player grouping creates a backing `GameTeam` named after the player. Team grouping places the player on the least populated team when `teamAssignment` is `auto`, otherwise leaves them without a team (they choose, or the host moves them).
 - **Rate limits** ([rateLimit.ts](../src/server/utils/rateLimit.ts)): 300 joins per minute per address (a venue can share one address), 30 unknown-code attempts per 5 minutes. Signed-in procedures are limited per account instead: `resumeLinked` shares the join budget and `invite.accept` the link-redemption budget (30 per 10 minutes). If Redis is down the limit is skipped rather than blocking a game.
 - **Where the credential lives in the browser** ([gameTokenData.ts](../src/app/_hooks/gameTokenData.ts), [game-credential route](../src/app/api/game-credential/route.ts)): in the `HttpOnly` cookie `buzz-board-game-user-token.<gameId>` (`Path=/`, 400 days, `SameSite=Lax`, `Secure` over https), which page scripts cannot read. After a join the page asks `/api/game-credential` whether the cookie holds the new player. If it does, nothing is kept in `localStorage`. If it does not (cookies blocked), the credential falls back to `localStorage` key `buzz-board-game-token-storage` and the request header, as it did before cookies. `buzz-board-game-id` is a plain script-set cookie (24 hours) that only says which game was opened last.
-- **Data:** [`GameUser`](./database.md#gameuser), and for individual format a [`GameTeam`](./database.md#gameteam).
+- **Data:** [`GameUser`](./database.md#gameuser), and for individual player grouping a [`GameTeam`](./database.md#gameteam).
 
 ### 4. A player comes back on the same device
 
@@ -336,7 +336,7 @@ sequenceDiagram
 ```
 
 - **Auth:** `chatProcedure` accepts either identity and resolves it fresh. A host who is also a player picks which voice with `as`, so they never post as the wrong one.
-- **Team channels** require a team in a team-format game. The channel row is created on first use.
+- **Team channels** require a team in a game with team player grouping. The channel row is created on first use.
 - **Moderation** (`chat.moderation.*`) needs the `moderateChat` capability: owner, co-host and moderator.
 - **Data:** [`ChatChannel`](./database.md#chatchannel), [`ChatMessage`](./database.md#chatmessage), [`ChatMute`](./database.md#chatmute). See [chat](./systems/chat.md).
 
@@ -420,7 +420,7 @@ Players can: buzz for their team (subject to the captains-only rule), change the
 
 | View | Includes | Never includes |
 | --- | --- | --- |
-| Public (audience) | Game name, format, status, buzzer state, teams with names, counts and scores, the buzz queue (positions and teams) and the current mode projection. The join code only while joining is open | Player names, credentials, accounts, chat, the host's draft |
+| Public (audience) | Game name, player grouping (`playerGrouping`, also returned as legacy `format`), status, buzzer state, teams with names, counts and scores, the buzz queue (positions and teams) and the current mode projection. The join code only while joining is open | Player names, credentials, accounts, chat, the host's draft |
 | Private (players and staff) | Everything above plus the roster (ids, names, numbers, team, rename locks, a linked player's account image), captains, settings and the buzz winner | `GameUser.tokenHash`, `GameUser.userId`, other people's emails |
 | Dashboard list | Counts only (teams and active players) and the caller's role | Player rows and their credentials |
 | Invite and recovery pages | What the link restores or grants, without using it. Marked `noindex` | The stored hash |

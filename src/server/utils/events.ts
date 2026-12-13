@@ -107,11 +107,12 @@ export async function emitChatChanged(gameId: Game["id"]): Promise<void> {
 async function getWhoBuzzedIn(
   gameId: Game["id"],
 ): Promise<Result<WhoBuzzedIn, Error>> {
-  const game = await db.game.findUnique({
+  const stored = await db.game.findUnique({
     where: { id: gameId },
-    select: { id: true, format: true, isBuzzerListening: true },
+    select: { id: true, playerGrouping: true, isBuzzerListening: true },
   });
-  if (!game) return err(new Error("Game not found"));
+  if (!stored) return err(new Error("Game not found"));
+  const game = { ...stored, format: stored.playerGrouping };
 
   const winner = await getBuzzWinner(gameId);
   if (!winner?.gameUserId) return ok({ game, gameUser: undefined });

@@ -22,6 +22,8 @@ Buzz Board is a Next.js App Router app. Pages are **server components** that che
 
 There is no `middleware.ts` or `proxy.ts`. Each page does its own access check and redirect.
 
+The create form and game information card label the team/individual choice **Player grouping**, with **As teams** and **Individually** as the options. Client state and API calls use `playerGrouping`; this is independent of the optional game mode. Older open tabs receive the legacy `format` alias through [API compatibility](./api-layer.md#player-grouping-compatibility).
+
 ## Routes
 
 | Path | Page | Who may view it, redirects | Data loaded | Main components |

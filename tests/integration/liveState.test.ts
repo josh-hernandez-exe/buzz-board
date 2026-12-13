@@ -115,6 +115,10 @@ describe("public game-state stream", () => {
       (n) => n >= 1,
     );
     expect(s.values[0]!.gameTeams.map((t) => t.score)).toEqual([0, 0]);
+    expect(s.values[0]!.game).toMatchObject({
+      playerGrouping: "team",
+      format: "team",
+    });
 
     await admin.gameAdmin.addScore({ [gameTeams[1]!.id]: 7 });
 
@@ -123,6 +127,10 @@ describe("public game-state stream", () => {
       (v) => v?.gameTeams[1]?.score === 7,
     );
     expect(last?.gameTeams.map((t) => t.score)).toEqual([0, 7]);
+    expect(last?.game).toMatchObject({
+      playerGrouping: "team",
+      format: "team",
+    });
     s.controller.abort();
     await s.finished;
   });
@@ -226,6 +234,10 @@ describe("player list on the player stream", () => {
       (n) => n >= 1,
     );
     expect(stream.values[0]!.roster.kind).toBe("full");
+    expect(stream.values[0]!.game).toMatchObject({
+      playerGrouping: "team",
+      format: "team",
+    });
 
     // The buzzer opening doesn't change the roster: it isn't resent.
     let seen = stream.values.length;
@@ -409,6 +421,10 @@ describe("Redis loss", () => {
     }).gameGeneral.whoBuzzedIn();
     const first = await whoStream[Symbol.asyncIterator]().next();
     expect(first.value?.gameUser?.id).toBe(guest.gameUser.id);
+    expect(first.value?.game).toMatchObject({
+      playerGrouping: "team",
+      format: "team",
+    });
     controller.abort();
   });
 

@@ -1,5 +1,5 @@
 import { setCaptain } from "@/server/roster/captains";
-import { GameFormat } from "@prisma/client";
+import { PlayerGrouping } from "@prisma/client";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 
@@ -73,10 +73,10 @@ export const gameUserRouter = createTRPCRouter({
         message: "GameUser is not on a team.",
       });
     }
-    if (ctx.gameSession.format !== GameFormat.team) {
+    if (ctx.gameSession.playerGrouping !== PlayerGrouping.team) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: "Game format does not support teams",
+        message: "Individual player grouping does not support team controls.",
       });
     }
 

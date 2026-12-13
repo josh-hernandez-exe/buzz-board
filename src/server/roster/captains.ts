@@ -4,7 +4,7 @@
  * to someone else. Captains only matter when the game is captains-only;
  * they are kept up to date regardless, so switching the rule on is instant.
  */
-import { GameFormat } from "@prisma/client";
+import { PlayerGrouping } from "@prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
 import {
@@ -30,9 +30,9 @@ export type CaptainError =
 export async function repairCaptains(tx: GameTx, gameId: string) {
   const game = await tx.game.findUniqueOrThrow({
     where: { id: gameId },
-    select: { format: true },
+    select: { playerGrouping: true },
   });
-  if (game.format !== GameFormat.team) return;
+  if (game.playerGrouping !== PlayerGrouping.team) return;
   const teams = await tx.gameTeam.findMany({
     where: { gameId },
     select: {
@@ -87,9 +87,9 @@ export async function setCaptain({
     async (tx): Promise<Result<{ changed: boolean }, CaptainError>> => {
       const game = await tx.game.findUniqueOrThrow({
         where: { id: gameId },
-        select: { format: true },
+        select: { playerGrouping: true },
       });
-      if (game.format !== GameFormat.team) {
+      if (game.playerGrouping !== PlayerGrouping.team) {
         return err({ kind: "teamsNotSupported" });
       }
       await repairCaptains(tx, gameId);
@@ -131,9 +131,9 @@ export async function setCaptainsOnly(
     async (tx): Promise<Result<{ changed: boolean }, CaptainError>> => {
       const game = await tx.game.findUniqueOrThrow({
         where: { id: gameId },
-        select: { format: true, captainsOnly: true },
+        select: { playerGrouping: true, captainsOnly: true },
       });
-      if (game.format !== GameFormat.team) {
+      if (game.playerGrouping !== PlayerGrouping.team) {
         return err({ kind: "teamsNotSupported" });
       }
       if (game.captainsOnly === captainsOnly) return ok({ changed: false });
@@ -150,12 +150,12 @@ export async function setCaptainsOnly(
  * unless the game is captains-only and someone else captains the team.
  */
 export function mayActForTeam(
-  game: { format: GameFormat; captainsOnly: boolean },
+  game: { playerGrouping: PlayerGrouping; captainsOnly: boolean },
   team: { captainId: string | null },
   gameUserId: string,
 ) {
   return (
-    game.format !== GameFormat.team ||
+    game.playerGrouping !== PlayerGrouping.team ||
     !game.captainsOnly ||
     // A team without a captain (no members yet) never locks anyone out.
     team.captainId === null ||

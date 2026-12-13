@@ -31,6 +31,8 @@ The [T3 Stack](https://create.t3.gg/) is a modular and type-safe full-stack deve
 
 Players join with a code or link and a nickname; no account is needed. Hosts sign in to create games, share them, run the buzzer and scores, and finish, reopen, duplicate or delete them.
 
+**Player grouping** chooses whether players compete **As teams** or **Individually**. It is independent of the **game mode** (such as Ranked Answers, Category Grid or Sequential Quiz), which controls how the game plays.
+
 Current features include [first-buzz and queued buzzing with undo/redo](./docs/game-flow/buzzer-queue-and-history.md), [Ranked Answers](./docs/game-flow/ranked-answers-mode.md), [Category Grid](./docs/game-flow/category-grid-mode.md), [Sequential Quiz with typed answers](./docs/game-flow/sequential-quiz-mode.md), and optional [team captains](./docs/game-flow/team-captains.md). Hosts have quick per-team scoring and advanced score tools, helper roles, roster controls, chat and an audience display.
 
 Instructions for players and hosts live in the app's public **Help** at `/help`. Its source is in [`src/help`](./src/help), so it is versioned with the features it describes. Contributors: see [CONTRIBUTING.md](./CONTRIBUTING.md).

@@ -64,7 +64,7 @@ A mode is a structured game that runs on [Game Kit](../systems/game-kit.md). Sta
 
 ## Teams, captains and names
 
-Games can be played as individuals or as teams. Teams are assigned one of three ways: automatically to the smallest team, chosen by the player, or assigned by staff; staff can also randomly balance everyone. With [team captains](./team-captains.md) on, only each team's captain can buzz or save a quiz answer. Naming and team rules are in [roster and teams](../systems/roster-and-teams.md).
+**Player grouping** chooses whether players compete individually or as teams, independently of the game mode. Individuals each have their own score; teammates share one. Teams are assigned one of three ways: automatically to the smallest team, chosen by the player, or assigned by staff; staff can also randomly balance everyone. With [team captains](./team-captains.md) on, only each team's captain can buzz or save a quiz answer. Naming and team rules are in [roster and teams](../systems/roster-and-teams.md).
 
 ## All gameplay documents
 

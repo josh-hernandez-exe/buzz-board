@@ -24,17 +24,21 @@ const { GameWhoBuzzedIn } =
 
 function gameState(
   overrides: Partial<PrivateGameState> & {
-    format?: "team" | "individual";
+    playerGrouping?: "team" | "individual";
     isBuzzerListening?: boolean;
   } = {},
 ): PrivateGameState {
-  const { format = "team", isBuzzerListening = false, ...rest } = overrides;
+  const {
+    playerGrouping = "team",
+    isBuzzerListening = false,
+    ...rest
+  } = overrides;
   return {
     game: {
       id: "g",
       name: "Game",
       code: "ABC123",
-      format,
+      playerGrouping,
       isBuzzerListening,
       settings: {},
       status: "running",
@@ -152,7 +156,7 @@ describe("GameWhoBuzzedIn", () => {
 
   it("omits the team in individual games", () => {
     state = gameState({
-      format: "individual",
+      playerGrouping: "individual",
       buzzWinner: { gameUserId: "u2", gameTeamId: "t2" },
     });
 

@@ -161,7 +161,7 @@ erDiagram
     string id PK
     string code UK
     GameStatus status
-    GameFormat format
+    PlayerGrouping playerGrouping
     TeamAssignment teamAssignment
     boolean captainsOnly
   }
@@ -311,7 +311,7 @@ erDiagram
 - **`createdAt` / `updatedAt`** exist on most mutable tables. `updatedAt` is maintained by Prisma (`@updatedAt`) where declared, otherwise by the code that writes the row.
 - **Everything cascades from `Game`.** Deleting a game removes all of its rows in every table below. Rows that point to a user, not a game, use `SET NULL` or `CASCADE` as listed in [Deletion behaviour](#deletion-behaviour).
 - **Two kinds of writes need the game lock.** Anything that changes game state runs inside `withGameLock` (a transaction holding a row lock on the `Game` row) so writers for one game run one at a time. See [game transactions](./systems/game-transactions.md).
-- **Prisma models, SQL names.** Tables and columns keep their Prisma names (`"GameUser"`, `"gameTeamId"`), quoted in SQL.
+- **Prisma models, SQL names.** Tables and columns generally keep their Prisma names (`"GameUser"`, `"gameTeamId"`), quoted in SQL. The exceptions are `Game.playerGrouping`, mapped to the existing SQL column `format`, and `PlayerGrouping`, mapped to the existing PostgreSQL enum `"GameFormat"`. These mappings rename the application concept without changing stored data or requiring a SQL migration. Raw SQL must use the physical names and alias returned `format` values as `"playerGrouping"`.
 
 ### JSON columns
 
@@ -450,7 +450,7 @@ One game (a quiz night, a classroom round). The row the game lock is taken on; a
 | `id` | `String` PK | |
 | `name` | `String` | |
 | `code` | `String(6)` unique | Join code, upper case |
-| `format` | `GameFormat` | `individual` or `team` (default `team`). In an individual game every player gets a backing `GameTeam` |
+| `playerGrouping` | `PlayerGrouping` | `individual` or `team` (default `team`), stored in the SQL column `format`. In an individual game every player gets a backing `GameTeam` |
 | `status` | `GameStatus` | `lobby` (default) → `running` → `finished`; see [game lifecycle](./systems/game-lifecycle.md) |
 | `finishedAt` | `DateTime?` | Set on finish; reopening is allowed for 24 hours |
 | `joiningOpen` | `Boolean` | Default `true`. Joining also requires status ≠ `finished` |
@@ -727,7 +727,9 @@ Sequential Quiz: one team's (or individual's) typed answer to one question. Repl
 
 ## Enums
 
-### GameFormat
+### PlayerGrouping
+
+How players compete, independently of the optional `GameMode`: individually or as teams. Prisma maps this enum to the existing PostgreSQL type `"GameFormat"`; its values and the `team` default are unchanged.
 
 | Value | Meaning |
 | --- | --- |
@@ -818,9 +820,9 @@ flowchart TD
   Known -- no --> Lock[[withGameLock]]
   Lock --> Open{"status is not finished\nand joiningOpen?"}
   Open -- no --> Refuse[Refuse]
-  Open -- yes --> Fmt{format}
-  Fmt -- individual --> Backing["Create a backing GameTeam\nnamed after the player"]
-  Fmt -- team --> Assign{teamAssignment}
+  Open -- yes --> Grouping{"Player grouping"}
+  Grouping -- individual --> Backing["Create a backing GameTeam\nnamed after the player"]
+  Grouping -- team --> Assign{teamAssignment}
   Assign -- auto --> Least[Pick the least populated team]
   Assign -- "choose / staff" --> None["gameTeamId stays null"]
   Backing --> Row["Create GameUser: index = max + 1,\nstore the hash of a new token"]

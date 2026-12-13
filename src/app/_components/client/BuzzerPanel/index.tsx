@@ -113,7 +113,7 @@ export function BuzzerPanel() {
     id ? data.gameUsers[id]?.name : undefined;
   const who = (teamId: string, userId: string | null) => {
     const player = playerName(userId);
-    if (game.format === "individual") return player ?? teamName(teamId);
+    if (game.playerGrouping === "individual") return player ?? teamName(teamId);
     return player ? `${player} (${teamName(teamId)})` : teamName(teamId);
   };
 

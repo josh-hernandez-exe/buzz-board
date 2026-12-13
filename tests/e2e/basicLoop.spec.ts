@@ -23,12 +23,17 @@ for (const signedIn of [false, true]) {
 
     // Create an individual game from the dashboard; it opens the host desk.
     await host.goto("/dashboard");
-    await host.getByLabel("Individually").check();
+    const grouping = host.getByRole("group", {
+      name: "Player grouping",
+      exact: true,
+    });
+    await expect(grouping.getByLabel("As teams")).toBeChecked();
+    await grouping.getByLabel("Individually").check();
     await host.getByLabel("Game name").fill(gameName);
     await host.getByRole("button", { name: "Create game" }).click();
     await host.waitForURL("**/admin");
     const game = await db.game.findFirstOrThrow({ where: { name: gameName } });
-    expect(game.format).toBe("individual");
+    expect(game.playerGrouping).toBe("individual");
     await expect(host.getByTestId("join-code")).toHaveText(game.code);
     await expect(
       host.getByRole("button", { name: "Open buzzer", exact: true }),

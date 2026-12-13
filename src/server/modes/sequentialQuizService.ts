@@ -217,7 +217,7 @@ export async function submitTeamAnswer({
           gameTeam: {
             select: { captainId: true, captain: { select: { name: true } } },
           },
-          game: { select: { format: true, captainsOnly: true } },
+          game: { select: { playerGrouping: true, captainsOnly: true } },
         },
       });
       if (!player?.gameTeamId || !player.gameTeam) {
@@ -313,7 +313,9 @@ export async function myTeamAnswer(
       gameTeam: {
         select: { captainId: true, captain: { select: { name: true } } },
       },
-      game: { select: { format: true, captainsOnly: true, status: true } },
+      game: {
+        select: { playerGrouping: true, captainsOnly: true, status: true },
+      },
     },
   });
   const key = quiz ? questionKey(quiz.bank, quiz.state) : null;

@@ -304,7 +304,7 @@ async function seedGame() {
     data: {
       name: `Load ${profile.name} ${runId}`,
       code,
-      format: "team",
+      playerGrouping: "team",
       chatEnabled: true,
       buzzerMode: queueMode ? "queue" : "first",
       createdById: owner.user.id,

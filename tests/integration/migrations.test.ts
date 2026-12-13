@@ -87,6 +87,19 @@ describe("migrations", () => {
     );
     expect(await snapshotLegacyData(client)).toEqual(before);
 
+    const groupings = await Promise.all(
+      [LEGACY.teamGame.id, LEGACY.individualGame.id].map((id) =>
+        client.game.findUniqueOrThrow({
+          where: { id },
+          select: { playerGrouping: true },
+        }),
+      ),
+    );
+    expect(groupings).toEqual([
+      { playerGrouping: "team" },
+      { playerGrouping: "individual" },
+    ]);
+
     // Credentials already held by browsers keep working: they are hashed in
     // place, so the application finds the same rows by hashing what it is shown.
     const players = await client.$queryRawUnsafe<

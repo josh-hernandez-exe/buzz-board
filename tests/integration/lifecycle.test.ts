@@ -19,7 +19,7 @@ const rid = (label: string) =>
 async function freshHostGame(
   input: Partial<{
     name: string;
-    format: "team" | "individual";
+    playerGrouping: "team" | "individual";
     teamCount: number;
     requestId: string;
   }> = {},
@@ -28,7 +28,7 @@ async function freshHostGame(
   const caller = await callerFor({ user: host });
   const game = await caller.user.game.create({
     name: "Quiz night",
-    format: "team",
+    playerGrouping: "team",
     ...input,
   });
   return { host, game, admin: requestCaller({ gameId: game.id, user: host }) };
@@ -39,6 +39,8 @@ describe("create a game", () => {
     const { game } = await freshHostGame();
 
     expect(game).toMatchObject({
+      playerGrouping: "team",
+      format: "team",
       status: "lobby",
       teamAssignment: "auto",
       joiningOpen: true,
@@ -55,12 +57,86 @@ describe("create a game", () => {
 
   it("creates the requested number of teams, and none for individual games", async () => {
     const six = await freshHostGame({ teamCount: 6 });
-    const solo = await freshHostGame({ format: "individual", teamCount: 6 });
+    const solo = await freshHostGame({
+      playerGrouping: "individual",
+      teamCount: 6,
+    });
 
     expect(await db.gameTeam.count({ where: { gameId: six.game.id } })).toBe(6);
     expect(await db.gameTeam.count({ where: { gameId: solo.game.id } })).toBe(
       0,
     );
+  });
+
+  it.each(["team", "individual"] as const)(
+    "accepts legacy %s creation and returns the grouping to new and old clients",
+    async (playerGrouping) => {
+      const host = await createUser();
+      const caller = await callerFor({ user: host });
+      const game = await caller.user.game.create({
+        name: "Older open tab",
+        format: playerGrouping,
+      });
+      const grouping = { playerGrouping, format: playerGrouping };
+      expect(game).toMatchObject(grouping);
+      expect(await caller.user.game.getAll()).toEqual([
+        expect.objectContaining({ id: game.id, ...grouping }),
+      ]);
+
+      const admin = requestCaller({ gameId: game.id, user: host });
+      expect(await admin.gameGeneral.getBasicGameInfo()).toMatchObject(
+        grouping,
+      );
+      expect(await admin.gameGeneral.currentGameState()).toMatchObject({
+        game: grouping,
+      });
+      expect(
+        await requestCaller({}).public.currentGameState({ gameId: game.id }),
+      ).toMatchObject({ game: grouping });
+      expect(
+        await db.game.findUniqueOrThrow({ where: { id: game.id } }),
+      ).toMatchObject({ playerGrouping });
+    },
+  );
+
+  it("accepts matching aliases but refuses missing or conflicting grouping", async () => {
+    const host = await createUser();
+    const caller = await callerFor({ user: host });
+    await expect(
+      caller.user.game.create({
+        name: "Matching aliases",
+        playerGrouping: "individual",
+        format: "individual",
+      }),
+    ).resolves.toMatchObject({
+      playerGrouping: "individual",
+      format: "individual",
+    });
+
+    for (const input of [
+      { name: "Missing grouping" },
+      {
+        name: "Conflicting aliases",
+        playerGrouping: "team" as const,
+        format: "individual" as const,
+      },
+    ]) {
+      await expect(caller.user.game.create(input)).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
+    }
+    expect(await db.game.count({ where: { createdById: host.id } })).toBe(1);
+  });
+
+  it("reports a game deleted before basic info is read", async () => {
+    const { host, game } = await freshHostGame();
+    const caller = await callerFor({ gameId: game.id, user: host });
+    await db.game.delete({ where: { id: game.id } });
+
+    await expect(caller.gameGeneral.getBasicGameInfo()).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "This game was deleted by its host.",
+    });
   });
 
   it.each([0, 9, 2.5])("rejects %s teams", async (teamCount) => {
@@ -88,7 +164,7 @@ describe("create a game", () => {
       Array.from({ length: 5 }, () =>
         caller.user.game.create({
           name: "Once only",
-          format: "team",
+          playerGrouping: "team",
           teamCount: 3,
           requestId,
         }),
@@ -202,9 +278,9 @@ describe("join and resume", () => {
 describe.each(["guest", "signed-in"] as const)("%s gameplay", (identity) => {
   it.each(["team", "individual"] as const)(
     "joins, buzzes and resumes a %s game without losing identity or scores",
-    async (format) => {
+    async (playerGrouping) => {
       const { game, admin } = await createGame({
-        format,
+        playerGrouping,
         teamAssignment: "auto",
       });
       const user =
@@ -319,7 +395,7 @@ describe("team assignment", () => {
   });
 
   it("names an individual player's backing team after their nickname", async () => {
-    const { game } = await createGame({ format: "individual" });
+    const { game } = await createGame({ playerGrouping: "individual" });
 
     const guest = await joinAsGuest(game.code, "Solo Star");
 
@@ -584,7 +660,7 @@ describe("duplicate", () => {
     });
     expect(copy).toMatchObject({
       name: "Characterization Game (copy)",
-      format: "team",
+      playerGrouping: "team",
       status: "lobby",
       teamAssignment: "staff",
       settings: { freezeTeams: true },
@@ -608,7 +684,7 @@ describe("dashboard", () => {
     await db.gameAdmin.create({ data: { userId: coHost.id, gameId: game.id } });
     const newer = await (
       await callerFor({ user: host })
-    ).user.game.create({ name: "Later game", format: "team" });
+    ).user.game.create({ name: "Later game", playerGrouping: "team" });
 
     const forHost = await (await callerFor({ user: host })).user.game.getAll();
     const forCoHost = await (

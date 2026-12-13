@@ -28,7 +28,7 @@ export async function getPublicGameState({
     select: {
       id: true,
       name: true,
-      format: true,
+      playerGrouping: true,
       isBuzzerListening: true,
       buzzerMode: true,
       status: true,
@@ -81,7 +81,8 @@ export async function getPublicGameState({
     game: {
       id: game.id,
       name: game.name,
-      format: game.format,
+      playerGrouping: game.playerGrouping,
+      format: game.playerGrouping,
       isBuzzerListening: game.isBuzzerListening,
       buzzerMode: game.buzzerMode,
       status: game.status,
@@ -117,7 +118,7 @@ export async function getPrivateGameState({ gameId }: { gameId: Game["id"] }) {
     select: {
       id: true,
       name: true,
-      format: true,
+      playerGrouping: true,
       code: true,
       isBuzzerListening: true,
       buzzerMode: true,
@@ -210,7 +211,8 @@ export async function getPrivateGameState({ gameId }: { gameId: Game["id"] }) {
       id: game.id,
       name: game.name,
       code: game.code,
-      format: game.format,
+      playerGrouping: game.playerGrouping,
+      format: game.playerGrouping,
       isBuzzerListening: game.isBuzzerListening,
       buzzerMode: game.buzzerMode,
       settings: game.settings as GameSettings,

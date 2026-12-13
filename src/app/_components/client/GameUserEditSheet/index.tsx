@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { GameFormat } from "@prisma/client";
+import { PlayerGrouping } from "@prisma/client";
 
 import { ErrorNotice } from "@/app/_components/client/ErrorNotice";
 import { useLiveGameState } from "@/app/_components/client/LiveGameState";
@@ -47,7 +47,7 @@ export function GameUserEditSheet() {
   const selfId = self.data?.id;
   const player = selfId ? data?.gameUsers[selfId] : undefined;
   const team = data?.gameTeams.find((t) => t.id === player?.gameTeamId);
-  const isTeamGame = data?.game.format === GameFormat.team;
+  const isTeamGame = data?.game.playerGrouping === PlayerGrouping.team;
   const finished = data?.game.status === "finished";
   if (!data || !player) return null;
 

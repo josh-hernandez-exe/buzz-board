@@ -73,9 +73,12 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
-enum GameFormat {
+/// Whether players compete individually or as teams, independently of GameMode.
+enum PlayerGrouping {
   individual
   team
+
+  @@map("GameFormat")
 }
 
 enum GameStatus {
@@ -116,7 +119,7 @@ model Game {
   buzzerMode        BuzzerMode     @default(first)
   data              Json           @default("{}")
   settings          Json           @default("{}")
-  format            GameFormat     @default(team)
+  playerGrouping    PlayerGrouping @default(team) @map("format")
   status            GameStatus     @default(lobby)
   finishedAt        DateTime?
   joiningOpen       Boolean        @default(true)

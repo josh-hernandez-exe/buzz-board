@@ -1,4 +1,4 @@
-import { BuzzerState, GameFormat, GameStatus } from "@prisma/client";
+import { BuzzerState, PlayerGrouping, GameStatus } from "@prisma/client";
 
 import type { PrivateGameState } from "@/types";
 
@@ -83,7 +83,10 @@ export function captainFor(
   state: PrivateGameState,
   gameUserId: string,
 ): string | null {
-  if (state.game.format !== GameFormat.team || !state.game.captainsOnly) {
+  if (
+    state.game.playerGrouping !== PlayerGrouping.team ||
+    !state.game.captainsOnly
+  ) {
     return null;
   }
   const teamId = state.gameUsers[gameUserId]?.gameTeamId;
@@ -109,7 +112,7 @@ function teamBuzzerStatus(
     };
   }
   if (!team) {
-    if (game.format === GameFormat.individual) {
+    if (game.playerGrouping === PlayerGrouping.individual) {
       return {
         canBuzz: false,
         tone: "blocked",
@@ -126,7 +129,7 @@ function teamBuzzerStatus(
     };
   }
 
-  const isTeamGame = game.format === GameFormat.team;
+  const isTeamGame = game.playerGrouping === PlayerGrouping.team;
   if (game.buzzerMode === "queue") {
     return queueStatus(state, gameUserId, team.id, isTeamGame);
   }

@@ -77,7 +77,7 @@ Procedures that need a role but no capability:
 Notes on the matrix:
 
 - `staff.list` shows the owner's and every helper's account name (falling back to "Organizer") and the pending invites to every staff member, moderators included. It never returns a token or hash.
-- `duplicateGame` copies the setup (name, format, settings, team policy, team names, buzzer mode, mode content). It does not copy players, scores, history or helpers. The new game's owner is the caller, so a co-host who duplicates becomes the owner of the copy.
+- `duplicateGame` copies the setup (name, player grouping, settings, team policy, team names, buzzer mode, mode content). It does not copy players, scores, history or helpers. The new game's owner is the caller, so a co-host who duplicates becomes the owner of the copy.
 - `deleteGame` works only on a finished game or a lobby with no active players unless the caller passes `finishFirst`, and the caller must retype the game name (`confirmName`). Both `gameAdmin.deleteGame` and `user.deleteGame` call the same service ([game-lifecycle.md](./game-lifecycle.md)).
 - A moderator's host desk hides gameplay controls using `can(staffRole, "runGame")`. The server would answer FORBIDDEN anyway.
 

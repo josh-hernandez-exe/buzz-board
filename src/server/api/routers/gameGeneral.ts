@@ -14,7 +14,6 @@ import {
 import { isStillStaff } from "@/server/staff/staffService";
 import { TRPCError } from "@trpc/server";
 
-import type { BasicGameInfo } from "@/types";
 import type { db as database } from "@/server/db";
 
 /**
@@ -66,17 +65,18 @@ export const gameGeneralRouter = createTRPCRouter({
   getBasicGameInfo: protectedGameGeneralProcedure.query(async ({ ctx }) => {
     const { gameSession } = ctx;
 
-    const game = (await ctx.db.game.findUnique({
+    const game = await ctx.db.game.findUnique({
       where: { id: gameSession.id },
       select: {
         id: true,
         name: true,
-        format: true,
+        playerGrouping: true,
         code: true,
       },
-    })) as BasicGameInfo;
+    });
+    if (!game) throw gameDeletedError();
 
-    return game;
+    return { ...game, format: game.playerGrouping };
   }),
   currentGameState: protectedGameGeneralProcedure.query(async ({ ctx }) => {
     const { id: gameId } = ctx.gameSession;

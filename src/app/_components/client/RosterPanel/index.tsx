@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { GameFormat } from "@prisma/client";
+import { PlayerGrouping } from "@prisma/client";
 
 import { GenericCard } from "@/app/_components/GenericCard";
 import {
@@ -158,7 +158,7 @@ export function RosterPanel({ staffRole }: { staffRole: StaffRoleName }) {
   const makeCaptain = api.gameAdmin.roster.setCaptain.useMutation();
   const [query, setQuery] = useState("");
 
-  const isTeamGame = live?.game.format === GameFormat.team;
+  const isTeamGame = live?.game.playerGrouping === PlayerGrouping.team;
   const teams = live?.gameTeams ?? [];
   const canRecover = can(staffRole, "recoverGuests");
   const runsGame = can(staffRole, "runGame");

@@ -353,7 +353,7 @@ describe("rules chosen at game creation", () => {
     const rules = { ...presetRules("buzzRace", 4), missPenalty: 5 };
     const game = await user.user.game.create({
       name: "Race night",
-      format: "team",
+      playerGrouping: "team",
       teamCount: 4,
       rankedAnswers: { rules, sampleBoards: true },
     });
@@ -380,7 +380,7 @@ describe("rules chosen at game creation", () => {
     await expect(
       user.user.game.create({
         name: "Bad rules",
-        format: "team",
+        playerGrouping: "team",
         teamCount: 2,
         rankedAnswers: {
           rules: { ...presetRules("classic", 2), strikes: 9 },

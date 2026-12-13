@@ -8,9 +8,10 @@ import { env } from "@/env";
 import type { PrivateGameState } from "@/types";
 import { STATUS_LABEL } from "@/utils/gameRules";
 
-type HidableField = "name" | "id" | "code" | "format" | "buzzerState" | "qr";
+type HidableField =
+  "name" | "id" | "code" | "playerGrouping" | "buzzerState" | "qr";
 
-/** The game's basics: format, buzzing, status, and how to join. */
+/** The game's basics: player grouping, buzzing, status, and how to join. */
 export function GameBasicInfoCard({
   game,
   hideFields = [],
@@ -23,10 +24,10 @@ export function GameBasicInfoCard({
   const show = (field: HidableField) => !hideFields.includes(field);
   const rows: [string, string][] = [];
   if (show("name")) rows.push(["Game", game.name]);
-  if (show("format"))
+  if (show("playerGrouping"))
     rows.push([
-      "Players compete",
-      game.format === "team" ? "As teams" : "Individually",
+      "Player grouping",
+      game.playerGrouping === "team" ? "As teams" : "Individually",
     ]);
   rows.push([
     "Buzzing",

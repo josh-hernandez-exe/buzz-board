@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { GameFormat, User } from "@prisma/client";
+import type { PlayerGrouping, User } from "@prisma/client";
 import type { Session } from "next-auth";
 import { vi } from "vitest";
 
@@ -131,11 +131,11 @@ export async function createUser(name = "Test Host") {
  * `auto` to test automatic assignment.
  */
 export async function createGame({
-  format = "team",
-  teams = format === "team" ? 2 : 0,
+  playerGrouping = "team",
+  teams = playerGrouping === "team" ? 2 : 0,
   teamAssignment = "choose",
 }: {
-  format?: GameFormat;
+  playerGrouping?: PlayerGrouping;
   teams?: number;
   teamAssignment?: "auto" | "choose" | "staff";
 } = {}) {
@@ -144,15 +144,15 @@ export async function createGame({
     await callerFor({ user: host })
   ).user.game.create({
     name: "Characterization Game",
-    format,
-    teamCount: format === "team" ? Math.max(1, teams) : undefined,
+    playerGrouping,
+    teamCount: playerGrouping === "team" ? Math.max(1, teams) : undefined,
   });
 
   const admin = requestCaller({ gameId: game.id, user: host });
-  if (format === "team" && teams === 0) {
+  if (playerGrouping === "team" && teams === 0) {
     await db.gameTeam.deleteMany({ where: { gameId: game.id } });
   }
-  if (format === "team") {
+  if (playerGrouping === "team") {
     await admin.gameAdmin.setTeamAssignment({ teamAssignment });
   }
 

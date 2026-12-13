@@ -203,7 +203,7 @@ describe("captains-only", () => {
     const user = await callerFor({ user: host });
     const game = await user.user.game.create({
       name: "Captains",
-      format: "team",
+      playerGrouping: "team",
       teamCount: 2,
       captainsOnly: true,
     });
@@ -217,7 +217,7 @@ describe("captains-only", () => {
 
     const solo = await user.user.game.create({
       name: "Solo",
-      format: "individual",
+      playerGrouping: "individual",
       captainsOnly: true,
     });
     expect(solo.captainsOnly).toBe(false);

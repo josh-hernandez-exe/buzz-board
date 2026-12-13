@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { BuzzerState, GameFormat, GameStatus } from "@prisma/client";
+import { BuzzerState, PlayerGrouping, GameStatus } from "@prisma/client";
 
 import { GamePublicScoreboardTeamCard } from "@/app/_components/client/GamePublicScoreboardTeamCard";
 import { PublicGameSoundEffects } from "@/app/_components/client/GameSoundEffects";
@@ -191,7 +191,9 @@ function AudienceDisplay({
       )}
 
       <section
-        aria-label={game.format === GameFormat.team ? "Teams" : "Players"}
+        aria-label={
+          game.playerGrouping === PlayerGrouping.team ? "Teams" : "Players"
+        }
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
       >
         {gameTeams.map((gameTeam) => (

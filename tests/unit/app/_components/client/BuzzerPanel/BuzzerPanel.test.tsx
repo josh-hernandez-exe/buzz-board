@@ -61,7 +61,7 @@ function gameState(
       id: "g",
       name: "Quiz",
       code: "ABC123",
-      format: "team",
+      playerGrouping: "team",
       isBuzzerListening: false,
       settings: {},
       status: "running",

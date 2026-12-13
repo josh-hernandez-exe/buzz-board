@@ -1,4 +1,4 @@
-import { GameFormat } from "@prisma/client";
+import { PlayerGrouping } from "@prisma/client";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DateTime } from "luxon";
 import Link from "next/link";
@@ -43,7 +43,7 @@ export function columnGenerator({
         <div className="flex flex-col">
           <span className="font-semibold">{row.original.name}</span>
           <span className="text-muted-foreground text-xs">
-            {row.original.format === GameFormat.team
+            {row.original.playerGrouping === PlayerGrouping.team
               ? `${row.original.numTeams} teams`
               : "Individual"}{" "}
             · {row.original.numPlayers}{" "}

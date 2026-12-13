@@ -1,7 +1,7 @@
 import { gridRulesSchema } from "@/utils/categoryGrid/content";
 import { rulesSchema } from "@/utils/rankedAnswers/content";
 import { TRPCError } from "@trpc/server";
-import { BuzzerMode, GameFormat } from "@prisma/client";
+import { BuzzerMode, PlayerGrouping } from "@prisma/client";
 import { z } from "zod";
 
 import { toTRPCError } from "@/server/api/errors";
@@ -33,53 +33,80 @@ export const userRouter = createTRPCRouter({
      */
     create: protectedUserProcedure
       .input(
-        z.object({
-          name: z.string().max(400),
-          format: z.enum([GameFormat.individual, GameFormat.team]),
-          teamCount: z
-            .number()
-            .int()
-            .min(GAME_LIMITS.minTeams)
-            .max(GAME_LIMITS.maxTeams)
-            .optional(),
-          /** "queue": every buzz queues in order. Default: first buzz wins. */
-          buzzerMode: z.enum([BuzzerMode.first, BuzzerMode.queue]).optional(),
-          /** Team games: only each team's captain buzzes and answers. */
-          captainsOnly: z.boolean().optional(),
-          /** Set the game up for Ranked Answers with these rules. */
-          rankedAnswers: z
-            .object({
-              rules: rulesSchema,
-              sampleBoards: z.boolean().optional(),
-            })
-            .optional(),
-          /** Or set it up for Category Grid with these rules. */
-          categoryGrid: z
-            .object({
-              rules: gridRulesSchema,
-              sampleGrid: z.boolean().optional(),
-            })
-            .optional(),
-          /** Or set it up for Sequential Quiz. */
-          sequentialQuiz: z
-            .object({
-              pointsPerQuestion: z.number().int().min(1).max(10_000),
-              sampleQuiz: z.boolean().optional(),
-            })
-            .optional(),
-          requestId: z
-            .string()
-            .min(8)
-            .max(64)
-            .regex(/^[A-Za-z0-9_-]+$/)
-            .optional(),
-        }),
+        z
+          .object({
+            name: z.string().max(400),
+            playerGrouping: z.enum(PlayerGrouping).optional(),
+            /** @deprecated Older open tabs send format instead of playerGrouping. */
+            format: z.enum(PlayerGrouping).optional(),
+            teamCount: z
+              .number()
+              .int()
+              .min(GAME_LIMITS.minTeams)
+              .max(GAME_LIMITS.maxTeams)
+              .optional(),
+            /** "queue": every buzz queues in order. Default: first buzz wins. */
+            buzzerMode: z.enum([BuzzerMode.first, BuzzerMode.queue]).optional(),
+            /** Team games: only each team's captain buzzes and answers. */
+            captainsOnly: z.boolean().optional(),
+            /** Set the game up for Ranked Answers with these rules. */
+            rankedAnswers: z
+              .object({
+                rules: rulesSchema,
+                sampleBoards: z.boolean().optional(),
+              })
+              .optional(),
+            /** Or set it up for Category Grid with these rules. */
+            categoryGrid: z
+              .object({
+                rules: gridRulesSchema,
+                sampleGrid: z.boolean().optional(),
+              })
+              .optional(),
+            /** Or set it up for Sequential Quiz. */
+            sequentialQuiz: z
+              .object({
+                pointsPerQuestion: z.number().int().min(1).max(10_000),
+                sampleQuiz: z.boolean().optional(),
+              })
+              .optional(),
+            requestId: z
+              .string()
+              .min(8)
+              .max(64)
+              .regex(/^[A-Za-z0-9_-]+$/)
+              .optional(),
+          })
+          .transform((input, ctx) => {
+            const playerGrouping = input.playerGrouping ?? input.format;
+            if (!playerGrouping) {
+              ctx.addIssue({
+                code: "custom",
+                path: ["playerGrouping"],
+                message: "Choose a player grouping.",
+              });
+              return z.NEVER;
+            }
+            if (
+              input.playerGrouping !== undefined &&
+              input.format !== undefined &&
+              input.playerGrouping !== input.format
+            ) {
+              ctx.addIssue({
+                code: "custom",
+                path: ["playerGrouping"],
+                message: "Player grouping conflicts with the legacy format.",
+              });
+              return z.NEVER;
+            }
+            return { ...input, playerGrouping };
+          }),
       )
       .mutation(async ({ ctx, input }) => {
         const result = await createGame({
           ownerId: ctx.session.user.id,
           name: input.name,
-          format: input.format,
+          playerGrouping: input.playerGrouping,
           teamCount: input.teamCount,
           buzzerMode: input.buzzerMode,
           captainsOnly: input.captainsOnly,
@@ -93,7 +120,8 @@ export const userRouter = createTRPCRouter({
           requestId: input.requestId,
         });
         if (result.isErr()) throw toTRPCError(result.error);
-        return result.value.game;
+        const game = result.value.game;
+        return { ...game, format: game.playerGrouping };
       }),
     /**
      * Games the caller owns or helps run, newest first. Counts only: player
@@ -110,7 +138,7 @@ export const userRouter = createTRPCRouter({
           id: true,
           name: true,
           code: true,
-          format: true,
+          playerGrouping: true,
           status: true,
           createdAt: true,
           finishedAt: true,
@@ -140,7 +168,8 @@ export const userRouter = createTRPCRouter({
             id: game.id,
             name: game.name,
             code: game.code,
-            format: game.format,
+            playerGrouping: game.playerGrouping,
+            format: game.playerGrouping,
             status: game.status,
             createdAt: game.createdAt,
             finishedAt: game.finishedAt,

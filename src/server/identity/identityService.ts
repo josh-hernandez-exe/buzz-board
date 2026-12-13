@@ -1,4 +1,4 @@
-import { GameFormat, InvitePurpose, type GameUser } from "@prisma/client";
+import { PlayerGrouping, InvitePurpose, type GameUser } from "@prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
 import { db } from "@/server/db";
@@ -90,7 +90,7 @@ export async function linkedPlayers({
     select: {
       id: true,
       name: true,
-      game: { select: { name: true, format: true } },
+      game: { select: { name: true, playerGrouping: true } },
       gameTeam: { select: { name: true } },
     },
   });
@@ -99,7 +99,7 @@ export async function linkedPlayers({
     nickname: player.name,
     gameName: player.game.name,
     teamName:
-      player.game.format === GameFormat.team
+      player.game.playerGrouping === PlayerGrouping.team
         ? (player.gameTeam?.name ?? null)
         : null,
   }));

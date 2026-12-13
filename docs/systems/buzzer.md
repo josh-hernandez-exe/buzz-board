@@ -70,7 +70,7 @@ Everything in this list is one transaction (`withGameLock` with `lockFirst: fals
    ```sql
    UPDATE "Game" SET "isBuzzerListening" = false
    WHERE id = $1 AND "isBuzzerListening" AND status <> 'finished' AND "buzzerMode" = 'first'
-   RETURNING "buzzerWindow", "captainsOnly", format
+   RETURNING "buzzerWindow", "captainsOnly", format AS "playerGrouping"
    ```
 
    Only one transaction can flip `isBuzzerListening` from true to false. Concurrent claims wait for the row lock, then match no row.

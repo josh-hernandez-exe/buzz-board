@@ -1,7 +1,7 @@
 import { setCaptain, setCaptainsOnly } from "@/server/roster/captains";
 import { randomUUID } from "node:crypto";
 
-import { BuzzerMode, GameFormat, TeamAssignment } from "@prisma/client";
+import { BuzzerMode, PlayerGrouping, TeamAssignment } from "@prisma/client";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 
@@ -168,14 +168,14 @@ export const gameAdminRouter = createTRPCRouter({
       const {
         id: gameId,
         gameAdmin: _gameAdmin,
-        format: gameFormat,
+        playerGrouping,
       } = ctx.gameSession;
       const { gameTeamId } = input;
 
-      if (gameFormat === GameFormat.individual) {
+      if (playerGrouping === PlayerGrouping.individual) {
         throw new TRPCError({
           code: "BAD_REQUEST",
-          message: "Game format does not support teams",
+          message: "Individual player grouping does not support team controls.",
         });
       }
       // Read and change the team under the game lock, so two removals (or

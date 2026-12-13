@@ -28,7 +28,7 @@ function state(
       id: "g",
       name: "Game",
       code: "ABC123",
-      format: "team",
+      playerGrouping: "team",
       isBuzzerListening: listening,
       buzzerMode: "first",
       settings: {},

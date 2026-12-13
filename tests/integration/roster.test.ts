@@ -120,7 +120,7 @@ describe("guest join and resume", () => {
   });
 
   it("creates a backing team per player in individual games", async () => {
-    const { game } = await createGame({ format: "individual" });
+    const { game } = await createGame({ playerGrouping: "individual" });
 
     const joined = await joinAsGuest(game.code);
 
@@ -133,7 +133,7 @@ describe("guest join and resume", () => {
   });
 
   it("keeps an individual player's backing team name in sync on rename", async () => {
-    const { game } = await createGame({ format: "individual" });
+    const { game } = await createGame({ playerGrouping: "individual" });
     const joined = await joinAsGuest(game.code);
 
     await joined.player.gameUser.changeName({ name: "Alex" });
@@ -296,7 +296,7 @@ describe("adding teams and team switching", () => {
       await db.gameTeam.count({ where: { gameId: finished.game.id } }),
     ).toBe(2);
 
-    const solo = await createGame({ format: "individual" });
+    const solo = await createGame({ playerGrouping: "individual" });
     await expect(solo.admin.gameAdmin.addTeam()).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
@@ -459,7 +459,7 @@ describe("game scoping", () => {
 
   it("requires a signed-in account to create a game", async () => {
     await expect(
-      requestCaller({}).user.game.create({ name: "x", format: "team" }),
+      requestCaller({}).user.game.create({ name: "x", playerGrouping: "team" }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 

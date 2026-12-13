@@ -1,6 +1,6 @@
 "use client";
 
-import { GameFormat } from "@prisma/client";
+import { PlayerGrouping } from "@prisma/client";
 import type { Game, GameTeam } from "@prisma/client";
 
 import { GameTeamSelection } from "@/app/_components/client/GameTeamSelection";
@@ -19,7 +19,10 @@ import { api } from "@/trpc/react";
 export function TeamCaptainCard({ gameUserId }: { gameUserId: string }) {
   const { data } = useLiveGameState();
   const hand = api.gameUser.handCaptaincy.useMutation();
-  if (data?.game.format !== GameFormat.team || !data.game.captainsOnly) {
+  if (
+    data?.game.playerGrouping !== PlayerGrouping.team ||
+    !data.game.captainsOnly
+  ) {
     return null;
   }
   const team = data.gameTeams.find(
@@ -93,14 +96,14 @@ export function TeamSwitcherTab({
   gameTeams: initialGameTeams,
   initialGameTeamId,
 }: {
-  game: Pick<Game, "id" | "format" | "settings">;
+  game: Pick<Game, "id" | "playerGrouping" | "settings">;
   gameTeams: Pick<GameTeam, "id" | "name" | "index">[];
   initialGameTeamId: GameTeam["id"] | undefined | null;
 }) {
   const currentGameState = useLiveGameState();
 
-  // Only show team switcher for team format games
-  if (game.format !== GameFormat.team) {
+  // Individual players have backing teams, but cannot switch teams.
+  if (game.playerGrouping !== PlayerGrouping.team) {
     return null;
   }
 

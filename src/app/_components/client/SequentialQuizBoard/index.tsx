@@ -206,7 +206,7 @@ export function LiveSequentialQuiz() {
       <SequentialQuizBoard view={data.mode} teams={teams} />
       <QuizAnswerBox
         view={data.mode}
-        solo={data.game.format === "individual"}
+        solo={data.game.playerGrouping === "individual"}
         captainKey={captainKey}
         gameFinished={data.game.status === "finished"}
       />

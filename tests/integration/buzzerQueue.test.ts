@@ -200,7 +200,7 @@ describe("queue mode", () => {
   });
 
   it("removing a player in an individual game takes them out of the queue", async () => {
-    const created = await createGame({ format: "individual" });
+    const created = await createGame({ playerGrouping: "individual" });
     await created.admin.gameAdmin.buzzer.setMode({ mode: "queue" });
     const ada = await joinAsGuest(created.game.code, "Ada");
     const bo = await joinAsGuest(created.game.code, "Bo");

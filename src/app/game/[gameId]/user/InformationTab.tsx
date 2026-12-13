@@ -1,6 +1,6 @@
 "use client";
 
-import { GameFormat } from "@prisma/client";
+import { PlayerGrouping } from "@prisma/client";
 
 import { GameUserInfoCard } from "@/app/_components/client/GameUserInfoCard";
 import { GameUserTeamInfoCard } from "@/app/_components/client/GameUserTeamInfoCard";
@@ -29,7 +29,7 @@ export function InformationTab({
     <div className="flex flex-col gap-4">
       <GameBasicInfoCard game={gameState.game} />
       <GameUserInfoCard gameUser={gameUser} />
-      {gameState.game.format === GameFormat.team && (
+      {gameState.game.playerGrouping === PlayerGrouping.team && (
         <GameUserTeamInfoCard
           gameTeam={initialGameTeam}
           gameUsers={gameUsersInTeam}

@@ -268,6 +268,16 @@ Signed-in procedures are keyed by account rather than address, so an office shar
 
 ## Serialization, batching and links
 
+### Player grouping compatibility
+
+The canonical property is `playerGrouping` (`individual` or `team`), using Prisma's `PlayerGrouping` enum. `GameMode` and its public `mode` projection are unchanged.
+
+- `user.game.create` accepts `playerGrouping`, or the legacy `format` property from older open tabs. At least one is required; invalid values and two different values are BAD_REQUEST. Matching values are accepted.
+- Create, dashboard, basic-game-info, public/private game-state and legacy who-buzzed-in responses return both `playerGrouping` and the identical `format` alias. Live game-state streams use those same projections, so existing tabs keep their team/individual behavior after deployment.
+- Current clients read and send only `playerGrouping`. Remove the deprecated wire alias only after old tabs are retired or an explicit client-version/reload boundary is introduced. Keep the SQL mappings independently: removing a wire alias does not rename database storage.
+
+### Transport
+
 - **superjson** on both sides (`initTRPC`, `httpBatchLink`, `httpSubscriptionLink`, and the query-client dehydrate/hydrate), so `Date`, `Map`, `Set` and `BigInt` survive the wire and server-to-client hydration.
 - **Batching**: queries and mutations go through `httpBatchLink` to `/api/trpc`; calls made in the same tick share one HTTP request. Headers are a function (`buildHeaders`) so each request carries the current `x-buzz-board-game-id` and, only in the fallback when the browser refuses the credential cookie, `x-buzz-board-game-user-token` (set through `updateExtraHeaders`) plus `x-trpc-source: nextjs-react`.
 - **Subscriptions** use `httpSubscriptionLink` over Server-Sent Events, with `EventSourcePolyfill` so custom headers can carry the game id (and the fallback credential). Only headers that are set are sent, so the cookie path still works. A `splitLink` picks the link by operation type. What the subscriptions stream is in [live-updates.md](./live-updates.md).

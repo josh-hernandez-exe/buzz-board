@@ -11,7 +11,7 @@ export type BasicGameInfo = Prisma.GameGetPayload<{
   select: {
     id: true;
     name: true;
-    format: true;
+    playerGrouping: true;
     code: true;
     isBuzzerListening: true;
     settings: true;
@@ -23,7 +23,9 @@ export type DashboardGame = {
   id: Game["id"];
   name: Game["name"];
   code: Game["code"];
-  format: Game["format"];
+  playerGrouping: Game["playerGrouping"];
+  /** @deprecated Response alias for older open tabs. Use playerGrouping. */
+  format?: Game["playerGrouping"];
   status: Game["status"];
   createdAt: Game["createdAt"];
   finishedAt: Game["finishedAt"];
@@ -82,7 +84,9 @@ export type PublicGameState = {
   game: {
     id: Game["id"];
     name: Game["name"];
-    format: Game["format"];
+    playerGrouping: Game["playerGrouping"];
+    /** @deprecated Response alias for older open tabs. Use playerGrouping. */
+    format?: Game["playerGrouping"];
     isBuzzerListening: Game["isBuzzerListening"];
     buzzerMode: Game["buzzerMode"];
     status: Game["status"];
@@ -115,7 +119,9 @@ export type PrivateGameState = {
     id: Game["id"];
     name: Game["name"];
     code: Game["code"];
-    format: Game["format"];
+    playerGrouping: Game["playerGrouping"];
+    /** @deprecated Response alias for older open tabs. Use playerGrouping. */
+    format?: Game["playerGrouping"];
     isBuzzerListening: Game["isBuzzerListening"];
     buzzerMode: Game["buzzerMode"];
     settings: Game["settings"] & GameSettings;
@@ -177,7 +183,9 @@ export type GameTeamFromPrivateState = PrivateGameState["gameTeams"][number];
 export type WhoBuzzedIn = {
   game: {
     id: Game["id"];
-    format: Game["format"];
+    playerGrouping: Game["playerGrouping"];
+    /** @deprecated Response alias for older open tabs. Use playerGrouping. */
+    format?: Game["playerGrouping"];
     isBuzzerListening: Game["isBuzzerListening"];
   };
   gameUser:

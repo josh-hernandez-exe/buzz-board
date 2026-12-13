@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { JoinQrCode, joinUrl } from "@/app/_components/client/JoinQrCode";
 
-import { GameFormat, GameStatus, TeamAssignment } from "@prisma/client";
+import { PlayerGrouping, GameStatus, TeamAssignment } from "@prisma/client";
 import { useRouter } from "next/navigation";
 
 import { Panel } from "@/app/_components/ui/page";
@@ -133,7 +133,7 @@ export function HostRoomPanel({ staffRole }: { staffRole: StaffRoleName }) {
                 }
               />
             </div>
-            {game.format === GameFormat.team && (
+            {game.playerGrouping === PlayerGrouping.team && (
               <label className="flex flex-col gap-1 text-sm">
                 Team assignment for new players
                 <select
@@ -154,7 +154,7 @@ export function HostRoomPanel({ staffRole }: { staffRole: StaffRoleName }) {
                 </select>
               </label>
             )}
-            {game.format === GameFormat.team && (
+            {game.playerGrouping === PlayerGrouping.team && (
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-4">
                   <label htmlFor="captains-only" className="text-sm">

@@ -51,7 +51,7 @@ describe("setup", () => {
     const user = await callerFor({ user: host });
     const game = await user.user.game.create({
       name: "Grid night",
-      format: "team",
+      playerGrouping: "team",
       teamCount: 3,
       categoryGrid: {
         rules: { wrongAnswerPenalty: "clueValue" },

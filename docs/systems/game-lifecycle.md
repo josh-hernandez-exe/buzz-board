@@ -14,7 +14,7 @@ How a game is created, moves through lobby, running and finished, is duplicated 
 
 ## Overview
 
-Any signed-in user can create a game and becomes its owner. A game has a six-character join code, a **format** (`team` or `individual`), a **status** (`lobby`, `running`, `finished`) and a few switches the host controls: whether joining is open, how new players get a team, whether only captains may buzz, and whether chat is on.
+Any signed-in user can create a game and becomes its owner. A game has a six-character join code, a **player grouping** (`team` or `individual`), a **status** (`lobby`, `running`, `finished`) and a few switches the host controls: whether joining is open, how new players get a team, whether only captains may buzz, and whether chat is on. Player grouping is separate from the optional `GameMode`, which controls the gameplay.
 
 The lifecycle is deliberately small:
 
@@ -67,7 +67,7 @@ Routers stay thin: they authorise, call a `gameService` function, map its `Resul
 | `id` | `cuid()` | Primary key. Used in every URL (`/game/<id>/admin`, `/user`, `/scoreboard`). |
 | `name` | | Trimmed and validated with `normalizeName(name, NAME_LIMITS.maxGameName)`. Never edited after creation. |
 | `code` | | Six-character join code, unique (`VarChar(6)`). Set once by `generateShortCode`. |
-| `format` | `team` | `individual` or `team`. Fixed at creation. Decides whether `GameTeam` rows are created up front and which roster actions exist (see [roster-and-teams](./roster-and-teams.md)). |
+| `playerGrouping` | `team` | `individual` or `team`. Fixed at creation. Decides whether `GameTeam` rows are created up front and which roster actions exist (see [roster-and-teams](./roster-and-teams.md)). Mapped to the existing SQL column `format`. |
 | `status` | `lobby` | `lobby`, `running`, `finished`. See [the state machine](#status-lobby-running-finished). |
 | `finishedAt` | `null` | Set by `finishGame`, cleared by `reopenGame`. The reopen window is measured from it. |
 | `joiningOpen` | `true` | New players may join. Set by `setJoiningOpen`. Not changed by finishing. |
@@ -99,7 +99,7 @@ A receipt, not an event log: one row per host command that must run once. It is 
 
 | Row | Detail |
 | --- | --- |
-| `Game` | Fresh `code`; `settings` is `{}` (copied from the source on duplicate); `captainsOnly` only if the format is `team`. |
+| `Game` | Fresh `code`; `settings` is `{}` (copied from the source on duplicate); `captainsOnly` only if `playerGrouping` is `team`. |
 | `GameAdmin` | `{ userId: owner }`, role `admin`. The owner gets a row even though ownership is `Game.createdById`. |
 | `Scoreboard` | Empty, one per game. |
 | `ScoreboardState` | The initial state, set as `scoreboard.currentStateId`. |
@@ -112,7 +112,7 @@ No `GameUser` rows exist at creation: the host plays no part until they join as 
 
 ### Creating a game
 
-`user.game.create` takes `name`, `format`, `teamCount`, `buzzerMode`, `captainsOnly`, at most one mode (`rankedAnswers`, `categoryGrid` or `sequentialQuiz`; the router uses the first one supplied) and a `requestId` (8 to 64 characters of `[A-Za-z0-9_-]`).
+`user.game.create` takes `name`, `playerGrouping`, `teamCount`, `buzzerMode`, `captainsOnly`, at most one mode (`rankedAnswers`, `categoryGrid` or `sequentialQuiz`; the router uses the first one supplied) and a `requestId` (8 to 64 characters of `[A-Za-z0-9_-]`). Older tabs can still send `format` instead of `playerGrouping`; missing, invalid or conflicting grouping values are rejected with BAD_REQUEST. Responses retain the legacy alias as described in [API compatibility](./api-layer.md#player-grouping-compatibility).
 
 ```mermaid
 sequenceDiagram
@@ -120,7 +120,7 @@ sequenceDiagram
   participant R as user.game.create
   participant S as createGame
   participant D as Database
-  C->>R: name, format, teams, mode, requestId
+  C->>R: name, playerGrouping, teams, mode, requestId
   R->>R: protectedUserProcedure (signed in)
   R->>S: createGame(owner, input, requestId)
   S->>D: find game by (owner, requestId)
@@ -188,10 +188,10 @@ There is no manual "start game" action, and nothing moves a game back to `lobby`
 
 These are enforced in each service, not centrally. The host switches `setJoiningOpen`, `setTeamAssignment` and `setCaptainsOnly` have no finished check in the service; the UI disables them. Team add and delete have no server finished check either (see [roster-and-teams](./roster-and-teams.md)).
 
-### Joining, format and team assignment
+### Joining, player grouping and team assignment
 
 - **`joiningOpen`** is a plain switch. `setJoiningOpen` is an `updateMany` filtered on the opposite value, so it reports `changed` and only notifies viewers when something moved. When off, `joinGame` returns `joiningClosed` (FORBIDDEN) to anyone not already in the game; players who already joined (and resume with their saved credential) are unaffected. The public state hides the join code when joining is closed or the game is finished.
-- **`format`** is `individual` or `team` and cannot change. An individual game has no team controls; each player gets a backing team when they join. A team game has `teamCount` teams from creation, and the host can add and delete teams afterwards.
+- **`playerGrouping`** is `individual` or `team` and cannot change. An individual game has no team controls; each player gets a backing team when they join. A team game has `teamCount` teams from creation, and the host can add and delete teams afterwards.
 - **`teamAssignment`** (team games only; `setTeamAssignment` returns `teamsNotSupported` otherwise): `auto` puts a new player on the team with the fewest active players, `choose` leaves them teamless until they pick, `staff` leaves them teamless until a host moves them. The labels shown in the UI and Help are in `ASSIGNMENT_LABEL` and `ASSIGNMENT_DESCRIPTION` in `gameRules.ts`. How the modes behave is in [roster-and-teams](./roster-and-teams.md).
 - **`captainsOnly`**: see the [team captains](../game-flow/team-captains.md) page. The service sets it, then repairs captains.
 
@@ -202,7 +202,7 @@ These are enforced in each service, not centrally. The host switches `setJoining
 | Copied | Not copied |
 | --- | --- |
 | Name as `"<name> (copy)"`, shortened by code points to `NAME_LIMITS.maxGameName` | Players, credentials, recovery links |
-| `format`, `teamAssignment`, `buzzerMode`, `captainsOnly` | Scores, score history, buzz history, queue |
+| `playerGrouping`, `teamAssignment`, `buzzerMode`, `captainsOnly` | Scores, score history, buzz history, queue |
 | `settings` (including `freezeTeams`) | Helpers and invites (the copy has only its owner) |
 | Team names, in order (team games) | Chat settings (`chatEnabled` starts `false`) and chat |
 | The mode draft for Ranked Answers, Category Grid and Sequential Quiz (the frozen `content` if it was started, else the `draft`) | `joiningOpen` (starts `true`), `status` (starts `lobby`), `finishedAt`, `data` |
@@ -356,11 +356,12 @@ All in [gameRules.ts](../../src/utils/gameRules.ts) unless noted. The module has
 | Delete an active or used game without `finishFirst` | `cannotDeleteActiveGame`, PRECONDITION_FAILED |
 | Delete a game that is already gone (dashboard) | NOT_FOUND, "That game no longer exists." |
 | Two host actions at once | The loser gets `busy` (CONFLICT, "The game is busy with another change") after the 5 second lock timeout |
-| A viewer's game is deleted | Their stream ends with NOT_FOUND "This game was deleted by its host." |
+| A viewer's game is deleted | Their stream ends with NOT_FOUND "This game was deleted by its host." A basic-game-info read racing with deletion returns the same error. |
 | Duplicate a game that was deleted meanwhile | `gameNotFound` |
 
 ## Changing this subsystem
 
+- Changing player grouping: preserve `individual`/`team` behavior across creation, duplication, joining, roster, chat, buzzer and mode answers. Check the SQL mappings and raw-SQL aliases, [API compatibility](./api-layer.md#player-grouping-compatibility), UI labels, Help and populated-upgrade tests.
 - Adding a status or a lifecycle field: update `prisma/schema.prisma` and add a migration, then [database.md](../database.md), the `GameStatusValue` types and `STATUS_LABEL` in `gameRules.ts`, `getPublicGameState` and `getPrivateGameState` in [common.ts](../../src/server/db/common.ts), the dashboard list, and this page.
 - Adding a new place that writes `Game` or its children: take `withGameLock`, check `finished` if the action affects play, and notify viewers after the commit.
 - Changing what a finished game refuses: change each service that enforces it (join, buzzer, scores, modes, roster, chat), the UI that disables the control, and the **What `finished` changes elsewhere** table above.

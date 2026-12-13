@@ -52,12 +52,12 @@ export async function createGameForHost(
   hostId: string,
   {
     name,
-    format = "team",
+    playerGrouping = "team",
     teams = 2,
     buzzerMode = "first",
   }: {
     name: string;
-    format?: "team" | "individual";
+    playerGrouping?: "team" | "individual";
     teams?: number;
     buzzerMode?: "first" | "queue";
   },
@@ -71,7 +71,7 @@ export async function createGameForHost(
     data: {
       name,
       code,
-      format,
+      playerGrouping,
       buzzerMode,
       createdById: hostId,
       gameAdmins: { create: { userId: hostId } },

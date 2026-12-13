@@ -1,6 +1,6 @@
 "use client";
 
-import { GameFormat, GameStatus } from "@prisma/client";
+import { PlayerGrouping, GameStatus } from "@prisma/client";
 import { useRouter } from "next/navigation";
 
 import { useLiveGameState } from "@/app/_components/client/LiveGameState";
@@ -50,7 +50,7 @@ export function PlayerHeader({
       </div>
       <p data-testid="player-identity">
         You are <strong>{self?.name ?? "a player"}</strong>
-        {game.format === GameFormat.team && (
+        {game.playerGrouping === PlayerGrouping.team && (
           <>
             {" "}
             {team ? (
@@ -64,21 +64,23 @@ export function PlayerHeader({
         )}
         .
       </p>
-      {game.format === GameFormat.team && game.captainsOnly && team && (
-        <p data-testid="player-captain" className="text-sm">
-          {team.captainId === gameUserId ? (
-            <>
-              <strong>★ You&apos;re the team captain:</strong> you buzz and
-              answer for {team.name}.
-            </>
-          ) : (
-            <>
-              ★ <strong>{captainName(data, team.captainId)}</strong> is your
-              team captain and buzzes and answers for the team.
-            </>
-          )}
-        </p>
-      )}
+      {game.playerGrouping === PlayerGrouping.team &&
+        game.captainsOnly &&
+        team && (
+          <p data-testid="player-captain" className="text-sm">
+            {team.captainId === gameUserId ? (
+              <>
+                <strong>★ You&apos;re the team captain:</strong> you buzz and
+                answer for {team.name}.
+              </>
+            ) : (
+              <>
+                ★ <strong>{captainName(data, team.captainId)}</strong> is your
+                team captain and buzzes and answers for the team.
+              </>
+            )}
+          </p>
+        )}
       {game.status === GameStatus.finished && (
         <p role="status" className="bg-muted rounded-md px-3 py-2">
           This game has finished. Final scores are on the scoreboard.

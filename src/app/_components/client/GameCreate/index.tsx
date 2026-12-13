@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { BuzzerMode, GameFormat } from "@prisma/client";
+import { BuzzerMode, PlayerGrouping } from "@prisma/client";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/app/_components/ui/button";
@@ -22,7 +22,7 @@ import {
 const { minTeams: MIN_TEAMS, maxTeams: MAX_TEAMS } = GAME_LIMITS;
 
 /**
- * One short form: name, format, (for team games) team count, how buzzing
+ * One short form: name, player grouping, (for team games) team count, how buzzing
  * works, and optionally a game mode (Ranked Answers, Category Grid or
  * Sequential Quiz) with its rules. Boards, clues, chat and everything else can be set up later
  * from the host desk.
@@ -30,7 +30,9 @@ const { minTeams: MIN_TEAMS, maxTeams: MAX_TEAMS } = GAME_LIMITS;
 export function CreateGame() {
   const router = useRouter();
   const [name, setName] = useState("Trivia night");
-  const [format, setFormat] = useState<GameFormat>(GameFormat.team);
+  const [playerGrouping, setPlayerGrouping] = useState<PlayerGrouping>(
+    PlayerGrouping.team,
+  );
   const [teamCount, setTeamCount] = useState<number>(GAME_LIMITS.defaultTeams);
   const [buzzerMode, setBuzzerMode] = useState<BuzzerMode>(BuzzerMode.first);
   const [captainsOnly, setCaptainsOnly] = useState(false);
@@ -46,7 +48,7 @@ export function CreateGame() {
   const [gridPenalty, setGridPenalty] = useState(false);
   // null until the host touches the rules: follows the team count till then.
   const [rules, setRules] = useState<Rules | null>(null);
-  const knownTeams = format === GameFormat.team ? teamCount : null;
+  const knownTeams = playerGrouping === PlayerGrouping.team ? teamCount : null;
   const shownRules =
     rules ?? presetRules(suggestedPreset(knownTeams ?? 2), knownTeams ?? 2);
   // One ID per attempt: a double-click or a retried request after a slow
@@ -71,10 +73,11 @@ export function CreateGame() {
         if (!canSubmit) return;
         createGame.mutate({
           name: trimmed,
-          format,
-          teamCount: format === GameFormat.team ? teamCount : undefined,
+          playerGrouping,
+          teamCount:
+            playerGrouping === PlayerGrouping.team ? teamCount : undefined,
           buzzerMode,
-          captainsOnly: format === GameFormat.team && captainsOnly,
+          captainsOnly: playerGrouping === PlayerGrouping.team && captainsOnly,
           rankedAnswers: ranked
             ? { rules: shownRules, sampleBoards }
             : undefined,
@@ -106,27 +109,27 @@ export function CreateGame() {
       </label>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">Players compete</legend>
+        <legend className="mb-1 text-sm font-medium">Player grouping</legend>
         {(
           [
-            [GameFormat.team, "As teams"],
-            [GameFormat.individual, "Individually"],
+            [PlayerGrouping.team, "As teams"],
+            [PlayerGrouping.individual, "Individually"],
           ] as const
         ).map(([value, label]) => (
           <label key={value} className="flex items-center gap-2">
             <input
               type="radio"
-              name="format"
+              name="playerGrouping"
               value={value}
-              checked={format === value}
-              onChange={() => setFormat(value)}
+              checked={playerGrouping === value}
+              onChange={() => setPlayerGrouping(value)}
             />
             {label}
           </label>
         ))}
       </fieldset>
 
-      {format === GameFormat.team && (
+      {playerGrouping === PlayerGrouping.team && (
         <div className="flex flex-col gap-1">
           <span id="team-count-label" className="text-sm font-medium">
             Number of teams
@@ -199,7 +202,7 @@ export function CreateGame() {
         <p className="text-muted-foreground text-xs">
           You can switch between questions from the host desk.
         </p>
-        {format === GameFormat.team && (
+        {playerGrouping === PlayerGrouping.team && (
           <label className="mt-1 flex items-start gap-2">
             <input
               type="checkbox"

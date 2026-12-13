@@ -2,7 +2,7 @@ import {
   BuzzerMode,
   BuzzerState,
   BuzzQueueStatus,
-  GameFormat,
+  PlayerGrouping,
   GameStatus,
   Prisma,
   type PrismaClient,
@@ -167,12 +167,12 @@ async function normalizeQueue(tx: GameTx, gameId: string, window: number) {
   );
   // Teams deleted since can't answer: their place in line is skipped. In
   // individual games, so is a removed player's (they are their own team).
-  const { format } = await tx.game.findUniqueOrThrow({
+  const { playerGrouping } = await tx.game.findUniqueOrThrow({
     where: { id: gameId },
-    select: { format: true },
+    select: { playerGrouping: true },
   });
   const removedPlayers =
-    format === GameFormat.individual
+    playerGrouping === PlayerGrouping.individual
       ? (
           await tx.gameUser.findMany({
             where: { gameId, removedAt: { not: null } },
@@ -695,7 +695,7 @@ async function claimFirstBuzz({
     select: {
       gameTeamId: true,
       gameTeam: { select: { captainId: true } },
-      game: { select: { format: true, captainsOnly: true } },
+      game: { select: { playerGrouping: true, captainsOnly: true } },
     },
   });
   if (!gameUser) return err({ kind: "participantNotFound" });
@@ -716,13 +716,17 @@ async function claimFirstBuzz({
       // row lock. When everyone buzzes at once, the others wait only for
       // this short transaction, then match no row and answer straight away.
       const closed = await tx.$queryRaw<
-        { buzzerWindow: number; captainsOnly: boolean; format: GameFormat }[]
+        {
+          buzzerWindow: number;
+          captainsOnly: boolean;
+          playerGrouping: PlayerGrouping;
+        }[]
       >`
         UPDATE "Game" SET "isBuzzerListening" = false
         WHERE id = ${gameId} AND "isBuzzerListening"
           AND status <> 'finished'::"GameStatus"
           AND "buzzerMode" = 'first'::"BuzzerMode"
-        RETURNING "buzzerWindow", "captainsOnly", format`;
+        RETURNING "buzzerWindow", "captainsOnly", format AS "playerGrouping"`;
       if (closed.length === 0) return null;
 
       // Re-read under the lock: the host may have reopened the buzzer (which
@@ -807,7 +811,7 @@ async function queueBuzzIn({
             isBuzzerListening: true,
             buzzerWindow: true,
             buzzerMode: true,
-            format: true,
+            playerGrouping: true,
             captainsOnly: true,
           },
         }),

@@ -85,7 +85,7 @@ describe("setup", () => {
     const user = await callerFor({ user: host });
     const game = await user.user.game.create({
       name: "Quiz night",
-      format: "team",
+      playerGrouping: "team",
       teamCount: 3,
       sequentialQuiz: { pointsPerQuestion: 5, sampleQuiz: true },
     });
@@ -308,7 +308,7 @@ describe("answering", () => {
   });
 
   it("works in an individual game: each player answers for themself", async () => {
-    const created = await createGame({ format: "individual" });
+    const created = await createGame({ playerGrouping: "individual" });
     const solo = await joinAsGuest(created.game.code, "Solo");
     const other = await joinAsGuest(created.game.code, "Other");
     const sq = created.admin.sequentialQuiz;

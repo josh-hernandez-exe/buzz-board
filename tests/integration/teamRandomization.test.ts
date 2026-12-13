@@ -207,7 +207,7 @@ describe("random team assignment", () => {
     "rejects %s without changing membership or locking switching",
     async (condition) => {
       const { game, admin, gameTeams } = await createGame({
-        format: condition === "individual" ? "individual" : "team",
+        playerGrouping: condition === "individual" ? "individual" : "team",
         teams: condition === "noTeams" ? 0 : 2,
       });
       const guest =

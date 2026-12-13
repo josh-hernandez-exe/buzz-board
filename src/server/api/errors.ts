@@ -253,7 +253,7 @@ function baseError(error: ServiceError): TRPCError {
     case "teamsNotSupported":
       return new TRPCError({
         code: "BAD_REQUEST",
-        message: "Game format does not support teams",
+        message: "Individual player grouping does not support team controls.",
       });
     case "participantNotFound":
       return new TRPCError({

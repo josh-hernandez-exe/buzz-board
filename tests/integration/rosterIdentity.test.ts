@@ -175,7 +175,7 @@ describe("names and rename locks", () => {
   });
 
   it("keeps an individual player's scoring unit named after them", async () => {
-    const { game, admin } = await createGame({ format: "individual" });
+    const { game, admin } = await createGame({ playerGrouping: "individual" });
     const guest = await joinAsGuest(game.code, "Solo");
 
     await admin.gameAdmin.roster.renamePlayer({
@@ -299,7 +299,7 @@ describe("moving players", () => {
   });
 
   it("has no team moves in individual games", async () => {
-    const { game, admin } = await createGame({ format: "individual" });
+    const { game, admin } = await createGame({ playerGrouping: "individual" });
     const a = await joinAsGuest(game.code, "A");
     const b = await joinAsGuest(game.code, "B");
 

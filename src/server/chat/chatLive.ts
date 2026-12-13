@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import { GameFormat, GameStatus } from "@prisma/client";
+import { PlayerGrouping, GameStatus } from "@prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
 import { db } from "@/server/db";
@@ -113,7 +113,7 @@ export async function loadChatSummary(
   const game = await db.game.findUnique({
     where: { id: gameId },
     select: {
-      format: true,
+      playerGrouping: true,
       status: true,
       chatEnabled: true,
       createdById: true,
@@ -157,7 +157,7 @@ export async function loadChatSummary(
   });
 
   return ok({
-    isTeamGame: game.format === GameFormat.team,
+    isTeamGame: game.playerGrouping === PlayerGrouping.team,
     teamIds: game.gameTeams.map((t) => t.id),
     enabled: game.chatEnabled,
     finished: game.status === GameStatus.finished,
