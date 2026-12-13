@@ -21,6 +21,7 @@ import type { GridError } from "@/utils/categoryGrid/engine";
 import { nameErrorMessage } from "@/utils/displayName";
 import { SCORE_LIMITS } from "@/server/scores/scoreMath";
 import { helpHref } from "@/help/manifest";
+import { GAME_LIMITS } from "@/utils/gameRules";
 
 export type ServiceError =
   | GameTransactionError
@@ -215,7 +216,12 @@ function baseError(error: ServiceError): TRPCError {
     case "invalidTeamCount":
       return new TRPCError({
         code: "BAD_REQUEST",
-        message: "Choose between 1 and 8 teams.",
+        message: `Choose between ${GAME_LIMITS.minTeams} and ${GAME_LIMITS.maxTeams} teams.`,
+      });
+    case "teamLimit":
+      return new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: `A game can have at most ${GAME_LIMITS.maxTeams} teams.`,
       });
     case "notFinished":
       return new TRPCError({

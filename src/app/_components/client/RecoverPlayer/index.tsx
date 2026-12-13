@@ -18,11 +18,12 @@ export function RecoverPlayer({
   const router = useRouter();
   const [, setGameTokenData] = useGameTokenData();
   const redeem = api.public.redeemRecovery.useMutation({
-    onSuccess: (data) => {
-      setGameTokenData({
+    onSuccess: async (data) => {
+      await setGameTokenData({
         token: data.token,
         code: data.gameCode,
         gameId: data.gameId,
+        gameUserId: data.gameUser.id,
       });
       router.push(`/game/${data.gameId}/user`);
     },

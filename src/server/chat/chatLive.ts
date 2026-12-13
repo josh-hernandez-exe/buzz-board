@@ -64,7 +64,8 @@ export type ChatViewer =
  * joining cost grew with the square of the players (docs/load-scaling.md).
  *
  * Kept in this process's memory: a stream always talks to one process, and
- * a reconnecting viewer re-fetches everything anyway.
+ * a viewer that reconnects to another process sees a different `nonce`, so
+ * it re-fetches everything.
  */
 export class HeaderRevisions {
   private readonly nonce = randomBytes(4).toString("base64url");

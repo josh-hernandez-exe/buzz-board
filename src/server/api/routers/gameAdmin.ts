@@ -20,11 +20,13 @@ import {
 } from "@/server/staff/staffService";
 import { INVITABLE_ROLES } from "@/utils/capabilities";
 import {
+  addTeam,
   movePlayer,
   removePlayer,
   renamePlayer,
   renameTeam,
   randomizeTeams,
+  setTeamSwitching,
 } from "@/server/roster/rosterService";
 import { createRecoveryLink } from "@/server/identity/identityService";
 
@@ -57,8 +59,6 @@ import {
 } from "@/server/buzzer/buzzerService";
 import { withGameLock } from "@/server/db/gameTransaction";
 import type { Result } from "neverthrow";
-
-import type { GameSettings } from "@/types";
 
 const requestIdSchema = z
   .string()
@@ -157,39 +157,10 @@ export const gameAdminRouter = createTRPCRouter({
       ),
     ),
   addTeam: protectedGameAdminProcedure.mutation(async ({ ctx }) => {
-    const {
-      id: gameId,
-      gameAdmin: _gameAdmin,
-      format: gameFormat,
-    } = ctx.gameSession;
-
-    if (gameFormat === GameFormat.individual) {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: "Game format does not support teams",
-      });
-    }
-
-    const aggResult = await ctx.db.gameTeam.aggregate({
-      where: { gameId },
-      _max: {
-        index: true,
-      },
-    });
-    const curTeamCount = aggResult._max.index ?? 0;
-    const newTeamIndex = curTeamCount + 1;
-
-    const newTeam = await ctx.db.gameTeam.create({
-      data: {
-        index: newTeamIndex,
-        name: `Team ${newTeamIndex}`,
-        gameId,
-      },
-    });
-
-    await emitUpdatedGameState({ gameId });
-
-    return newTeam;
+    const result = await addTeam(ctx.gameSession.id);
+    if (result.isErr()) throw toTRPCError(result.error);
+    await publishAfterCommit(ctx.gameSession.id);
+    return result.value;
   }),
   removeTeam: protectedGameAdminProcedure
     .input(z.object({ gameTeamId: z.string() }))
@@ -324,40 +295,11 @@ export const gameAdminRouter = createTRPCRouter({
     ),
   toggleFreezeTeams: protectedGameAdminProcedure
     .input(z.object({ freeze: z.boolean() }))
-    .mutation(async ({ ctx, input }) => {
-      const { gameAdmin: _gameAdmin, ...game } = ctx.gameSession;
-      const currentSettings = (game.settings as GameSettings) ?? {};
-
-      if (game.format === GameFormat.individual) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Game format does not support teams",
-        });
-      }
-
-      if (input.freeze === !!currentSettings.freezeTeams) {
-        // no change needed
-        return input.freeze;
-      }
-
-      const updatedSettings = {
-        ...currentSettings,
-        freezeTeams: input.freeze,
-      };
-
-      await ctx.db.game.update({
-        where: {
-          id: game.id,
-        },
-        data: {
-          settings: updatedSettings,
-        },
-      });
-
-      await emitUpdatedGameState({ gameId: game.id });
-
-      return;
-    }),
+    .mutation(async ({ ctx, input }) =>
+      gameControl(ctx.gameSession.id, (gameId) =>
+        setTeamSwitching(gameId, input.freeze),
+      ),
+    ),
   finishGame: protectedGameAdminProcedure.mutation(async ({ ctx }) =>
     gameControl(ctx.gameSession.id, finishGame),
   ),

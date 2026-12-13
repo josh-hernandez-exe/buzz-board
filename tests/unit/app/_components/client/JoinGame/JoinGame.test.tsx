@@ -162,7 +162,20 @@ describe("JoinGameComponent", () => {
     expect(mutate).toHaveBeenCalledWith({
       gameCode: "ABC123",
       token: "stored-token",
+      resume: true,
     });
+  });
+
+  it("resumes from the browser's own cookie when no credential is stored", async () => {
+    preview = { gameName: "Quiz", nickname: "Ada", teamName: null };
+
+    render(<JoinGameComponent code="ABC123" />);
+
+    expect(previewInput).toEqual({ gameCode: "ABC123" });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Resume as Ada" }),
+    );
+    expect(mutate).toHaveBeenCalledWith({ gameCode: "ABC123", resume: true });
   });
 
   it("lets a person on a shared device join as someone new", async () => {

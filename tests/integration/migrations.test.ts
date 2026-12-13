@@ -8,9 +8,11 @@ import type { PrismaClient } from "@prisma/client";
 import {
   LEGACY,
   LEGACY_EXPECTED,
+  LEGACY_SESSION_TOKEN,
   seedLegacyFixture,
   snapshotLegacyData,
 } from "../support/legacyFixture";
+import { hashToken } from "@/server/utils/tokenHash";
 import {
   applyMigrationSql,
   freshScratchDatabase,
@@ -84,6 +86,22 @@ describe("migrations", () => {
       /Database schema is up to date/,
     );
     expect(await snapshotLegacyData(client)).toEqual(before);
+
+    // Credentials already held by browsers keep working: they are hashed in
+    // place, so the application finds the same rows by hashing what it is shown.
+    const players = await client.$queryRawUnsafe<
+      { token: string; tokenHash: string }[]
+    >(
+      `SELECT replace(id, 'legacy-gu-', 'legacy-token-') AS token, "tokenHash" FROM "GameUser"`,
+    );
+    expect(players.length).toBeGreaterThan(0);
+    for (const row of players) {
+      expect(row.tokenHash).toBe(hashToken(row.token));
+    }
+    const [session] = await client.$queryRawUnsafe<{ sessionToken: string }[]>(
+      `SELECT "sessionToken" FROM "Session"`,
+    );
+    expect(session?.sessionToken).toBe(hashToken(LEGACY_SESSION_TOKEN));
 
     const scoreboard = await client.scoreboard.findUniqueOrThrow({
       where: { gameId: LEGACY.teamGame.id },

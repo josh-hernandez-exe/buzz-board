@@ -349,8 +349,7 @@ export async function myTeamAnswer(
   return {
     questionKey: key,
     open:
-      quiz.state.phase === "open" &&
-      player.game.status !== GameStatus.finished,
+      quiz.state.phase === "open" && player.game.status !== GameStatus.finished,
     onTeam: true,
     answeredByCaptain,
     answer: row

@@ -5,6 +5,7 @@ import { BuzzerMode, GameFormat } from "@prisma/client";
 import { z } from "zod";
 
 import { toTRPCError } from "@/server/api/errors";
+import { enforceRateLimit } from "@/server/api/enforceRateLimit";
 import {
   createTRPCRouter,
   protectedUserProcedure,
@@ -94,7 +95,6 @@ export const userRouter = createTRPCRouter({
         if (result.isErr()) throw toTRPCError(result.error);
         return result.value.game;
       }),
-    /** Games the user created or helps run. */
     /**
      * Games the caller owns or helps run, newest first. Counts only: player
      * rows (and their credentials) never leave the server here.
@@ -200,10 +200,9 @@ export const userRouter = createTRPCRouter({
     accept: protectedUserProcedure
       .input(z.object({ token: z.string().min(16).max(200) }))
       .mutation(async ({ ctx, input }) => {
-        const result = await acceptStaffInvite({
-          token: input.token,
-          userId: ctx.session.user.id,
-        });
+        const userId = ctx.session.user.id;
+        await enforceRateLimit("redeemLink", `account:${userId}`, "account");
+        const result = await acceptStaffInvite({ token: input.token, userId });
         if (result.isErr()) throw toTRPCError(result.error);
         if (result.value.changed) {
           await emitUpdatedGameState({ gameId: result.value.gameId });

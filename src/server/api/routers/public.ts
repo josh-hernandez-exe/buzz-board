@@ -12,11 +12,10 @@ import {
   redeemRecovery,
   resumeLinkedPlayer,
 } from "@/server/identity/identityService";
-import {
-  clientAddress,
-  takeRateLimit,
-  type RateLimitName,
-} from "@/server/utils/rateLimit";
+import { enforceRateLimit } from "@/server/api/enforceRateLimit";
+import { setCredentialCookie } from "@/server/auth/gameCredential";
+import { gameCredentialCookieName } from "@/utils/gameCredential";
+import { clientAddress } from "@/server/utils/rateLimit";
 
 import { getPublicGameState } from "@/server/db/common";
 import { joinGame, resumePreview } from "@/server/games/gameService";
@@ -28,22 +27,17 @@ import {
   liveFeeds,
 } from "@/server/utils/events";
 
-async function enforceRateLimit(name: RateLimitName, address: string) {
-  const { allowed, retryAfterSeconds } = await takeRateLimit(name, address);
-  if (!allowed) {
-    throw new TRPCError({
-      code: "TOO_MANY_REQUESTS",
-      message: `Too many attempts from this network. Wait ${retryAfterSeconds} seconds and try again.`,
-    });
-  }
-}
-
 export const publicRouter = createTRPCRouter({
   joinGame: publicProcedure
     .input(
       z.object({
         gameCode: z.string().trim().toUpperCase().max(6),
         token: z.string().max(200).optional(),
+        /**
+         * Resume the player this browser's credential cookie holds. Without
+         * it (and without a token) a join always creates a new player.
+         */
+        resume: z.boolean().optional(),
         /** Omitted by pre-PR05 clients; those players get "Player N". */
         nickname: z.string().max(400).optional(),
       }),
@@ -54,6 +48,8 @@ export const publicRouter = createTRPCRouter({
       const result = await joinGame({
         gameCode: input.gameCode,
         token: input.token,
+        resume: input.resume,
+        cookieToken: (gameId) => ctx.cookie(gameCredentialCookieName(gameId)),
         nickname: input.nickname,
       });
       if (result.isErr()) {
@@ -66,7 +62,14 @@ export const publicRouter = createTRPCRouter({
       if (!result.value.resumed) {
         await emitUpdatedGameState({ gameId: result.value.gameId });
       }
-      return result.value;
+      const { fromCookie, ...joined } = result.value;
+      setCredentialCookie(ctx.resHeaders, {
+        gameId: joined.gameId,
+        token: joined.token,
+        requestHeaders: ctx.headers,
+      });
+      // A browser that already holds the credential is not sent it again.
+      return fromCookie ? { ...joined, token: undefined } : joined;
     }),
   /** Players in this game saved to the signed-in account. */
   linkedPlayers: publicProcedure
@@ -85,11 +88,15 @@ export const publicRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const result = await resumeLinkedPlayer({
-        ...input,
-        userId: ctx.session.user.id,
-      });
+      const userId = ctx.session.user.id;
+      await enforceRateLimit("join", `account:${userId}`, "account");
+      const result = await resumeLinkedPlayer({ ...input, userId });
       if (result.isErr()) throw toTRPCError(result.error);
+      setCredentialCookie(ctx.resHeaders, {
+        gameId: result.value.gameId,
+        token: result.value.token,
+        requestHeaders: ctx.headers,
+      });
       return { ...result.value, resumed: true };
     }),
   /** What a recovery link restores, without using it. */
@@ -105,20 +112,31 @@ export const publicRouter = createTRPCRouter({
       if (result.isErr()) throw toTRPCError(result.error);
       // Ends live streams still open with the replaced credential.
       await emitUpdatedGameState({ gameId: result.value.gameId });
+      setCredentialCookie(ctx.resHeaders, {
+        gameId: result.value.gameId,
+        token: result.value.token,
+        requestHeaders: ctx.headers,
+      });
       return { ...result.value, resumed: true };
     }),
   /**
-   * Who a stored credential would resume as, so the join screen can offer
-   * "Resume as …" explicitly. Only the credential's holder can ask.
+   * Who a credential would resume as, so the join screen can offer
+   * "Resume as …" explicitly. Only the credential's holder can ask: the
+   * credential is this browser's cookie, or a `token` an older client kept.
    */
   resumePreview: publicProcedure
     .input(
       z.object({
         gameCode: z.string().trim().toUpperCase().max(6),
-        token: z.string().max(200),
+        token: z.string().max(200).optional(),
       }),
     )
-    .query(async ({ input }) => resumePreview(input)),
+    .query(async ({ ctx, input }) =>
+      resumePreview({
+        ...input,
+        cookieToken: (gameId) => ctx.cookie(gameCredentialCookieName(gameId)),
+      }),
+    ),
   currentGameState: publicProcedure
     .input(z.object({ gameId: z.string() }))
     .query(async ({ ctx: _, input }) => {

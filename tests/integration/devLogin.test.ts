@@ -17,6 +17,7 @@ import {
 } from "vitest";
 
 import { POST } from "@/app/api/dev-login/route.dev";
+import { hashToken } from "@/server/utils/tokenHash";
 
 import { db } from "../support/integration";
 
@@ -130,8 +131,10 @@ describe("dev login route", () => {
     const token = /authjs\.session-token=([0-9a-f]+)/.exec(cookie)?.[1];
     expect(token).toBeDefined();
     expect(cookie).toMatch(/HttpOnly/i);
+    // The cookie holds the credential; the database only holds its hash.
+    expect(await db.session.count({ where: { sessionToken: token } })).toBe(0);
     const session = await db.session.findUniqueOrThrow({
-      where: { sessionToken: token },
+      where: { sessionToken: hashToken(token!) },
       include: { user: true },
     });
     expect(session.user).toMatchObject({
@@ -145,7 +148,7 @@ describe("dev login route", () => {
       again.headers.get("set-cookie") ?? "",
     )?.[1];
     const user = await db.session.findUniqueOrThrow({
-      where: { sessionToken: second },
+      where: { sessionToken: hashToken(second!) },
     });
     expect(user.userId).toBe(session.userId);
   });

@@ -397,6 +397,48 @@ describe("revocation", () => {
     });
   });
 
+  it("cancels the open invitations a removed or demoted co-host issued", async () => {
+    const { game, admin } = await createGame();
+    const removed = await inviteAndAccept(admin, "cohost", game.id);
+    const demoted = await inviteAndAccept(admin, "cohost", game.id);
+    const { helpers } = await admin.gameAdmin.staff.list();
+    const rowOf = (userId: string) =>
+      helpers.find((h) => h.userId === userId)!.gameAdminId;
+
+    const fromRemoved = await removed.desk.gameAdmin.staff.createInvite({
+      role: "cohost",
+    });
+    const fromDemoted = await demoted.desk.gameAdmin.staff.createInvite({
+      role: "cohost",
+    });
+    const fromOwner = await admin.gameAdmin.staff.createInvite({
+      role: "moderator",
+    });
+
+    await admin.gameAdmin.staff.remove({ gameAdminId: rowOf(removed.user.id) });
+    await admin.gameAdmin.staff.setRole({
+      gameAdminId: rowOf(demoted.user.id),
+      role: "moderator",
+    });
+
+    const late = await createUser("Late helper");
+    for (const { path } of [fromRemoved, fromDemoted]) {
+      await expect(
+        requestCaller({ user: late }).user.invite.accept({
+          token: tokenOf(path),
+        }),
+      ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    }
+    // The owner's own invitation stays open, and is the only one listed.
+    const { pendingInvites } = await admin.gameAdmin.staff.list();
+    expect(pendingInvites).toHaveLength(1);
+    await expect(
+      requestCaller({ user: late }).user.invite.accept({
+        token: tokenOf(fromOwner.path),
+      }),
+    ).resolves.toMatchObject({ role: "moderator", changed: true });
+  });
+
   it("ends a removed helper's private live stream", async () => {
     const { game, admin } = await createGame();
     const { user } = await inviteAndAccept(admin, "cohost", game.id);

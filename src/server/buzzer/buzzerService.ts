@@ -18,7 +18,7 @@ import {
 } from "@/server/db/gameTransaction";
 
 /**
- * The buzzer. Two modes (docs/buzzer-queue-and-history.md):
+ * The buzzer. Two modes (docs/game-flow/buzzer-queue-and-history.md, docs/systems/buzzer.md):
  * - first (default): the first buzz in a question wins and closes it.
  * - queue: every team that buzzes queues in order; the host works through
  *   the queue (correct, wrong, skip).

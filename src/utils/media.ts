@@ -55,9 +55,38 @@ export const mediaSchema = z.discriminatedUnion("type", [
 export type Media = z.infer<typeof mediaSchema>;
 export const mediaListSchema = z.array(mediaSchema).max(MEDIA_LIMITS.perBlock);
 
+/** Last labels that only resolve on a private network. */
+const PRIVATE_SUFFIXES = new Set([
+  "localhost",
+  "local",
+  "localdomain",
+  "internal",
+  "intranet",
+  "lan",
+  "home",
+  "arpa",
+  "corp",
+  "private",
+]);
+
+/**
+ * Whether a parsed hostname points at a machine on the viewer's own network
+ * rather than the public internet: an IP address (the URL parser also turns
+ * `2130706433` and `0x7f.1` into dotted form) or a private-network name.
+ */
+function isPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  if (host.startsWith("[")) return true;
+  if (/^\d+(\.\d+){3}$/.test(host)) return true;
+  const suffix = host.split(".").pop() ?? "";
+  return PRIVATE_SUFFIXES.has(suffix);
+}
+
 /**
  * A URL that's safe to load in a viewer's browser: absolute HTTPS, no
- * embedded credentials, no other scheme. Returns the normalised URL or null.
+ * embedded credentials, no other scheme, and a public host name (not an IP
+ * address or a private-network name, so a question can't make viewers'
+ * browsers probe their own network). Returns the normalised URL or null.
  */
 export function safeMediaUrl(raw: string): string | null {
   if (raw.length === 0 || raw.length > MEDIA_LIMITS.url) return null;
@@ -70,6 +99,7 @@ export function safeMediaUrl(raw: string): string | null {
   if (parsed.protocol !== "https:") return null;
   if (parsed.username || parsed.password) return null;
   if (!parsed.hostname.includes(".")) return null;
+  if (isPrivateHost(parsed.hostname)) return null;
   return parsed.toString();
 }
 
@@ -125,7 +155,7 @@ export function mediaProblems(m: Media): string[] {
     }
   } else if (!safeMediaUrl(m.url)) {
     problems.push(
-      `"${m.url || "(empty)"}" isn't a safe link: use a full https:// address.`,
+      `"${m.url || "(empty)"}" isn't a safe link: use a full https:// address on a public website (not an IP address or a local name).`,
     );
   }
   if (m.type === "image") {

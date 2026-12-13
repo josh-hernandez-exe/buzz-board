@@ -3,6 +3,7 @@ import type { DefaultSession, NextAuthConfig } from "next-auth";
 import DiscordProvider from "next-auth/providers/discord";
 import GoogleProvider from "next-auth/providers/google";
 
+import { withHashedSessionTokens } from "@/server/auth/sessionAdapter";
 import { db } from "@/server/db";
 import { env } from "@/env";
 
@@ -63,7 +64,7 @@ if (env.AUTH_GOOGLE_CLIENT_ID && env.AUTH_GOOGLE_CLIENT_SECRET) {
 
 export const authConfig = {
   providers,
-  adapter: PrismaAdapter(db),
+  adapter: withHashedSessionTokens(PrismaAdapter(db)),
   callbacks: {
     session: ({ session, user }) => ({
       ...session,

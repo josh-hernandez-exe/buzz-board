@@ -487,10 +487,21 @@ describe("delete", () => {
     }
   });
 
-  it("deletes an unused lobby, but not a running game or a lobby with players", async () => {
+  it("deletes a lobby with no active players, but not a running game or a lobby with players", async () => {
     const unused = await freshHostGame();
     await unused.admin.gameAdmin.deleteGame({ confirmName: unused.game.name });
     expect(await db.game.count({ where: { id: unused.game.id } })).toBe(0);
+
+    // A player staff removed no longer counts, as in the delete dialog.
+    const emptied = await freshHostGame();
+    const gone = await joinAsGuest(emptied.game.code);
+    await emptied.admin.gameAdmin.roster.removePlayer({
+      gameUserId: gone.gameUser.id,
+    });
+    await emptied.admin.gameAdmin.deleteGame({
+      confirmName: emptied.game.name,
+    });
+    expect(await db.game.count({ where: { id: emptied.game.id } })).toBe(0);
 
     const withPlayer = await freshHostGame();
     await joinAsGuest(withPlayer.game.code);
@@ -626,7 +637,11 @@ describe("dashboard", () => {
 
     expect(row).toMatchObject({ numPlayers: 1, status: "lobby" });
     const json = JSON.stringify(games);
+    const { tokenHash } = await db.gameUser.findUniqueOrThrow({
+      where: { id: kept.gameUser.id },
+    });
     expect(json).not.toContain(kept.token);
+    expect(json).not.toContain(tokenHash);
     expect(json).not.toContain("gameUsers");
   });
 

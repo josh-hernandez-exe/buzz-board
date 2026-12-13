@@ -32,8 +32,7 @@ function quizView(mode: PublicGameModeView | null) {
 type Grade = Extract<Action, { type: "grade" }>;
 /** A grade may leave out `key`: it's filled with the current question. */
 type LooseAction =
-  | Exclude<Action, Grade>
-  | (Omit<Grade, "key"> & { key?: string });
+  Exclude<Action, Grade> | (Omit<Grade, "key"> & { key?: string });
 
 async function currentKey(sq: Quiz) {
   return (await sq.hostView()).view?.question?.key ?? "";

@@ -2,13 +2,21 @@ import type { Game, GameAdmin, GameUser } from "@prisma/client";
 import { cookies } from "next/headers";
 
 import { db } from "@/server/db";
+import { checkCredential } from "@/server/auth/gameCredential";
 import { logger } from "@/logger";
+import {
+  GAME_ID_COOKIE,
+  GAME_USER_TOKEN_HEADER,
+  LEGACY_CREDENTIAL_COOKIE,
+  gameCredentialCookieName,
+} from "@/utils/gameCredential";
 
 /**
  * Finds if the client is a user for the current game.
  *
  * @param {string} gameId - ID of the game
- * @param {string} gameUserToken - token of the game user
+ * @param {string} gameUserToken - credential presented by the client; only
+ *  its hash is compared with what is stored
  * @returns {GameUser} - GameUser object if the client is
  *  autheticated with current game being played.
  *
@@ -17,40 +25,32 @@ import { logger } from "@/logger";
  * an actual authenticated user.
  */
 async function gameUserAuth({
-  gameId,
+  game,
   gameUserToken,
 }: {
-  gameId: string | undefined;
+  game: Game;
   gameUserToken: string | undefined;
 }): Promise<{ gameUser: GameUser | undefined | null }> {
-  let gameUser;
-
-  if (!gameId || !gameUserToken) {
+  if (!gameUserToken) {
     logger.debug("No game token given");
-    return { gameUser };
+    return { gameUser: undefined };
   }
 
-  gameUser = await db.gameUser.findUnique({
-    where: {
-      token: gameUserToken,
-    },
-  });
-
-  if (gameUser && gameUser.gameId !== gameId) {
-    logger.warn("Game User found is not for the current game.");
-    gameUser = null;
-  }
-
-  if (gameUser?.removedAt) {
-    logger.warn("Game User was removed from this game.");
-    gameUser = null;
+  const checked = await checkCredential({ game, token: gameUserToken });
+  if (!checked.ok) {
+    if (checked.reason === "otherGame") {
+      logger.warn("Game User found is not for the current game.");
+    } else if (checked.reason === "removed") {
+      logger.warn("Game User was removed from this game.");
+    } else if (checked.reason === "expired") {
+      logger.debug("Game User credential expired with the finished game.");
+    }
+    return { gameUser: null };
   }
 
   // Signing in never links a guest player to the account; the player links
   // explicitly (identityService.linkPlayerToAccount).
-  return {
-    gameUser,
-  };
+  return { gameUser: checked.gameUser };
 }
 
 /**
@@ -118,18 +118,19 @@ export async function gameAuth({
   const gameId =
     explicitGameId ??
     headers.get("x-buzz-board-game-id") ??
-    cookieStore.get("buzz-board-game-id")?.value;
-  // A per-game cookie lets a server-rendered page find this game's player
-  // credential even after the browser joined another game in another tab.
-  const gameUserToken =
-    headers.get("x-buzz-board-game-user-token") ??
-    cookieStore.get(`buzz-board-game-user-token.${gameId}`)?.value ??
-    cookieStore.get("buzz-board-game-user-token")?.value;
-
+    cookieStore.get(GAME_ID_COOKIE)?.value;
   if (!gameId) {
     logger.debug("No game ID found during auth.");
     return {};
   }
+  // The header is for scripts and older clients. Browsers hold the credential
+  // in an httpOnly cookie named for the game, which also lets a server-rendered
+  // page find this game's player after the browser joined another game in
+  // another tab. A blank header counts as none, so the cookie is still read.
+  const gameUserToken =
+    headers.get(GAME_USER_TOKEN_HEADER) ||
+    cookieStore.get(gameCredentialCookieName(gameId))?.value ||
+    cookieStore.get(LEGACY_CREDENTIAL_COOKIE)?.value;
 
   const game = await db.game.findUnique({ where: { id: gameId } });
 
@@ -140,7 +141,7 @@ export async function gameAuth({
 
   const [{ gameUser }, { gameAdmin }] = await Promise.all([
     gameUserAuth({
-      gameId,
+      game,
       gameUserToken: gameUserToken ?? undefined,
     }),
     gameAdminAuth({

@@ -131,8 +131,8 @@ export function PlayerHeader({
           </p>
           <Button
             variant="secondary"
-            onClick={() => {
-              leaveGame({ gameId: game.id, code: game.code });
+            onClick={async () => {
+              await leaveGame({ gameId: game.id, code: game.code });
               router.push("/join");
             }}
           >

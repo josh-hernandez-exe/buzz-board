@@ -45,7 +45,7 @@ async function idleGame(status: GameStatus = GameStatus.running) {
       gameTeamId: team.id,
       name: "Player 1",
       index: 0,
-      token: randomUUID(),
+      tokenHash: randomUUID(),
     },
   });
   const teammate = await db.gameUser.create({
@@ -54,7 +54,7 @@ async function idleGame(status: GameStatus = GameStatus.running) {
       gameTeamId: team.id,
       name: "Player 2",
       index: 1,
-      token: randomUUID(),
+      tokenHash: randomUUID(),
     },
   });
   await db.gameTeam.update({

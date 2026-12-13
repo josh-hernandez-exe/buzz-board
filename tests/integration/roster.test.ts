@@ -6,6 +6,10 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { withGameLock } from "@/server/db/gameTransaction";
+import { hashToken } from "@/server/utils/tokenHash";
+import { GAME_LIMITS } from "@/utils/gameRules";
+
 import {
   createGame,
   createUser,
@@ -53,6 +57,60 @@ describe("guest join and resume", () => {
 
     expect(resumed.gameUser.id).toBe(joined.gameUser.id);
     expect(await db.gameUser.count({ where: { gameId: game.id } })).toBe(1);
+  });
+
+  it("stores only a hash of the credential and never sends it back", async () => {
+    const { game } = await createGame();
+    const joined = await joinAsGuest(game.code);
+
+    const stored = await db.gameUser.findUniqueOrThrow({
+      where: { id: joined.gameUser.id },
+    });
+    expect(stored.tokenHash).toBe(hashToken(joined.token));
+    expect(stored.tokenHash).not.toBe(joined.token);
+    expect(joined.gameUser).not.toHaveProperty("tokenHash");
+    // Presenting the stored hash is not a way in.
+    await expect(
+      requestCaller({
+        gameId: game.id,
+        gameUserToken: stored.tokenHash,
+      }).gameUser.ping(),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+
+  it("stops honoring a credential once the game has been finished past the reopen window", async () => {
+    const { game, admin } = await createGame();
+    const joined = await joinAsGuest(game.code);
+    await admin.gameAdmin.finishGame();
+    const finishedAgo = (ms: number) =>
+      db.game.update({
+        where: { id: game.id },
+        data: { finishedAt: new Date(Date.now() - ms) },
+      });
+    const asPlayer = () =>
+      requestCaller({ gameId: game.id, gameUserToken: joined.token });
+    const preview = () =>
+      requestCaller({}).public.resumePreview({
+        gameCode: game.code,
+        token: joined.token,
+      });
+
+    // Inside the window a finished game stays readable by its players.
+    await finishedAgo(GAME_LIMITS.reopenWindowMs - 60_000);
+    expect(await asPlayer().gameUser.ping()).toBe("pong");
+    expect(await preview()).not.toBeNull();
+
+    await finishedAgo(GAME_LIMITS.reopenWindowMs + 1000);
+    await expect(asPlayer().gameUser.ping()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    expect(await preview()).toBeNull();
+    await expect(
+      requestCaller({}).public.joinGame({
+        gameCode: game.code,
+        token: joined.token,
+      }),
+    ).rejects.toMatchObject({ message: "This game has finished." });
   });
 
   it("returns NOT_FOUND for an unknown code", async () => {
@@ -188,7 +246,11 @@ describe("teams", () => {
       for (const [index, { player, gameUser, token }] of players.entries()) {
         expect(
           await db.gameUser.findUniqueOrThrow({ where: { id: gameUser.id } }),
-        ).toMatchObject({ gameTeamId: null, token, removedAt: null });
+        ).toMatchObject({
+          gameTeamId: null,
+          tokenHash: hashToken(token),
+          removedAt: null,
+        });
         await player.gameUser.changeTeams({
           gameTeamId: remaining[index]!.id,
         });
@@ -205,6 +267,68 @@ describe("teams", () => {
       expect(await db.gameUser.count({ where: { gameId: game.id } })).toBe(2);
     },
   );
+});
+
+describe("adding teams and team switching", () => {
+  it("numbers concurrent additions apart and stops at the team limit", async () => {
+    const { admin, game } = await createGame({ teams: 6 });
+
+    const added = await Promise.all([
+      admin.gameAdmin.addTeam(),
+      admin.gameAdmin.addTeam(),
+    ]);
+    expect(added.map((t) => t.index).sort()).toEqual([7, 8]);
+
+    await expect(admin.gameAdmin.addTeam()).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "A game can have at most 8 teams.",
+    });
+    expect(await db.gameTeam.count({ where: { gameId: game.id } })).toBe(8);
+  });
+
+  it("refuses to add a team to a finished game or an individual game", async () => {
+    const finished = await createGame({ teams: 2 });
+    await finished.admin.gameAdmin.finishGame();
+    await expect(finished.admin.gameAdmin.addTeam()).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+    });
+    expect(
+      await db.gameTeam.count({ where: { gameId: finished.game.id } }),
+    ).toBe(2);
+
+    const solo = await createGame({ format: "individual" });
+    await expect(solo.admin.gameAdmin.addTeam()).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+  });
+
+  it("waits for the game lock and toggles from the settings it finds there", async () => {
+    const { admin, game } = await createGame({ teams: 2 });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let started!: () => void;
+    const holding = new Promise<void>((resolve) => (started = resolve));
+
+    // Another writer holds the lock and locks the teams while the host's
+    // toggle is in flight: the toggle must not decide from older settings.
+    const writer = withGameLock(game.id, async (tx) => {
+      started();
+      await held;
+      await tx.game.update({
+        where: { id: game.id },
+        data: { settings: { freezeTeams: true, other: "kept" } },
+      });
+    });
+    await holding;
+    const toggle = admin.gameAdmin.toggleFreezeTeams({ freeze: false });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release();
+    await writer;
+    await toggle;
+
+    const stored = await db.game.findUniqueOrThrow({ where: { id: game.id } });
+    expect(stored.settings).toEqual({ freezeTeams: false, other: "kept" });
+  });
 });
 
 describe("removing teams", () => {

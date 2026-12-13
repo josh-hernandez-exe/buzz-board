@@ -124,7 +124,7 @@ export const FACTS: Record<HelpFactPanel, { title: string; facts: Fact[] }> = {
       },
       {
         label: "Mutes",
-        value: `${CHAT_LIMITS.defaultMuteMinutes} minutes by default, or until unmuted`,
+        value: `${CHAT_LIMITS.defaultMuteMinutes} minutes; staff can unmute sooner`,
       },
       {
         label: "History you can scroll back",

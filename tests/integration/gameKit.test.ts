@@ -118,6 +118,25 @@ describe("Game Kit runner with a synthetic mode", () => {
     ).toBe(true);
     expect((await currentScores(gameId))[a!]).toBe(7);
 
+    // Reusing the ID for a different action or person is not a retry.
+    expect(
+      (
+        await actInModeSession(maze, {
+          ...request,
+          action: { type: "enter" as const, room: "attic", team: a! },
+        })
+      )._unsafeUnwrapErr(),
+    ).toEqual({ kind: "requestIdReused", requestId: request.requestId });
+    expect(
+      (
+        await actInModeSession(maze, {
+          ...request,
+          actorUserId: "someone-else",
+        })
+      )._unsafeUnwrapErr().kind,
+    ).toBe("requestIdReused");
+    expect((await currentScores(gameId))[a!]).toBe(7);
+
     // A stale screen is refused; a rule refusal changes nothing.
     expect(
       (

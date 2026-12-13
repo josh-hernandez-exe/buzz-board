@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import {
   InvitePurpose,
   StaffRole,
@@ -12,8 +10,10 @@ import { db } from "@/server/db";
 import {
   withGameLock,
   type GameTransactionError,
+  type GameTx,
 } from "@/server/db/gameTransaction";
 import { generateToken } from "@/server/utils/codeGeneration";
+import { hashToken } from "@/server/utils/tokenHash";
 import {
   INVITE_LIFETIME_HOURS,
   ROLE_RANK,
@@ -51,9 +51,6 @@ export function staffRoleFor({
   if (gameAdmin?.userId !== userId) return null;
   return fromStoredRole(gameAdmin.role);
 }
-
-export const hashToken = (token: string) =>
-  createHash("sha256").update(token).digest("hex");
 
 function flatten<T>(
   result: Result<Result<T, StaffError>, GameTransactionError>,
@@ -300,14 +297,39 @@ async function findHelper(
   return ok(target);
 }
 
+/**
+ * Cancels the staff invitations a person issued that nobody has used yet.
+ * Only co-hosts and the owner can issue them, so when that authority ends,
+ * their open links must not outlive it.
+ */
+async function revokeIssuedInvites(
+  tx: GameTx,
+  gameId: string,
+  issuedById: string,
+  now: Date,
+) {
+  await tx.gameInvite.updateMany({
+    where: {
+      gameId,
+      issuedById,
+      purpose: InvitePurpose.staff,
+      usedAt: null,
+      revokedAt: null,
+    },
+    data: { revokedAt: now },
+  });
+}
+
 export async function setStaffRole({
   gameId,
   gameAdminId,
   role,
+  now = new Date(),
 }: {
   gameId: string;
   gameAdminId: string;
   role: InvitableRole;
+  now?: Date;
 }) {
   return flatten(
     await withGameLock(
@@ -322,19 +344,27 @@ export async function setStaffRole({
           where: { id: gameAdminId },
           data: { role: toStoredRole(role) },
         });
+        if (role === "moderator") {
+          await revokeIssuedInvites(tx, gameId, target.value.userId, now);
+        }
         return ok({ changed: true });
       },
     ),
   );
 }
 
-/** Removes a helper's role at once. Never applies to the owner. */
+/**
+ * Removes a helper's role at once, and cancels the staff invitations they
+ * issued that are still open. Never applies to the owner.
+ */
 export async function removeStaff({
   gameId,
   gameAdminId,
+  now = new Date(),
 }: {
   gameId: string;
   gameAdminId: string;
+  now?: Date;
 }) {
   return flatten(
     await withGameLock(
@@ -343,6 +373,7 @@ export async function removeStaff({
         const target = await findHelper(tx, gameId, gameAdminId);
         if (target.isErr()) return err(target.error);
         await tx.gameAdmin.delete({ where: { id: gameAdminId } });
+        await revokeIssuedInvites(tx, gameId, target.value.userId, now);
         return ok({ changed: true });
       },
     ),

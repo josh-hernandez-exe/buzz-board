@@ -190,7 +190,7 @@ test("players choose surviving teams after deletion, including after switching i
     );
     expect(
       await db.gameUser.findUniqueOrThrow({ where: { id: participant.id } }),
-    ).toMatchObject({ token: participant.token, removedAt: null });
+    ).toMatchObject({ tokenHash: participant.tokenHash, removedAt: null });
     await page.getByRole("tab", { name: "Buzzer", exact: true }).click();
   }
 

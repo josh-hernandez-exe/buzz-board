@@ -250,7 +250,7 @@ describe("score effects", () => {
 
 describe("games created before PR03", () => {
   beforeAll(async () => {
-    await seedLegacyFixture(db);
+    await seedLegacyFixture(db, { credentialColumn: "tokenHash" });
   });
 
   it("keeps legacy scores as an opening balance with no invented provenance", async () => {

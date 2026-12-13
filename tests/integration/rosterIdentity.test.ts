@@ -442,10 +442,13 @@ describe("account linking", () => {
     await resumedPlayer.gameUser.buzzIn();
     await admin.gameAdmin.addScore({ [gameTeams[0]!.id]: 5 });
 
-    // The first device still plays without an account session.
-    await admin.gameAdmin.resetBuzzer();
-    await admin.gameAdmin.startBuzzer();
-    await guest.player.gameUser.buzzIn();
+    // Only the hash of a credential is stored, so resuming issues a new one:
+    // the first device's credential stops working and it resumes the same way.
+    expect(resumed.token).not.toBe(guest.token);
+    await expect(guest.player.gameUser.ping()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    expect(await resumedPlayer.gameUser.ping()).toBe("pong");
     expect((await currentScores(game.id))[gameTeams[0]!.id]).toBe(5);
     expect(await db.gameUser.count({ where: { gameId: game.id } })).toBe(1);
   });
@@ -753,5 +756,52 @@ describe("join limits", () => {
     await expect(
       requestCaller({ ip: ip() }).public.joinGame({ gameCode: game.code }),
     ).resolves.toBeDefined();
+  });
+
+  it("limits staff invitation guesses per account, not per network", async () => {
+    const guesser = await createUser();
+    const shared = ip();
+    const guess = (user: Awaited<ReturnType<typeof createUser>>) =>
+      requestCaller({ user, ip: shared }).user.invite.accept({
+        token: "not-a-real-invitation",
+      });
+    // Warm the limiter's Redis connection so every attempt is counted.
+    await guess(guesser).catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 300));
+    await redis.del(`buzz-board:rate:redeemLink:account:${guesser.id}`);
+
+    const results = await Promise.allSettled(
+      Array.from({ length: RATE_LIMITS.redeemLink.limit + 1 }, () =>
+        guess(guesser),
+      ),
+    );
+    const codes = results.map((r) =>
+      r.status === "rejected" ? (r.reason as { code: string }).code : "OK",
+    );
+    expect(codes.filter((c) => c === "NOT_FOUND")).toHaveLength(
+      RATE_LIMITS.redeemLink.limit,
+    );
+    expect(codes.filter((c) => c === "TOO_MANY_REQUESTS")).toHaveLength(1);
+
+    // Another account on the same network is unaffected.
+    await expect(guess(await createUser())).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("counts resuming a linked player against the account's join limit", async () => {
+    const user = await createUser();
+    const key = `buzz-board:rate:join:account:${user.id}`;
+    const attempt = () =>
+      requestCaller({ user }).public.resumeLinked({
+        gameCode: "ZZZZZ8",
+        gameUserId: "missing",
+      });
+    await attempt().catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 300));
+    await redis.del(key);
+
+    await attempt().catch(() => undefined);
+    expect(await redis.get(key)).toBe("1");
   });
 });

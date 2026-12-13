@@ -30,7 +30,7 @@ async function members(gameId: string) {
     select: {
       id: true,
       name: true,
-      token: true,
+      tokenHash: true,
       userId: true,
       gameTeamId: true,
     },

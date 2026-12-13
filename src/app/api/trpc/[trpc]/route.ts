@@ -10,9 +10,10 @@ import { logger } from "@/logger"; // Import the logger
  * This wraps the `createTRPCContext` helper and provides the required context for the tRPC API when
  * handling a HTTP request (e.g. when you make requests from Client Components).
  */
-const createContext = async (req: NextRequest) => {
+const createContext = async (req: NextRequest, resHeaders: Headers) => {
   return createTRPCContext({
     headers: req.headers,
+    resHeaders,
   });
 };
 
@@ -21,7 +22,7 @@ const handler = (req: NextRequest) =>
     endpoint: "/api/trpc",
     req,
     router: appRouter,
-    createContext: () => createContext(req),
+    createContext: ({ resHeaders }) => createContext(req, resHeaders),
     onError: ({ path, error }: { path?: string; error: Error }) => {
       // DO NOT log errors in production
       if (env.NODE_ENV !== "development") return;

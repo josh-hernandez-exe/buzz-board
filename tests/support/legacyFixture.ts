@@ -36,6 +36,9 @@ export const LEGACY = {
   },
 } as const;
 
+/** The cookie value of the host's signed-in session, stored as issued. */
+export const LEGACY_SESSION_TOKEN = "legacy-session-token";
+
 export const LEGACY_EXPECTED = {
   teamScores: { [LEGACY.teamGame.teamA]: 10 } as Record<string, number>,
   pastStateIds: [LEGACY.teamGame.states.s0],
@@ -46,7 +49,16 @@ export const LEGACY_EXPECTED = {
   >,
 };
 
-export async function seedLegacyFixture(client: PrismaClient) {
+/**
+ * `credentialColumn` is the player credential column of the schema being
+ * seeded: `token` before the credentials were hashed, `tokenHash` after.
+ */
+export async function seedLegacyFixture(
+  client: PrismaClient,
+  {
+    credentialColumn = "token",
+  }: { credentialColumn?: "token" | "tokenHash" } = {},
+) {
   const t = LEGACY.teamGame;
   const i = LEGACY.individualGame;
   const json = (value: unknown) => JSON.stringify(value);
@@ -69,7 +81,7 @@ export async function seedLegacyFixture(client: PrismaClient) {
       ('${t.teamB}', 2, 'Renamed Team', '${t.id}', 'rejected'),
       ('${i.team}', 1, 'Solo', '${i.id}', 'available')`,
 
-    `INSERT INTO "GameUser" (id, name, index, "gameId", "gameTeamId", "userId", token, "updatedAt") VALUES
+    `INSERT INTO "GameUser" (id, name, index, "gameId", "gameTeamId", "userId", "${credentialColumn}", "updatedAt") VALUES
       ('${t.players[0]}', 'Player 1', 1, '${t.id}', '${t.teamA}', NULL, 'legacy-token-1', now()),
       ('${t.players[1]}', 'Legacy Player', 2, '${t.id}', '${t.teamA}', '${LEGACY.playerUserId}', 'legacy-token-2', now()),
       ('${t.players[2]}', 'Player 3', 3, '${t.id}', '${t.teamB}', NULL, 'legacy-token-3', now()),
@@ -92,6 +104,9 @@ export async function seedLegacyFixture(client: PrismaClient) {
       WHERE id = '${t.scoreboardId}'`,
 
     `UPDATE "Scoreboard" SET "currentStateId" = '${i.state}' WHERE id = '${i.scoreboardId}'`,
+
+    `INSERT INTO "Session" (id, "sessionToken", "userId", expires) VALUES
+      ('legacy-session', '${LEGACY_SESSION_TOKEN}', '${LEGACY.hostUserId}', now() + interval '1 day')`,
   ];
 
   for (const statement of statements) {
@@ -99,7 +114,11 @@ export async function seedLegacyFixture(client: PrismaClient) {
   }
 }
 
-/** Reads back the legacy-owned columns for before/after comparisons. */
+/**
+ * Reads back the legacy-owned columns for before/after comparisons. Credentials
+ * are left out: a later migration stores them as hashes, which has its own
+ * check.
+ */
 export async function snapshotLegacyData(client: PrismaClient) {
   const [games, teams, users, admins, scoreboards, states] = await Promise.all([
     client.$queryRawUnsafe(
@@ -109,7 +128,7 @@ export async function snapshotLegacyData(client: PrismaClient) {
       `SELECT id, index, name, "gameId", "buzzerState" FROM "GameTeam" ORDER BY id`,
     ),
     client.$queryRawUnsafe(
-      `SELECT id, name, index, "gameId", "gameTeamId", "userId", token FROM "GameUser" ORDER BY id`,
+      `SELECT id, name, index, "gameId", "gameTeamId", "userId" FROM "GameUser" ORDER BY id`,
     ),
     client.$queryRawUnsafe(
       `SELECT id, "userId", "gameId" FROM "GameAdmin" ORDER BY id`,

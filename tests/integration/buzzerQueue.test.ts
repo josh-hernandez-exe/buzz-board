@@ -1,5 +1,5 @@
 /**
- * Queued buzzing and buzzer history (docs/buzzer-queue-and-history.md),
+ * Queued buzzing and buzzer history (docs/game-flow/buzzer-queue-and-history.md),
  * through the real routers against PostgreSQL.
  */
 import { BuzzerState } from "@prisma/client";

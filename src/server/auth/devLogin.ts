@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { err, ok, type Result } from "neverthrow";
 
 import { db } from "@/server/db";
+import { hashToken } from "@/server/utils/tokenHash";
 
 /** The email domain of dev accounts. `.invalid` can never receive mail. */
 export const DEV_EMAIL_DOMAIN = "dev-login.buzz-board.invalid";
@@ -60,7 +61,7 @@ export async function startDevSession(
   const sessionToken = randomBytes(32).toString("hex");
   const expires = new Date(Date.now() + SESSION_HOURS * 60 * 60 * 1000);
   await db.session.create({
-    data: { sessionToken, userId: user.id, expires },
+    data: { sessionToken: hashToken(sessionToken), userId: user.id, expires },
   });
   return ok({ sessionToken, expires });
 }

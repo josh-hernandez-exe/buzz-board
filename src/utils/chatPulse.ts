@@ -14,9 +14,12 @@ export type ChatPulseChanges = {
 };
 
 /**
- * What a client must do after a new pulse. The first pulse after connecting
- * or reconnecting (`previous` undefined) re-fetches every channel, because
- * changes may have been missed while disconnected.
+ * What a client must do after a new pulse. With no previous pulse (the first
+ * one since the chat panel mounted) every channel is re-fetched. The hook
+ * keeps its last pulse across reconnects, so afterwards only channels whose
+ * revision moved are re-fetched, and a changed `rosterRevision` (which
+ * carries a per-process prefix, so a different server process always
+ * differs) re-fetches them all.
  */
 export function chatPulseChanges(
   previous: ChatPulseLike | undefined,

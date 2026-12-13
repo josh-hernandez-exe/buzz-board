@@ -5,6 +5,7 @@ import {
   GameFormat,
   GameStatus,
   TeamAssignment,
+  type GameTeam,
 } from "@prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
@@ -16,8 +17,10 @@ import {
 import { releaseTeamsFromQueue } from "@/server/buzzer/buzzerService";
 import { repairCaptains } from "@/server/roster/captains";
 import { generateToken } from "@/server/utils/codeGeneration";
+import { hashToken } from "@/server/utils/tokenHash";
 import { normalizeName, type NameError } from "@/utils/displayName";
 import type { GameSettings } from "@/types";
+import { GAME_LIMITS } from "@/utils/gameRules";
 
 /** Who is making a roster change. Staff authority is checked by the router. */
 export type RosterActor =
@@ -29,6 +32,7 @@ export type RosterError =
   | { kind: "playerNotFound" }
   | { kind: "teamNotFound" }
   | { kind: "teamsNotSupported" }
+  | { kind: "teamLimit" }
   | { kind: "invalidName"; field: "nickname" | "team"; error: NameError }
   | { kind: "renameLocked"; target: "player" | "team" }
   /** The name changed since the editor loaded it; their draft is kept. */
@@ -168,6 +172,66 @@ export async function randomizeTeams({
             payloadHash: hash,
             result: {},
           },
+        });
+        return ok({ changed: true });
+      },
+    ),
+  );
+}
+
+/**
+ * Adds the next numbered team. Under the game lock, so two hosts can't take
+ * the same number or step past the team limit together.
+ */
+export async function addTeam(
+  gameId: string,
+): Promise<Result<GameTeam, RosterError>> {
+  return flatten(
+    await withGameLock(
+      gameId,
+      async (tx): Promise<Result<GameTeam, RosterError>> => {
+        const game = await loadGame(tx, gameId);
+        if (game.format !== GameFormat.team)
+          return err({ kind: "teamsNotSupported" });
+        if (game.status === GameStatus.finished)
+          return err({ kind: "gameFinished" });
+        const { _count: count, _max: max } = await tx.gameTeam.aggregate({
+          where: { gameId },
+          _count: true,
+          _max: { index: true },
+        });
+        if (count >= GAME_LIMITS.maxTeams) return err({ kind: "teamLimit" });
+        const index = (max.index ?? 0) + 1;
+        return ok(
+          await tx.gameTeam.create({
+            data: { gameId, index, name: `Team ${index}` },
+          }),
+        );
+      },
+    ),
+  );
+}
+
+/**
+ * Locks or unlocks players' own team switching. The setting is read inside
+ * the lock, so it can't overwrite a shuffle that locked teams at the same time.
+ */
+export async function setTeamSwitching(
+  gameId: string,
+  freeze: boolean,
+): Promise<Result<Changed, RosterError>> {
+  return flatten(
+    await withGameLock(
+      gameId,
+      async (tx): Promise<Result<Changed, RosterError>> => {
+        const game = await loadGame(tx, gameId);
+        if (game.format !== GameFormat.team)
+          return err({ kind: "teamsNotSupported" });
+        const settings = (game.settings as GameSettings | null) ?? {};
+        if (freeze === !!settings.freezeTeams) return ok({ changed: false });
+        await tx.game.update({
+          where: { id: gameId },
+          data: { settings: { ...settings, freezeTeams: freeze } },
         });
         return ok({ changed: true });
       },
@@ -476,7 +540,7 @@ export async function removePlayer({
         if (player.removedAt) return ok({ changed: false });
         await tx.gameUser.update({
           where: { id: gameUserId },
-          data: { removedAt: now, token: generateToken() },
+          data: { removedAt: now, tokenHash: hashToken(generateToken()) },
         });
         // In individual games the player is their own team: a removed
         // player can't answer, so their place in the buzz queue is skipped.

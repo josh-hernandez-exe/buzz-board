@@ -34,6 +34,9 @@ model Account {
 
 model Session {
   id           String   @id @default(cuid())
+  /// SHA-256 hash (hex) of the cookie value. The Auth.js adapter wrapper in
+  /// `src/server/auth/sessionAdapter.ts` hashes on every read and write, so the
+  /// cookie itself is never stored.
   sessionToken String   @unique
   userId       String
   expires      DateTime
@@ -76,7 +79,8 @@ enum GameFormat {
 }
 
 enum GameStatus {
-  /// Created, not yet played. Opening the buzzer starts the game.
+  /// Created, not yet played. Opening the buzzer or starting a game mode
+  /// starts the game.
   lobby
   running
   /// Joining and play are closed; can be reopened for 24 hours.
@@ -98,8 +102,12 @@ model Game {
   name              String
   code              String         @unique @db.VarChar(6)
   isBuzzerListening Boolean        @default(false)
-  /// Incremented each time the buzzer opens or is reset; a BuzzClaim belongs
-  /// to one window, so each window has at most one winner.
+  /// The current question's number; a BuzzClaim belongs to one window, so each
+  /// window has at most one winner. A new window starts on "Next question",
+  /// on a buzzing-mode change, when the buzzer opens in first-buzz mode, and
+  /// when it opens in queue mode after a correct answer. Reopening a queue
+  /// that is still being worked through keeps the window. Undo restores an
+  /// earlier number.
   buzzerWindow      Int            @default(0)
   /// The highest window number ever used. New windows are numbered above it,
   /// so undoing buzzer actions never makes a number come round twice.
@@ -153,7 +161,9 @@ model GameUser {
   gameId          String
   gameTeamId      String?
   userId          String?
-  token           String    @unique
+  /// SHA-256 hash (hex) of the player's credential. The credential itself is
+  /// shown once, when it is issued, and never stored.
+  tokenHash       String    @unique
   data            Json      @default("{}")
   /// Staff can lock a player's own renaming; staff can still rename them.
   allowSelfRename Boolean   @default(true)
@@ -227,7 +237,8 @@ model GameTeam {
 enum StaffRole {
   /// Shown as "Co-host": runs the game like the owner.
   admin
-  /// Moves players and (later) moderates names and chat; no gameplay controls.
+  /// Moves players, renames players and teams, moderates chat and removes
+  /// players; no gameplay controls.
   moderator
 }
 
@@ -462,7 +473,8 @@ model ChatMute {
 model GameMode {
   id            String    @id @default(cuid())
   gameId        String    @unique
-  /// "rankedAnswers".
+  /// "rankedAnswers", "categoryGrid" or "sequentialQuiz" (MODE_KINDS in
+  /// src/utils/modes.ts).
   kind          String    @db.VarChar(32)
   /// "draft", "running" or "ended".
   status        String    @default("draft") @db.VarChar(16)

@@ -27,6 +27,7 @@ import {
 } from "@prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
+import { checkCredential } from "@/server/auth/gameCredential";
 import { db } from "@/server/db";
 import {
   withGameLock,
@@ -38,6 +39,7 @@ import {
   generateShortCode,
   generateToken,
 } from "@/server/utils/codeGeneration";
+import { hashToken, withoutTokenHash } from "@/server/utils/tokenHash";
 import {
   NAME_LIMITS,
   normalizeName,
@@ -256,9 +258,11 @@ export async function createGame({
 }
 
 /**
- * Copies a game's name, format, settings, team policy, buzzing mode, team
- * names and Ranked Answers rules and boards into a new lobby game owned by
- * `ownerId`. Players, credentials, scores, history and helpers are not copied.
+ * Copies a game's name, format, settings, team policy, captains-only option,
+ * buzzing mode, team names and game mode content (Ranked Answers rules and
+ * boards, or a Category Grid / Sequential Quiz question bank) into a new
+ * lobby game owned by `ownerId`. Players, credentials, scores, history and
+ * helpers are not copied.
  */
 export async function duplicateGame({
   gameId,
@@ -299,12 +303,38 @@ export async function duplicateGame({
 }
 
 export type JoinResult = {
-  gameUser: GameUser;
+  gameUser: Omit<GameUser, "tokenHash">;
+  /** The player's credential, whichever way it was found. */
   token: string;
   gameId: string;
   /** True when an existing credential was used instead of creating a player. */
   resumed: boolean;
+  /**
+   * True when the credential came from the browser's own cookie, so the
+   * caller already holds it and it must not be sent back in a response.
+   */
+  fromCookie: boolean;
 };
+
+/**
+ * The credential to resume with: the one presented, or, when the player chose
+ * "Resume", the one this browser's cookie holds for the game.
+ */
+function resumeCredential({
+  token,
+  resume,
+  cookieToken,
+  gameId,
+}: {
+  token?: string;
+  resume?: boolean;
+  cookieToken?: (gameId: string) => string | undefined;
+  gameId: string;
+}): { token: string; fromCookie: boolean } | undefined {
+  if (token) return { token, fromCookie: false };
+  const fromCookie = resume ? cookieToken?.(gameId) : undefined;
+  return fromCookie ? { token: fromCookie, fromCookie: true } : undefined;
+}
 
 /** The team with the fewest players; ties go to the lowest team number. */
 async function leastPopulatedTeam(tx: GameTx, gameId: string) {
@@ -325,7 +355,9 @@ async function leastPopulatedTeam(tx: GameTx, gameId: string) {
 }
 
 /**
- * Joins a game by code, or resumes the player that `token` belongs to.
+ * Joins a game by code, or resumes the player that `token` belongs to. When
+ * `resume` is set and no `token` is given, the browser's own credential cookie
+ * for this game is used (`cookieToken`); a plain join never resumes by itself.
  *
  * New players get the nickname they chose (never an account name) or a
  * neutral "Player N", and are guests: joining while signed in does not save
@@ -336,10 +368,14 @@ async function leastPopulatedTeam(tx: GameTx, gameId: string) {
 export async function joinGame({
   gameCode,
   token,
+  resume,
+  cookieToken,
   nickname,
 }: {
   gameCode: string;
   token?: string;
+  resume?: boolean;
+  cookieToken?: (gameId: string) => string | undefined;
   nickname?: string;
 }): Promise<Result<JoinResult, GameServiceError>> {
   const game = await db.game.findUnique({
@@ -347,10 +383,22 @@ export async function joinGame({
   });
   if (!game) return err({ kind: "gameNotFound", gameId: gameCode });
 
-  if (token) {
-    const existing = await db.gameUser.findUnique({ where: { token } });
-    if (existing?.gameId === game.id && !existing.removedAt) {
-      return ok({ gameUser: existing, token, gameId: game.id, resumed: true });
+  const presented = resumeCredential({
+    token,
+    resume,
+    cookieToken,
+    gameId: game.id,
+  });
+  if (presented) {
+    const checked = await checkCredential({ game, token: presented.token });
+    if (checked.ok) {
+      return ok({
+        gameUser: withoutTokenHash(checked.gameUser),
+        token: presented.token,
+        gameId: game.id,
+        resumed: true,
+        fromCookie: presented.fromCookie,
+      });
     }
   }
 
@@ -409,16 +457,17 @@ export async function joinGame({
           gameId: game.id,
           name,
           index,
-          token: newToken,
+          tokenHash: hashToken(newToken),
           gameTeamId,
         },
       });
       await repairCaptains(tx, game.id);
       return ok({
-        gameUser,
+        gameUser: withoutTokenHash(gameUser),
         token: newToken,
         gameId: game.id,
         resumed: false,
+        fromCookie: false,
       });
     },
   );
@@ -429,25 +478,36 @@ export async function joinGame({
 export async function resumePreview({
   gameCode,
   token,
+  cookieToken,
 }: {
   gameCode: string;
-  token: string;
+  /** A credential kept by older browsers; newer ones rely on the cookie. */
+  token?: string;
+  cookieToken?: (gameId: string) => string | undefined;
 }) {
-  const gameUser = await db.gameUser.findUnique({
-    where: { token },
-    include: {
-      game: { select: { code: true, name: true, format: true } },
-      gameTeam: { select: { name: true } },
-    },
+  const game = await db.game.findUnique({
+    where: { code: gameCode.toUpperCase() },
   });
-  if (gameUser?.game.code !== gameCode.toUpperCase()) return null;
+  if (!game) return null;
+  const presented = resumeCredential({
+    token,
+    resume: true,
+    cookieToken,
+    gameId: game.id,
+  });
+  if (!presented) return null;
+  const checked = await checkCredential({ game, token: presented.token });
+  if (!checked.ok) return null;
+  const team = checked.gameUser.gameTeamId
+    ? await db.gameTeam.findUnique({
+        where: { id: checked.gameUser.gameTeamId },
+        select: { name: true },
+      })
+    : null;
   return {
-    gameName: gameUser.game.name,
-    nickname: gameUser.name,
-    teamName:
-      gameUser.game.format === GameFormat.team
-        ? (gameUser.gameTeam?.name ?? null)
-        : null,
+    gameName: game.name,
+    nickname: checked.gameUser.name,
+    teamName: game.format === GameFormat.team ? (team?.name ?? null) : null,
   };
 }
 
@@ -561,7 +621,8 @@ export async function setTeamAssignment(
 
 /**
  * Permanently deletes a game. Only the owner may do this, only after typing
- * the game's name, and only for a finished game or an unused lobby, unless
+ * the game's name, and only for a finished game or a lobby with no active
+ * players (removed players don't count, as in the delete dialog), unless
  * `finishFirst` is set: then a game still in play is finished and deleted in
  * one step (the owner confirmed they're ending it for everyone).
  */
@@ -583,20 +644,20 @@ export async function deleteGame({
         const game = await tx.game.findUniqueOrThrow({
           where: { id: gameId },
           include: {
-            _count: { select: { gameUsers: true, operations: true } },
+            _count: {
+              select: { gameUsers: { where: { removedAt: null } } },
+            },
           },
         });
         if (game.createdById !== actorUserId) return err({ kind: "notOwner" });
         if (confirmName.trim() !== game.name) {
           return err({ kind: "confirmationMismatch" });
         }
-        const unusedLobby =
-          game.status === GameStatus.lobby &&
-          game._count.gameUsers === 0 &&
-          game._count.operations === 0;
+        const emptyLobby =
+          game.status === GameStatus.lobby && game._count.gameUsers === 0;
         if (
           game.status !== GameStatus.finished &&
-          !unusedLobby &&
+          !emptyLobby &&
           !finishFirst
         ) {
           return err({ kind: "cannotDeleteActiveGame" });

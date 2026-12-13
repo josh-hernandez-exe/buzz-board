@@ -6,13 +6,16 @@ import {
   withGameLock,
   type GameTransactionError,
 } from "@/server/db/gameTransaction";
-import { hashToken } from "@/server/staff/staffService";
 import { generateToken } from "@/server/utils/codeGeneration";
+import { hashToken, withoutTokenHash } from "@/server/utils/tokenHash";
 import { RECOVERY_LINK_LIFETIME_MINUTES } from "@/utils/capabilities";
+import { credentialExpired } from "@/utils/gameCredential";
 
 export type IdentityError =
   | GameTransactionError
   | { kind: "playerNotFound" }
+  /** The game finished too long ago for a player to get back in. */
+  | { kind: "gameFinished" }
   /** The player is saved to an account; they sign in to get back in. */
   | { kind: "playerLinked" }
   /** The player is saved to a different account than the one signed in. */
@@ -103,8 +106,10 @@ export async function linkedPlayers({
 }
 
 /**
- * Gives the signed-in account the credential of a player saved to it. The
- * player keeps the same credential, so their other devices keep working.
+ * Gives the signed-in account a new credential for a player saved to it. The
+ * credential is rotated, because only its hash is stored and the old one
+ * cannot be shown again. Devices that held the old one sign in again the same
+ * way.
  */
 export async function resumeLinkedPlayer({
   gameCode,
@@ -115,7 +120,10 @@ export async function resumeLinkedPlayer({
   gameUserId: string;
   userId: string;
 }): Promise<
-  Result<{ gameId: string; token: string; gameUser: GameUser }, IdentityError>
+  Result<
+    { gameId: string; token: string; gameUser: Omit<GameUser, "tokenHash"> },
+    IdentityError
+  >
 > {
   const player = await db.gameUser.findFirst({
     where: {
@@ -124,9 +132,21 @@ export async function resumeLinkedPlayer({
       removedAt: null,
       game: { code: gameCode.toUpperCase() },
     },
+    include: { game: { select: { finishedAt: true } } },
   });
   if (!player) return err({ kind: "playerNotFound" });
-  return ok({ gameId: player.gameId, token: player.token, gameUser: player });
+  if (credentialExpired(player.game)) return err({ kind: "gameFinished" });
+
+  const token = generateToken();
+  const gameUser = await db.gameUser.update({
+    where: { id: player.id },
+    data: { tokenHash: hashToken(token) },
+  });
+  return ok({
+    gameId: player.gameId,
+    token,
+    gameUser: withoutTokenHash(gameUser),
+  });
 }
 
 /**
@@ -242,7 +262,12 @@ export async function redeemRecovery({
   now?: Date;
 }): Promise<
   Result<
-    { gameId: string; gameCode: string; token: string; gameUser: GameUser },
+    {
+      gameId: string;
+      gameCode: string;
+      token: string;
+      gameUser: Omit<GameUser, "tokenHash">;
+    },
     IdentityError
   >
 > {
@@ -281,7 +306,7 @@ export async function redeemRecovery({
       const newToken = generateToken();
       const gameUser = await tx.gameUser.update({
         where: { id: player.id },
-        data: { token: newToken },
+        data: { tokenHash: hashToken(newToken) },
       });
       await tx.gameInvite.update({
         where: { id: current.id },
@@ -292,7 +317,7 @@ export async function redeemRecovery({
         // Lets the join screen offer "Resume" for this code later.
         gameCode: invite.game.code,
         token: newToken,
-        gameUser,
+        gameUser: withoutTokenHash(gameUser),
       });
     }),
   );

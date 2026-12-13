@@ -17,7 +17,7 @@
  * - "Use basic controls" (W23 handoff): one transaction ends the mode for
  *   good, closes the buzzer and sets the barrier.
  *
- * See docs/game-kit.md for the module recipe.
+ * See docs/systems/game-kit.md for the module recipe.
  */
 import { createHash, randomUUID } from "node:crypto";
 
@@ -367,6 +367,8 @@ export async function actInModeSession<C, S, A extends { type: string }, E>(
     requestId: string;
   },
 ): Promise<Result<{ step: number; replayed: boolean }, GameKitError>> {
+  const operation = `${module.kind}.${action.type}`.slice(0, 64);
+  const payloadHash = hash(action);
   return flatten(
     await withGameLock(gameId, async (tx) => {
       const [replay, mode] = await Promise.all([
@@ -375,7 +377,18 @@ export async function actInModeSession<C, S, A extends { type: string }, E>(
         }),
         tx.gameMode.findUnique({ where: { gameId } }),
       ]);
-      if (replay) return ok({ step: mode?.step ?? 0, replayed: true });
+      if (replay) {
+        // A retry repeats the same action by the same person; anything else
+        // reusing the ID is a client bug, not a replay.
+        if (
+          replay.action !== operation ||
+          replay.actorUserId !== actorUserId ||
+          replay.payloadHash !== payloadHash
+        ) {
+          return err({ kind: "requestIdReused", requestId });
+        }
+        return ok({ step: mode?.step ?? 0, replayed: true });
+      }
       if (mode?.status !== "running" || mode.kind !== module.kind) {
         return err({ kind: "modeNotRunning" });
       }
@@ -419,9 +432,9 @@ export async function actInModeSession<C, S, A extends { type: string }, E>(
         data: {
           gameId,
           requestId,
-          action: `${module.kind}.${action.type}`.slice(0, 64),
+          action: operation,
           actorUserId,
-          payloadHash: hash(action),
+          payloadHash,
           result: json({ step: mode.step + 1, scores: scored.value }),
         },
       });

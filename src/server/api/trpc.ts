@@ -8,6 +8,7 @@
  */
 
 import { initTRPC, TRPCError } from "@trpc/server";
+import { cookies } from "next/headers";
 import superjson from "superjson";
 import { ZodError } from "zod";
 
@@ -31,15 +32,24 @@ import { logger } from "@/logger";
  *
  * @see https://trpc.io/docs/server/context
  */
-export const createTRPCContext = async (opts: { headers: Headers }) => {
+export const createTRPCContext = async (opts: {
+  headers: Headers;
+  /** The response's headers, when there is a response to put cookies on. */
+  resHeaders?: Headers;
+}) => {
   const session = await auth();
   const gameSession = await gameAuth({
     headers: opts.headers,
     user: session?.user,
   });
+  const cookieStore = await cookies();
 
   return {
-    ...opts,
+    headers: opts.headers,
+    // Server-side callers have no response: what they set is dropped.
+    resHeaders: opts.resHeaders ?? new Headers(),
+    /** A request cookie's value. */
+    cookie: (name: string) => cookieStore.get(name)?.value,
     db,
     session,
     gameSession,
@@ -166,14 +176,12 @@ export const protectedUserProcedure = t.procedure
 export const protectedGameUserProcedure = t.procedure
   .use(timingMiddleware)
   .use(({ ctx, next }) => {
-    if (
-      !(
-        typeof ctx?.gameSession?.id === "string" &&
-        typeof ctx?.gameSession?.gameUser?.gameId === "string" &&
-        // does the game id match the game of the gameUser
-        ctx.gameSession.id === ctx.gameSession.gameUser.gameId
-      )
-    ) {
+    if (!(
+      typeof ctx?.gameSession?.id === "string" &&
+      typeof ctx?.gameSession?.gameUser?.gameId === "string" &&
+      // does the game id match the game of the gameUser
+      ctx.gameSession.id === ctx.gameSession.gameUser.gameId
+    )) {
       throw new TRPCError({
         code: "UNAUTHORIZED",
         message: "Not a valid game user for this game.",

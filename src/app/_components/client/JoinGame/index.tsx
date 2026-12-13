@@ -44,36 +44,55 @@ export function JoinGameComponent({
   const [gameTokenData, setGameTokenData] = useGameTokenData();
 
   const codeComplete = gameCode.length === CODE_LENGTH;
+  // Browsers keep the player's credential in a cookie the server reads, so
+  // the preview is asked for every complete code. A credential in page storage
+  // comes from an older version of the app, and is sent along.
   const storedToken = codeComplete
     ? gameTokenData.tokenStorage?.[gameCode]
     : undefined;
   const preview = api.public.resumePreview.useQuery(
-    { gameCode, token: storedToken ?? "" },
-    { enabled: !!storedToken && !joinAsNew, retry: false },
+    { gameCode, token: storedToken },
+    {
+      enabled: codeComplete && !joinAsNew,
+      retry: false,
+      // Leaving a game must not leave "Resume" behind from the cache.
+      staleTime: 0,
+      gcTime: 0,
+      refetchOnMount: "always",
+    },
   );
   const resumable = !joinAsNew && preview.data ? preview.data : undefined;
   const linked = api.public.linkedPlayers.useQuery(
     { gameCode },
-    { enabled: signedIn && codeComplete && !storedToken && !joinAsNew },
+    {
+      enabled:
+        signedIn &&
+        codeComplete &&
+        !joinAsNew &&
+        !preview.isLoading &&
+        !resumable,
+    },
   );
   const savedPlayer = !resumable && !joinAsNew ? linked.data?.[0] : undefined;
   const resumeLinked = api.public.resumeLinked.useMutation({
-    onSuccess: (data) => {
-      setGameTokenData({
+    onSuccess: async (data) => {
+      await setGameTokenData({
         token: data.token,
         code: gameCode,
         gameId: data.gameId,
+        gameUserId: data.gameUser.id,
       });
       router.push(`/game/${data.gameId}/user`);
     },
   });
 
   const join = api.public.joinGame.useMutation({
-    onSuccess: (data) => {
-      setGameTokenData({
+    onSuccess: async (data) => {
+      await setGameTokenData({
         token: data.token,
         code: gameCode,
         gameId: data.gameId,
+        gameUserId: data.gameUser.id,
       });
       router.push(`/game/${data.gameId}/user`);
     },
@@ -178,7 +197,7 @@ export function JoinGameComponent({
           <Button
             disabled={join.isPending}
             onClick={() =>
-              join.mutate({ gameCode, token: storedToken ?? undefined })
+              join.mutate({ gameCode, token: storedToken, resume: true })
             }
           >
             Resume as {resumable.nickname}

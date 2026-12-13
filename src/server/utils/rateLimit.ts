@@ -8,16 +8,20 @@ import { logger } from "@/logger";
 type RedisClient = ReturnType<typeof createClient>;
 
 /**
- * Limits per client address. Joining is generous because a whole event can
- * share one network address (an office or venue Wi-Fi): 60 people joining
- * at once must never be blocked. Guessing codes is limited much harder.
+ * Limits per client address, except where noted (signed-in procedures are
+ * keyed by account). Joining is generous because a whole event can share one
+ * network address (an office or venue Wi-Fi): 60 people joining at once must
+ * never be blocked. Guessing codes is limited much harder.
  */
 export const RATE_LIMITS = {
-  /** Join and resume attempts from one address. */
+  /** Join and resume attempts from one address, and `public.resumeLinked` per account. */
   join: { limit: 300, windowSeconds: 60 },
   /** Join attempts with a code that matches no game. */
   unknownCode: { limit: 30, windowSeconds: 300 },
-  /** Recovery and invitation link redemptions from one address. */
+  /**
+   * Link redemptions: recovery links from one address
+   * (`public.redeemRecovery`), staff invitations per account (`invite.accept`).
+   */
   redeemLink: { limit: 30, windowSeconds: 600 },
   /** Quiz answer saves by one player (keyed by player, not address). */
   teamAnswer: { limit: 60, windowSeconds: 60 },

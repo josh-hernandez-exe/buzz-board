@@ -32,23 +32,26 @@ function streamAccess({
   db: typeof database;
   gameId: string;
   userId: string | undefined;
-  player: { id: string; token: string } | null | undefined;
+  player: { id: string; tokenHash: string } | null | undefined;
 }) {
   return async () => {
     // Deleting a game removes its players and staff too: say so instead.
     const denied = async (message: string) =>
-      (await db.game.findUnique({ where: { id: gameId }, select: { id: true } }))
+      (await db.game.findUnique({
+        where: { id: gameId },
+        select: { id: true },
+      }))
         ? new TRPCError({ code: "FORBIDDEN", message })
         : gameDeletedError();
     if (player) {
       const current = await db.gameUser.findUnique({
         where: { id: player.id },
-        select: { removedAt: true, token: true },
+        select: { removedAt: true, tokenHash: true },
       });
       if (!current || current.removedAt) {
         throw await denied("You were removed from this game.");
       }
-      if (current.token !== player.token) {
+      if (current.tokenHash !== player.tokenHash) {
         throw await denied("This player was recovered on another device.");
       }
       return;

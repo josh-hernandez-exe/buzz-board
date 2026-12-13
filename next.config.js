@@ -5,6 +5,7 @@
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants.js";
 
 import "./src/env.js";
+import { buildSecurityHeaders } from "./src/securityHeaders.js";
 
 /**
  * Files named `page.dev.tsx` / `route.dev.ts` are routes only under
@@ -26,5 +27,13 @@ export default function config(phase) {
   }
   return {
     pageExtensions: devServer ? DEV_ROUTE_EXTENSIONS : ROUTE_EXTENSIONS,
+    async headers() {
+      return [
+        {
+          source: "/(.*)",
+          headers: buildSecurityHeaders({ isDev: devServer }),
+        },
+      ];
+    },
   };
 }

@@ -38,6 +38,8 @@ type CallerOptions = {
   cookies?: Record<string, string>;
   /** Client network address, as a proxy reports it (x-forwarded-for). */
   ip?: string;
+  /** Collects the response headers a procedure sets (for example cookies). */
+  resHeaders?: Headers;
 };
 
 /**
@@ -51,6 +53,7 @@ export async function callerFor({
   signal,
   cookies = {},
   ip,
+  resHeaders = new Headers(),
 }: CallerOptions) {
   const headers = new Headers();
   if (gameId) headers.set("x-buzz-board-game-id", gameId);
@@ -74,7 +77,17 @@ export async function callerFor({
   cookieJar.current = {};
   const gameSession = await pending;
 
-  return createCaller({ headers, db, session, gameSession }, { signal });
+  return createCaller(
+    {
+      headers,
+      resHeaders,
+      cookie: (name: string) => cookies[name],
+      db,
+      session,
+      gameSession,
+    },
+    { signal },
+  );
 }
 
 type Caller = Awaited<ReturnType<typeof callerFor>>;
