@@ -139,14 +139,13 @@ test("rules chosen at creation: a buzz race with queued buzzing", async ({
 test("four-team fair streak: the phone that buzzes and the speakers can differ", async ({
   page: desk,
   browser,
+  baseURL,
 }) => {
   const gameName = `Speaker rehearsal ${Date.now()}`;
   await desk.setViewportSize({ width: 390, height: 844 });
   acceptDialogs(desk);
-  await desk.goto("/dev-login");
-  await desk
-    .getByRole("button", { name: "Sign in as Dev Host", exact: true })
-    .click();
+  await signInAsNewHost(desk.context(), baseURL!, "Fair rotation host");
+  await desk.goto("/dashboard");
   await desk.getByLabel("Game name").fill(gameName);
   const more = desk.getByRole("button", { name: "More teams" });
   await more.click();

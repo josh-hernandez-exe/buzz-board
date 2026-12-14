@@ -145,7 +145,7 @@ test("the event script on the host desk: turns, judging and scores", async ({
   const turn = (team: string, n: number) =>
     expect(
       desk
-        .getByTestId("ranked-controls")
+        .getByRole("region", { name: "Current turn" })
         .getByText(`${team}'s turn (${n} of 12)`),
     ).toBeVisible();
   const wrong = () =>
