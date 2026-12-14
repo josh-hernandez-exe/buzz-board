@@ -102,7 +102,7 @@ export type Action =
   /** The playing team's answer (face-off styles) or the current team's turn (round robin). null is a miss/strike. */
   | { type: "answer"; answerId: string | null; speakerId?: string }
   /** Give up this possession without a guess, strike, speaker or penalty. */
-  | { type: "passTurn"; team: string }
+  | { type: "passTurn"; team: string; expectedWindow?: number }
   | { type: "steal"; answers: Record<string, string | null> }
   | { type: "allPlayRound"; answers: Record<string, string | null> }
   /** Open answering: reveal a row for every team that got it (none = just reveal). */
@@ -115,6 +115,7 @@ export type Action =
       team: string;
       answerId: string | null;
       speakerId?: string;
+      expectedWindow?: number;
       /** Supplied by the server under the room lock, never by the host. */
       claim?: { gameTeamId: string; gameUserId: string | null } | null;
     }

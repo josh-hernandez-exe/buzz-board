@@ -95,7 +95,9 @@ export function BuzzerPanel() {
       o: playable
         ? () => (data.game.isBuzzerListening ? close.mutate() : open.mutate())
         : undefined,
-      n: playable ? () => next.mutate() : undefined,
+      n: playable
+        ? () => next.mutate({ expectedWindow: data.game.buzzerWindow })
+        : undefined,
       c: playable ? verdict("correct") : undefined,
       w: playable ? verdict("wrong") : undefined,
       s: playable ? verdict("skip") : undefined,
@@ -212,7 +214,7 @@ export function BuzzerPanel() {
             size="lg"
             variant="outline"
             disabled={busy}
-            onClick={() => next.mutate()}
+            onClick={() => next.mutate({ expectedWindow: game.buzzerWindow })}
           >
             Next question
           </Button>

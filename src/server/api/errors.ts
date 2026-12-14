@@ -296,13 +296,13 @@ function baseError(error: ServiceError): TRPCError {
       return new TRPCError({
         code: "CONFLICT",
         message:
-          "That buzz was for the previous race. Buzz again for this one.",
+          "The buzzer window changed. Check the current turn and try again.",
       });
     case "rankedFloorChanged":
       return new TRPCError({
         code: "CONFLICT",
         message:
-          "Another team holds the buzz. Check the current team before judging.",
+          "The answering floor changed. Check the current turn before judging.",
       });
     case "rankedSpeakerNotOnTeam":
       return new TRPCError({

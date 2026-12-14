@@ -38,7 +38,11 @@ const actionSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("playOrPass"), play: z.boolean() }),
   z.object({ type: z.literal("answer"), answerId, speakerId: id.optional() }),
-  z.object({ type: z.literal("passTurn"), team: id }),
+  z.object({
+    type: z.literal("passTurn"),
+    team: id,
+    expectedWindow: z.number().int().nonnegative().optional(),
+  }),
   z.object({ type: z.literal("steal"), answers: z.record(id, answerId) }),
   z.object({
     type: z.literal("allPlayRound"),
@@ -49,6 +53,7 @@ const actionSchema = z.discriminatedUnion("type", [
     team: id,
     answerId,
     speakerId: id.optional(),
+    expectedWindow: z.number().int().nonnegative().optional(),
   }),
   z.object({
     type: z.literal("credit"),

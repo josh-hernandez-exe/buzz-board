@@ -59,6 +59,7 @@ export type BuzzWinner = {
 
 export type BuzzerControlError =
   | GameTransactionError
+  | { kind: "buzzWindowChanged" }
   | { kind: "gameFinished" }
   | { kind: "queueEntryNotFound" }
   | { kind: "queueEntryNotActive" }
@@ -434,9 +435,12 @@ export function pauseBuzzer(gameId: string) {
 }
 
 /** Next question: clears every team's state and the queue, buzzer closed. */
-export function resetBuzzer(gameId: string) {
-  return hostAction(gameId, async (tx, _game, rankedTeams) => {
+export function resetBuzzer(gameId: string, expectedWindow?: number) {
+  return hostAction(gameId, async (tx, game, rankedTeams) => {
     if (rankedTeams !== null) {
+      if (expectedWindow !== game.buzzerWindow) {
+        return err({ kind: "buzzWindowChanged" as const });
+      }
       await replaceRankedWindow(tx, gameId, rankedTeams, false);
       return ok({ label: "Reset Ranked Answers buzzer" });
     }

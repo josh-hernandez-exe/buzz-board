@@ -76,7 +76,7 @@ flowchart TD
 | `apply(content, state, action)` | Pure: `Result<{ state, scores }, RuleError>`. `scores` are deltas by team ID. |
 | `undo(current, previous)` | The state to restore. Must never hide anything people have seen. |
 | `enrich?` | Adds server-side facts to the action before `apply` (Sequential Quiz adds which teams answered, for `resolveRemaining`). |
-| `validateAction?`, `sync?` | Ranked Answers checks the held buzz and any named speaker's active team membership under the game lock, and settles the physical race in the same transaction as the board, receipt and score. Undo also resets the race so stale claims cannot be promoted. |
+| `validateAction?`, `sync?` | Ranked Answers checks the host's observed window for race guesses/passes, the held buzz and any named speaker's active team membership under the game lock, and settles the physical race in the same transaction as the board, receipt and score. Technical reset leaves the step alone but invalidates old-window judgments. Undo also resets the race so stale claims cannot be promoted. |
 | `validateAction?` | Read-only checks under the lock after engine validation, **before** any writes (Ranked Answers checks the actual floor holder and speaker membership). |
 | `sync?` | Runs after a successful start, action or undo, before commit (Ranked Answers races retire stale phone claims and queues and set new eligibility). Never called on a replay or stale step. |
 | `ignoresStep?` | Exempts an action from the stale-step check because it carries its own conflict check (Sequential Quiz `grade`). |

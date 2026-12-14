@@ -2,7 +2,7 @@
  * T08 (PR04): live game-state streams over real Redis notifications.
  */
 import { createClient } from "redis";
-import { ok } from "neverthrow";
+import { err, ok } from "neverthrow";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { GameChangeBus } from "@/server/live/gameChangeBus";
@@ -176,6 +176,63 @@ describe("public game-state stream", () => {
 });
 
 describe("joining viewers", () => {
+  it.each([true, false])(
+    "failed refresh ends sensitive=%s cached streams only",
+    async (sensitive) => {
+      const bus = new GameChangeBus(process.env.KV_URL!);
+      const failure = new Error("Projection could not be revalidated");
+      let fail = false;
+      let loads = 0;
+      const feed = new GameFeed(
+        "revalidated",
+        () => bus,
+        async () => {
+          loads++;
+          return fail ? err(failure) : ok({ text: "Projectable text", loads });
+        },
+        { revalidateCached: () => sensitive },
+      );
+      const gameId = `revalidated-${sensitive}-${Date.now()}`;
+      const controller = new AbortController();
+      const stream = collect(feed.subscribe(gameId, controller.signal));
+      const finished = stream.finished.then(
+        () => null,
+        (error: unknown) => error,
+      );
+      try {
+        await eventually(
+          () => stream.values.length,
+          (n) => n >= 2,
+        );
+        expect(stream.values.at(-1)?.text).toBe("Projectable text");
+        fail = true;
+        const before = loads;
+        await bus.notify(gameId);
+        await eventually(
+          () => loads,
+          (n) => n > before,
+        );
+        if (sensitive) {
+          expect(await finished).toBe(failure);
+          expect(feed.subscriberCount(gameId)).toBe(0);
+        } else {
+          expect(feed.subscriberCount(gameId)).toBe(1);
+          fail = false;
+          await bus.notify(gameId);
+          await eventually(
+            () => stream.values.at(-1)?.loads,
+            (n) => n === loads,
+          );
+          expect(stream.values.at(-1)?.loads).toBeGreaterThan(before);
+        }
+      } finally {
+        controller.abort();
+        await finished;
+        await bus.close();
+      }
+    },
+  );
+
   it("a new viewer gets the latest snapshot without a reload for everyone", async () => {
     const bus = new GameChangeBus(process.env.KV_URL!);
     let loads = 0;

@@ -32,7 +32,14 @@ async function room(
   await ra.start();
   const act = async (action: Parameters<typeof ra.act>[0]["action"]) =>
     ra.act({
-      action,
+      action:
+        action.type === "raceAnswer" || action.type === "passTurn"
+          ? {
+              ...action,
+              expectedWindow: (await admin.gameGeneral.currentGameState()).game
+                .buzzerWindow,
+            }
+          : action,
       expectedStep: (await ra.hostView()).step,
       requestId: randomUUID(),
     });
@@ -47,6 +54,88 @@ async function room(
 }
 
 describe("Ranked Answers phone arbitration", () => {
+  it.each(["first", "queue"] as const)(
+    "%s: a delayed reset cannot discard a newer claim",
+    async (mode) => {
+      const { players, act, ra, buzzer, live } = await room(
+        "buzzRotation",
+        mode,
+      );
+      const a = players[0]!,
+        b = players[1]!;
+      await a.buzz();
+      const oldWindow = (await live()).game.buzzerWindow;
+      await act({ type: "raceAnswer", team: a.team, answerId: "a1" });
+      await b.buzz();
+      const current = await live();
+      const before = await ra.hostView();
+      await expect(
+        buzzer.resetBuzzer({ expectedWindow: oldWindow }),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      await expect(buzzer.resetBuzzer()).rejects.toMatchObject({
+        code: "CONFLICT",
+      });
+      expect(await live()).toEqual(current);
+      expect((await ra.hostView()).state).toEqual(before.state);
+    },
+  );
+
+  it.each(["first", "queue"] as const)(
+    "%s: reset invalidates judgments and passes even when the same team buzzes again",
+    async (mode) => {
+      const { players, act, ra, buzzer, live } = await room(
+        "buzzRotation",
+        mode,
+      );
+      const a = players[0]!;
+      await a.buzz();
+      const expectedWindow = (await live()).game.buzzerWindow;
+      const before = await ra.hostView();
+      const actions = [
+        {
+          type: "raceAnswer" as const,
+          team: a.team,
+          answerId: "a1",
+          expectedWindow,
+        },
+        {
+          type: "raceAnswer" as const,
+          team: a.team,
+          answerId: null,
+          expectedWindow,
+        },
+        { type: "passTurn" as const, team: a.team, expectedWindow },
+      ];
+      await buzzer.resetBuzzer({ expectedWindow });
+      for (const claimedAgain of [false, true]) {
+        if (claimedAgain) {
+          await buzzer.startBuzzer();
+          await a.buzz();
+        }
+        const current = await live();
+        for (const action of actions) {
+          await expect(
+            ra.act({
+              action,
+              expectedStep: before.step,
+              requestId: randomUUID(),
+            }),
+          ).rejects.toMatchObject({ code: "CONFLICT" });
+        }
+        expect(await live()).toEqual(current);
+        expect((await ra.hostView()).state).toEqual(before.state);
+      }
+      await buzzer.resetBuzzer({
+        expectedWindow: (await live()).game.buzzerWindow,
+      });
+      // A deliberate host call still works, without a physical claim.
+      await act({ type: "raceAnswer", team: a.team, answerId: "a1" });
+      expect((await live()).gameTeams.find((t) => t.id === a.team)?.score).toBe(
+        35,
+      );
+    },
+  );
+
   it.each(["first", "queue"] as const)(
     "%s: one floor and one claim per team under concurrent taps; one judgment per step",
     async (mode) => {
@@ -83,7 +172,12 @@ describe("Ranked Answers phone arbitration", () => {
         act({ type: "passTurn", team: other.team }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
       const verdict = {
-        action: { type: "raceAnswer" as const, team, answerId: "a1" },
+        action: {
+          type: "raceAnswer" as const,
+          team,
+          answerId: "a1",
+          expectedWindow: held.game.buzzerWindow,
+        },
         requestId: randomUUID(),
         expectedStep: (await ra.hostView()).step,
       };
@@ -116,7 +210,9 @@ describe("Ranked Answers phone arbitration", () => {
       ).rejects.toMatchObject({ code: "CONFLICT" });
       expect((await live()).buzzWinner?.gameTeamId).toBe(other.team);
       const beforeReset = await ra.hostView();
-      await buzzer.resetBuzzer();
+      await buzzer.resetBuzzer({
+        expectedWindow: (await live()).game.buzzerWindow,
+      });
       expect((await live()).buzzWinner).toBeNull();
       expect((await ra.hostView()).state).toEqual(beforeReset.state);
     },
@@ -145,7 +241,9 @@ describe("Ranked Answers phone arbitration", () => {
     await b.buzz();
     // A repeat is a miss despite being a non-null answer.
     await act({ type: "raceAnswer", team: b.team, answerId: "a1" });
-    await buzzer.resetBuzzer();
+    await buzzer.resetBuzzer({
+      expectedWindow: (await live()).game.buzzerWindow,
+    });
     await buzzer.startBuzzer();
     await expect(b.buzz()).rejects.toMatchObject({ code: "CONFLICT" });
     await c.buzz();

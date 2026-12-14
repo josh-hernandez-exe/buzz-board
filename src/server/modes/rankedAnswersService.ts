@@ -91,6 +91,13 @@ export const rankedAnswersModule: ModeModule<
       b.phase === "race" &&
       (action.type === "raceAnswer" || action.type === "passTurn")
     ) {
+      const game = await tx.game.findUniqueOrThrow({
+        where: { id: gameId },
+        select: { buzzerWindow: true },
+      });
+      if (action.expectedWindow !== game.buzzerWindow) {
+        return err({ kind: "rankedFloorChanged" });
+      }
       const holder =
         b.control ??
         (action.type === "raceAnswer"

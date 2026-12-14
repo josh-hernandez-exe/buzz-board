@@ -1546,7 +1546,9 @@ function RaceControls({
             <Button
               variant="outline"
               disabled={disabled || reset.isPending}
-              onClick={() => reset.mutate()}
+              onClick={() =>
+                reset.mutate({ expectedWindow: live.game.buzzerWindow })
+              }
             >
               Reset buzz — no guess
             </Button>
@@ -1568,9 +1570,21 @@ function RaceControls({
           disabled={disabled}
           shown={shown}
           onJudge={(answerId, speakerId) =>
-            send({ type: "raceAnswer", team, answerId, speakerId })
+            send({
+              type: "raceAnswer",
+              team,
+              answerId,
+              speakerId,
+              expectedWindow: live?.game.buzzerWindow,
+            })
           }
-          onPass={() => send({ type: "passTurn", team })}
+          onPass={() =>
+            send({
+              type: "passTurn",
+              team,
+              expectedWindow: live?.game.buzzerWindow,
+            })
+          }
           renderAnswers={(judge, blocked) =>
             answerButtons(judge, `✕ Wrong: ${name(team)}`, blocked)
           }

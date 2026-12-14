@@ -38,6 +38,7 @@ export function matchPreset(rules: Rules): PresetId | null {
         "sharedAnswers",
         "raceLockout",
         "possession",
+        "teamStrikeLimit",
         "rotateSpeakers",
       ] as const
     ).every((k) => !shown[k] || r[k] === current[k]);

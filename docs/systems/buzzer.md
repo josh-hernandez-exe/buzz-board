@@ -193,6 +193,8 @@ In a running **Buzz race** or **Buzzer round robin**, the [Ranked Answers module
 
 The host may record a manual answer without a phone claim. If a team holds the buzz, a different team's judgment or pass is refused. A supplied speaker must be an active player on the answering team, not necessarily the person who pressed the button.
 
+Ranked race judgments, passes and technical resets must supply the host's observed `expectedWindow`. The server checks it under the game lock, so a delayed reset cannot discard a newer claim, and a delayed judgment cannot score a discarded claim even if the same team buzzes again. A fresh, claim-free host call remains valid. Missing or stale windows return `CONFLICT`; older ranked desks must reload before acting. Ordinary buzzer resets and fixed-order board actions keep their existing input compatibility.
+
 | Board transition | What phones see after commit |
 | --- | --- |
 | Start plain Buzz race; find a new row | New, closed window. The host chooses when to open. |
@@ -231,7 +233,7 @@ First mode has no separate "correct" or "wrong" verdict. "Wrong: let others buzz
 
 - **Buzz.** `requestId` is optional (8 to 64 characters of `A-Za-z0-9_-`). `GameBuzzerTab` sends a fresh one per click. It is stored on the claim or entry **only when the buzz is accepted**. A retry by the same player then returns `{ accepted: true, replayed: true }` even after the window closed; a different player using it gets `requestIdReused`. A buzz that was refused leaves no record, so a retry is judged again on current state. Without a `requestId`, a retry from a team that already holds the buzz is still answered as replayed from the team state.
 - **Replays are quiet.** `gameUser.buzzIn` publishes only for a non-replayed accept.
-- **Host actions have no request ID.** They are idempotent by state where it matters: opening an open buzzer, closing a closed one and re-selecting the current mode are no-ops, and a verdict on an entry that is no longer answering is refused. `resetBuzzer`, `undo` and `redo` are not: a duplicated request does it again. The panel disables its buttons while a request is pending.
+- **Host actions have no request ID.** They are idempotent by state where it matters: opening an open buzzer, closing a closed one and re-selecting the current mode are no-ops, and a verdict on an entry that is no longer answering is refused. A ranked reset rejects a repeated or stale window. Ordinary `resetBuzzer`, `undo` and `redo` do not: a duplicated request does it again. The panel disables its buttons while a request is pending.
 - **Rate limiting.** There is none for buzzing. The Redis-backed limits cover joining and chat, and [operations](../operations.md) states they never apply to buzzing or scoring. Overload shows up as `busy` instead (below).
 
 ## Undo and redo history

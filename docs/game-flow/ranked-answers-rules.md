@@ -4,6 +4,8 @@ Ranked Answers ("family-feud style") has been played many ways: on TV, in classr
 
 The host chooses the rules **when creating the game** (or later, on the host desk, until Ranked Answers starts). They pick a **preset** and can then change any option. Presets are only starting points: a preset is a set of option values, and the editor shows "Custom rules" once an option differs from every preset.
 
+Changing a rotation's board-strike limit also makes it custom. Selecting its preset again restores that preset's limit; it does not preserve a custom no-elimination setting.
+
 System docs: [Game Kit](../systems/game-kit.md), [Scores and scoreboard](../systems/scores-and-scoreboard.md), [Buzzer](../systems/buzzer.md) (the buzz race). How a game plays, step by step, is in [Ranked Answers mode](./ranked-answers-mode.md#how-a-game-plays).
 
 Only the options that matter for the chosen style are shown in the editor (`optionsFor`), so sections 2–6 below apply to one style family each:

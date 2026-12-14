@@ -228,9 +228,17 @@ export const gameAdminRouter = createTRPCRouter({
   pauseBuzzer: protectedGameAdminProcedure.mutation(async ({ ctx }) =>
     gameControl(ctx.gameSession.id, pauseBuzzer),
   ),
-  resetBuzzer: protectedGameAdminProcedure.mutation(async ({ ctx }) =>
-    gameControl(ctx.gameSession.id, resetBuzzer),
-  ),
+  resetBuzzer: protectedGameAdminProcedure
+    .input(
+      z
+        .object({ expectedWindow: z.number().int().nonnegative().optional() })
+        .optional(),
+    )
+    .mutation(({ ctx, input }) =>
+      gameControl(ctx.gameSession.id, (gameId) =>
+        resetBuzzer(gameId, input?.expectedWindow),
+      ),
+    ),
   /** Queue mode, buzzer history (undo/redo) and mode switching. */
   buzzer: createTRPCRouter({
     history: protectedGameAdminProcedure.query(({ ctx }) =>

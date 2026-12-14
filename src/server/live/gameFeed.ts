@@ -189,10 +189,11 @@ export class GameFeed<T> {
             sink.pending = { value: result.value };
           } else if (
             !sink.delivered ||
-            this.options.isTerminal?.(result.error)
+            this.options.isTerminal?.(result.error) ||
+            (entry.latest !== undefined &&
+              this.options.revalidateCached?.(entry.latest))
           ) {
-            // A subscriber that never received state cannot continue, and
-            // nobody can continue once the game itself is gone.
+            // Sensitive cached text must not survive a failed revalidation.
             sink.pending = { error: result.error };
           } else {
             logger.warn(

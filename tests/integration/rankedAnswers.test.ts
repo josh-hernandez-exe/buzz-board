@@ -55,8 +55,20 @@ async function act(
     ReturnType<typeof requestCaller>["rankedAnswers"]["act"]
   >[0]["action"],
 ) {
-  const { step } = await ra.hostView();
-  return ra.act({ action, expectedStep: step, requestId: rid() });
+  const { step, gameId } = await ra.hostView();
+  const guarded =
+    action.type === "raceAnswer" || action.type === "passTurn"
+      ? {
+          ...action,
+          expectedWindow: (
+            await db.game.findUniqueOrThrow({
+              where: { id: gameId },
+              select: { buzzerWindow: true },
+            })
+          ).buzzerWindow,
+        }
+      : action;
+  return ra.act({ action: guarded, expectedStep: step, requestId: rid() });
 }
 
 describe("setup", () => {

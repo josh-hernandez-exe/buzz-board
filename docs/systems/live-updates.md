@@ -140,7 +140,7 @@ The host's own screen updates through the same stream as everyone else's, not fr
 - **Newest only.** Each stream holds at most one pending snapshot, so a slow client costs bounded memory and skips intermediate states. This is safe because every message is a complete state.
 - **New viewer.** A new subscriber normally receives the last snapshot (`latest`) without a reload, or joins the read in progress (see [load-scaling.md](../load-scaling.md#why-per-user-cost-stays-flat)). The exception is a public snapshot with active chat projection: `revalidateCached` requests a fresh read rather than replaying potentially removed text.
 - **Options.** `topics` (what triggers a reload; chat uses the game topic and the chat topic), `coalesceMs` (wait before reading so a burst costs one read), `refreshEveryMs` (a timer that reloads while anyone is subscribed), `isTerminal` (errors that end all streams).
-- **Load errors.** A stream that never received state gets the error. A terminal error (`GameNotFoundError`) ends every stream: `endWhenGameDeleted` turns it into `NOT_FOUND` "This game was deleted by its host." Any other error is logged and the old state stays.
+- **Load errors.** A stream that never received state gets the error. A terminal error (`GameNotFoundError`) ends every stream: `endWhenGameDeleted` turns it into `NOT_FOUND` "This game was deleted by its host." A failed read also ends every stream with sensitive cached state (`revalidateCached`), so the audience hides projected text rather than retaining a potentially removed message. For ordinary cached state, other errors are logged and the old state stays.
 
 | Feed | Loader | Coalescing | Periodic re-check |
 | --- | --- | --- | --- |
