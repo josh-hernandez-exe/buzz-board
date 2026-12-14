@@ -2,7 +2,7 @@ Buzz-Board runs buzzers and a live scoreboard. Present your questions however yo
 
 ## How do I create a game?
 
-1. Choose **Host a game** on the home page and sign in.
+1. Choose **Sign in** under **Hosting?** on the home page, or **Go to my games** if you're already signed in.
 2. Give the game a name. Under **Player grouping**, choose **As teams** or **Individually**; for teams, pick how many to start with.
 3. Choose how buzzing works: **First buzz wins** or **Queue**. You can change this later between questions. See [Buzzing modes and undo](/help/buzzing).
 4. Under **Game**, keep **Buzzer and scoreboard**, or choose a game mode: **Ranked Answers** with its rules (see [Ranked Answers](/help/ranked-answers)), or **Category Grid** (see [Category Grid](/help/category-grid)).

@@ -40,7 +40,7 @@ Too many changes arrived at the same moment, and yours was not saved. Try again.
 
 ## The page says it's reconnecting
 
-The live connection dropped. Your buzzer still works, but what you see may be out of date until it reconnects. If it says live updates stopped, reload the page.
+The page retries automatically when the live connection drops. The scores and buzzers banner appears only if a reconnect takes at least 3 seconds and disappears as soon as the connection returns. Your buzzer still works, but what you see may be out of date until then. If it says live updates stopped, reload the page.
 
 ## I was sent back to the join page
 
