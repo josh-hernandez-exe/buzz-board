@@ -752,6 +752,13 @@ function Controls({ view }: { view: HostView }) {
       )}
       {!turnDesk && renderBoard()}
 
+      {running &&
+        content.rules.playStyle !== "buzzRace" &&
+        content.rules.playStyle !== "buzzRotation" &&
+        !(
+          board?.phase === "faceOff" && content.rules.faceOffMethod === "buzzer"
+        ) && <RankedBuzzerControls disabled={busy} activeOnly />}
+
       {running && !state.finished && (
         <div data-testid="ranked-controls" className="flex flex-col gap-3">
           {(!board || board.phase === "closed") && (
@@ -1147,7 +1154,7 @@ function PhaseControls({
           </p>
           {rules.faceOffMethod === "buzzer" && (
             <>
-              <RankedBuzzerControls disabled={disabled} holder={!!holder} />
+              <RankedBuzzerControls disabled={disabled} />
               <fieldset className="flex flex-wrap gap-3 text-sm">
                 <legend>Who buzzed first?</legend>
                 {teams.map((t) => (
@@ -1564,7 +1571,7 @@ function RaceControls({
           ))}
         </select>
         {!board.control && eligible.length > 0 && (
-          <RankedBuzzerControls disabled={disabled} holder={!!holder} />
+          <RankedBuzzerControls disabled={disabled} />
         )}
       </div>
       {team && (
@@ -1633,10 +1640,10 @@ function RaceControls({
 
 function RankedBuzzerControls({
   disabled,
-  holder,
+  activeOnly = false,
 }: {
   disabled: boolean;
-  holder: boolean;
+  activeOnly?: boolean;
 }) {
   const live = useLiveGameState().data;
   const open = api.gameAdmin.startBuzzer.useMutation();
@@ -1645,6 +1652,11 @@ function RankedBuzzerControls({
   const setMode = api.gameAdmin.buzzer.setMode.useMutation();
   if (!live) return null;
   const listening = live.game.isBuzzerListening;
+  const holder =
+    live.game.buzzerMode === "queue"
+      ? live.buzzQueue.some((entry) => entry.status === "answering")
+      : !!live.buzzWinner;
+  if (activeOnly && !listening && !holder) return null;
   const busy =
     disabled ||
     open.isPending ||
@@ -1656,6 +1668,7 @@ function RankedBuzzerControls({
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span role="status">
+        {activeOnly && "Separate phone buzzer: "}
         {holder
           ? `Buzz claimed · buzzer ${listening ? "open" : "closed"}`
           : listening

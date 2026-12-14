@@ -174,6 +174,7 @@ Procedures called by each panel (`gameAdmin.*` unless stated; all through the br
 Details worth knowing:
 - Mode panels show "Loading…" until `hostView` returns **this** game's view (`query.data.gameId === gameId`), because the query cache is not keyed by game. See [game-kit.md](./game-kit.md).
 - Ranked Play refreshes the host view on both board and window changes. In plain Buzz race a second desk must pick up the new step even when a pass changed no visible rows. Pausing an open queue preserves the current answering team.
+- Outside buzz-driven phases, Play shows the separate phone buzzer controls only while it is listening or has a holder. This lets a host close an inherited queue and clear its claim without judging a fixed turn or switching tabs.
 - `QuestionLibrary`, `BankJson`, `QuestionEditor` (with `MediaEditor`) and `DraftConflict` are shared by the Category Grid and Quiz editors.
 - Keyboard shortcuts are registered with `useHotkeys`: the buzzer panel uses O (open or close), N (next question), C, W and S (judge in queue mode); Ranked Answers uses digits for answer ranks and X for a strike; Quiz uses N, L and R; Category Grid uses C, W, R and B. `useHotkeys` ignores a key while someone is typing, when a modifier is held, while a dialog is open and on key repeat, and when the preference is off. `HotkeyHint` turns the preference on or off (WCAG 2.1.4), and buttons set `aria-keyshortcuts` only while shortcuts are on.
 - Chat opens its stream only while `ChatPanel` is mounted.

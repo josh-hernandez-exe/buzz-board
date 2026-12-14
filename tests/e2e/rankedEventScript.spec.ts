@@ -97,6 +97,7 @@ test("the event script on the host desk: turns, judging and scores", async ({
   const game = await createGameForHost(host.id, {
     name: `Event ${Date.now()}`,
     teams: 4,
+    buzzerMode: "queue",
   });
   const teams = await db.gameTeam.findMany({
     where: { gameId: game.id },
@@ -135,6 +136,17 @@ test("the event script on the host desk: turns, judging and scores", async ({
   const desk = await hostContext.newPage();
   desk.on("dialog", (d) => void d.accept());
   await desk.goto(`/game/${game.id}/admin`);
+  // Carry a real open queue and a held phone buzz into the fixed-order board.
+  await desk.getByRole("tab", { name: "Play", exact: true }).click();
+  await desk.getByRole("button", { name: "Open buzzer", exact: true }).click();
+  await player.getByRole("button", { name: "Buzz", exact: true }).click();
+  await expect
+    .poll(async () =>
+      db.buzzQueueEntry.count({
+        where: { gameId: game.id, status: "answering" },
+      }),
+    )
+    .toBe(1);
   await desk.getByRole("tab", { name: "Ranked Answers" }).click();
   await desk.getByRole("button", { name: "Start Ranked Answers" }).click();
   await desk
@@ -153,6 +165,14 @@ test("the event script on the host desk: turns, judging and scores", async ({
   const pick = (label: string) =>
     desk.getByRole("button", { name: label, exact: true }).click();
 
+  await turn("Team A", 1);
+  await desk.getByRole("button", { name: "Close buzzer" }).click();
+  await expect(player.getByTestId("turn-card")).toHaveText(
+    "Your team's turn! Say your answer.",
+  );
+  await desk.getByText("Buzz tools", { exact: true }).click();
+  await desk.getByRole("button", { name: "Reset buzz — no guess" }).click();
+  await expect(desk.getByText("Buzz tools", { exact: true })).toHaveCount(0);
   await turn("Team A", 1);
   await expect(desk.getByTestId("ranked-board")).toContainText("Zoom");
   await expect(player.getByTestId("ranked-row")).toHaveCount(9);

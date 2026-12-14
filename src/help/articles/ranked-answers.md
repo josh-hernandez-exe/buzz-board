@@ -64,7 +64,7 @@ Starting Ranked Answers takes you from setup to **Play**. Choose **Show this boa
 - **Face-off:** pick who buzzed first (Buzzer style) and what each team said, then **Record face-off**. If nobody finds an answer, record it and run the face-off again.
 - **Playing:** press the answer the team gave, or **Strike**.
 - **Steal:** pick each stealing team's answer, then **Record steal**.
-- **Round robin:** the desk shows the next team in fixed order. Judge a new row, a wrong guess or a duplicate; **Pass / timeout** uses a turn but never a strike or miss penalty.
+- **Round robin:** the desk shows the next team in fixed order. If a separate phone buzzer was already open, choose **Close buzzer** to switch phones back to their turn cards. **Buzz tools → Reset buzz — no guess** clears a held claim without advancing the board. These tools disappear when no longer needed. Judge a new row, a wrong guess or a duplicate; **Pass / timeout** uses a turn but never a strike or miss penalty.
 - **Open answering:** tap every team that got it, then the answer. Tapping an answer with no team chosen just reveals it for no points. With a miss penalty, choose one team and press **Wrong** to take points off.
 - **Pass-along:** the default is a fixed rotation with a streak. Each new row scores once. A miss hands off; the points already earned stay with the team.
 - **Buzz race:** the real buzzer supplies the answering team. When nobody has buzzed, choose an eligible team for a spoken or text answer. A correct answer closes the race; choose **Open buzzer** when you're ready for another guess. Wrong guesses and duplicates count towards your configured lockout. **Reset buzz — no guess** discards a technical buzz without a turn, score or strike.
