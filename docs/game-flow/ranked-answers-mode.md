@@ -72,6 +72,19 @@ flowchart TD
 
 **Buzz race:** every guess is a new race. The board judgment also settles the phone buzzer. A hit does not reopen it: the host starts the next race. **Buzzer round robin** instead reopens to teams that still owe a turn this cycle, unless a streak keeps the floor. Both support host calls, technical buzz resets and passes. The host desk keeps the original buzzer's name through a streak, even when a different teammate speaks or the desk reloads. Speaker selection and the participation checklist are not on the public display.
 
+**Buzz in and keep answering** is the fair rotation's streak preset, not a separate mode. Unlike the one-guess rotation, every board begins with phones closed. With either rotation the host can correct **Team answering**; the new team holds the floor immediately. The displaced team keeps its points and remains eligible, since a correction is neither a pass nor a strike. No team already out or finished this cycle can be called back in.
+
+```mermaid
+flowchart LR
+    S["Show question; phones closed"] -->|"Open buzzer"| R["Eligible teams race"]
+    R -->|"First valid buzz"| T["Team answers"]
+    T -->|"New row: score it"| T
+    T -->|"Miss or pass; teams and rows remain"| R
+    T -->|"Last row found or all teams out"| E["Board closed"]
+```
+
+In contrast, the **plain Buzz race** loop is:
+
 ```mermaid
 flowchart TD
     S["Show this board"] --> B["Open buzzer: teams buzz"]

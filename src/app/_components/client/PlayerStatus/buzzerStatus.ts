@@ -163,7 +163,7 @@ function teamBuzzerStatus(
           tone: board.control === team.id ? "won" : "waiting",
           message:
             board.control === team.id
-              ? "Your team keeps the floor. Give the next guess without buzzing."
+              ? "Your team has the floor. Give your answer without buzzing."
               : "Another team holds the floor.",
         };
       if (!board.eligibleBuzzTeams.includes(team.id))

@@ -103,6 +103,12 @@ export type Action =
   | { type: "answer"; answerId: string | null; speakerId?: string }
   /** Give up this possession without a guess, strike, speaker or penalty. */
   | { type: "passTurn"; team: string; expectedWindow?: number }
+  | {
+      type: "assignFloor";
+      team: string;
+      expectedHolder: string | null;
+      expectedWindow: number;
+    }
   | { type: "steal"; answers: Record<string, string | null> }
   | { type: "allPlayRound"; answers: Record<string, string | null> }
   /** Open answering: reveal a row for every team that got it (none = just reveal). */
@@ -198,6 +204,11 @@ export function currentTurnTeam(b: BoardState): string | null {
 /** Teams that can win a fresh buzz. A held streak needs no new buzz. */
 export function eligibleBuzzTeams(b: BoardState): string[] {
   if (b.phase !== "race" || b.control !== null) return [];
+  return remainingRaceTeams(b);
+}
+
+/** A host correction may change possession, never lockouts or cycle order. */
+export function remainingRaceTeams(b: BoardState): string[] {
   return b.teams.filter(
     (t) => !b.lockedOut?.includes(t) && !b.cycleUsed?.includes(t),
   );
@@ -424,6 +435,15 @@ export function apply(
     b.control ? b.control === team : eligibleBuzzTeams(b).includes(team);
 
   switch (action.type) {
+    case "assignFloor": {
+      if (b.phase !== "race" || rules.playStyle !== "buzzRotation")
+        return err({ kind: "wrongPhase", phase: b.phase });
+      if (!remainingRaceTeams(b).includes(action.team))
+        return err({ kind: "teamLockedOut", team: action.team });
+      b.control = action.team;
+      delete b.streakBuzzedBy;
+      return done(b);
+    }
     case "faceOff": {
       const wrong =
         needPhase("faceOff") ??

@@ -79,7 +79,7 @@ This decides the shape of a board. Every other option hangs off it.
 
 The host judges once: the score, board and physical buzzer change in the same game transaction. Phone eligibility is checked on the server for first-buzz and queue, not merely in the host's picker. A fresh race never promotes a stale buzz from the previous window. A right answer in plain Buzz race leaves the buzzer closed until the host chooses **Open buzzer**. A board strikeout still applies after reopening, another team's find, reconnecting or starting a new cycle. The board closes when everybody strikes out.
 
-For a four-team event, try **Buzzer round robin**, one board strike, direct 10-to-1 rank points and no miss penalty. C can win, then A, B can pass by host call, then D can win. Order is determined anew each cycle; a team that didn't buzz hasn't used its turn. Speaker rotation and the choice to keep the floor on hits are independent.
+For a four-team streak event, choose **Buzz in and keep answering** (`buzzRotation`, `possession: streak`, one board strike). Set your desired rank points and miss penalty. Showing the question doesn't open the phones: the host opens the first race. C can find two rows in one turn, miss, and keep both scores; A can buzz, B can pass by host call, then D can buzz. A team that didn't buzz hasn't used its turn. **Team answering** can correct possession without consuming a turn or moving any points, but cannot select a struck-out or already-played team. Choose the **Buzzer round robin** preset instead for one guess per turn and an automatic first opening. Speaker rotation is independent.
 
 ## 6. All-play and open answering
 

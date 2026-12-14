@@ -6,7 +6,7 @@ import { sampleContent } from "@/utils/rankedAnswers/sample";
 import { createGame, db, joinAsGuest } from "../support/integration";
 
 async function room(
-  style: "buzzRace" | "buzzRotation" | "roundRobin",
+  style: "buzzRace" | "buzzRotation" | "buzzStreak" | "roundRobin",
   mode: "first" | "queue",
   rules: Partial<Rules> = {},
   teams = 3,
@@ -54,6 +54,113 @@ async function room(
 }
 
 describe("Ranked Answers phone arbitration", () => {
+  it.each(["first", "queue"] as const)(
+    "%s: show a question in silence, open once, score a streak and hand off to every remaining team",
+    async (mode) => {
+      const { players, live, act, buzzer, ra } = await room(
+        "buzzStreak",
+        mode,
+        {},
+        4,
+      );
+      const [a, b, c, d] = players;
+      const revealed = await live();
+      expect((await ra.hostView()).view?.board?.prompt).toBe(
+        "Things people hang on a holiday tree",
+      );
+      expect(revealed.game.isBuzzerListening).toBe(false);
+      await expect(c!.buzz()).rejects.toMatchObject({ code: "CONFLICT" });
+      await buzzer.startBuzzer({ expectedWindow: revealed.game.buzzerWindow });
+      await c!.buzz();
+      const firstWindow = (await live()).game.buzzerWindow;
+      const assign = (
+        team: string,
+        expectedHolder: string | null,
+        expectedWindow: number | undefined,
+      ) => {
+        if (expectedWindow === undefined)
+          throw new Error("The ranked host did not receive a buzzer window.");
+        return act({
+          type: "assignFloor",
+          team,
+          expectedHolder,
+          expectedWindow,
+        });
+      };
+      // A host who saw an empty floor may not silently displace a new claim.
+      await expect(assign(a!.team, null, firstWindow)).rejects.toMatchObject({
+        code: "CONFLICT",
+      });
+      if (mode === "queue") await b!.buzz();
+      for (const [answerId, score] of [
+        ["a1", 35],
+        ["a2", 62],
+      ] as const) {
+        await act({ type: "raceAnswer", team: c!.team, answerId });
+        const held = await live();
+        expect(held.gameTeams.find((t) => t.id === c!.team)?.score).toBe(score);
+        expect(held.game.isBuzzerListening).toBe(false);
+        expect((await ra.hostView()).state?.board).toMatchObject({
+          control: c!.team,
+          turn: 0,
+        });
+        await expect(a!.buzz()).rejects.toMatchObject({ code: "CONFLICT" });
+      }
+      const streakWindow = (await live()).game.buzzerWindow;
+      await act({ type: "raceAnswer", team: c!.team, answerId: null });
+      const race = await live();
+      expect(race.game.isBuzzerListening).toBe(true);
+      expect(race.buzzQueue).toEqual([]);
+      expect(race.gameTeams.find((t) => t.id === c!.team)?.score).toBe(62);
+      await expect(c!.buzz()).rejects.toMatchObject({ code: "CONFLICT" });
+      await a!.buzz();
+      const window = (await live()).game.buzzerWindow;
+      await expect(
+        assign(d!.team, a!.team, streakWindow),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      await expect(assign(c!.team, a!.team, window)).rejects.toMatchObject({
+        code: "PRECONDITION_FAILED",
+      });
+      await assign(b!.team, a!.team, window);
+      expect((await ra.hostView()).state?.board).toMatchObject({
+        control: b!.team,
+        turn: 1,
+        cycleUsed: [c!.team],
+        teamStrikes: { [c!.team]: 1 },
+      });
+      await expect(
+        act({ type: "raceAnswer", team: a!.team, answerId: "a3" }),
+      ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+      // Correct an ongoing streak too, without moving its earned row.
+      await act({ type: "raceAnswer", team: b!.team, answerId: "a3" });
+      await assign(a!.team, b!.team, (await live()).game.buzzerWindow);
+      await act({ type: "passTurn", team: a!.team });
+      await expect(a!.buzz()).rejects.toMatchObject({ code: "CONFLICT" });
+      await b!.buzz();
+      await act({ type: "passTurn", team: b!.team });
+      await d!.buzz();
+      await act({ type: "passTurn", team: d!.team });
+      const board = (await ra.hostView()).state?.board;
+      expect(board).toMatchObject({
+        cycle: 2,
+        turn: 4,
+        cycleUsed: [],
+        lockedOut: [c!.team],
+      });
+      expect(board?.revealed.map((row) => row.teams)).toEqual([
+        [c!.team],
+        [c!.team],
+        [b!.team],
+      ]);
+      await expect(c!.buzz()).rejects.toMatchObject({ code: "CONFLICT" });
+      await a!.buzz();
+      await act({ type: "closeBoard" });
+      await act({ type: "startBoard", boardId: "dinner" });
+      expect((await live()).game.isBuzzerListening).toBe(false);
+      await buzzer.startBuzzer();
+      await c!.buzz();
+    },
+  );
   it.each(["first", "queue"] as const)(
     "%s: delayed open, close and reset controls cannot affect a newer claim",
     async (mode) => {
@@ -279,6 +386,7 @@ describe("Ranked Answers phone arbitration", () => {
     const a = players[0]!,
       b = players[1]!,
       mate = players[3]!;
+    await buzzer.startBuzzer();
     await a.buzz();
     await expect(
       act({

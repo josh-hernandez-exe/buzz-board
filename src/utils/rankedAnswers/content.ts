@@ -242,6 +242,7 @@ export type PresetId =
   | "passAlong"
   | "buzzRace"
   | "buzzRotation"
+  | "buzzStreak"
   | "allPlay"
   | "uniqueAnswers";
 
@@ -330,6 +331,18 @@ export const PRESETS: Preset[] = [
     rules: {
       playStyle: "buzzRotation",
       possession: "oneGuess",
+      teamStrikeLimit: 1,
+    },
+  },
+  {
+    id: "buzzStreak",
+    label: "Buzz in and keep answering",
+    teams: [2, 50],
+    summary:
+      "Read the board, then open the buzzer. Each new row scores for the same team. On a miss, the remaining teams buzz for the next turn.",
+    rules: {
+      playStyle: "buzzRotation",
+      possession: "streak",
       teamStrikeLimit: 1,
     },
   },

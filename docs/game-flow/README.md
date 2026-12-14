@@ -58,7 +58,7 @@ A mode is a structured game that runs on [Game Kit](../systems/game-kit.md). Sta
 
 | Mode | Feels like | How answers arrive | Teams |
 | --- | --- | --- | --- |
-| [Ranked Answers](./ranked-answers-mode.md) | A family-feud board with ranked answers | Host reveals answers; face-offs use the buzzer or hidden picks | At least two teams |
+| [Ranked Answers](./ranked-answers-mode.md) | One question with several hidden rows | Choose open answers, fixed turns, buzzer turns, face-offs or simultaneous guesses. For buzzer streaks: show the question, open, score rows, hand off on a miss. | At least two teams |
 | [Category Grid](./category-grid-mode.md) | A jeopardy board of categories and values | Teams buzz, the host judges | At least one team or player |
 | [Sequential Quiz](./sequential-quiz-mode.md) | A pub quiz in rounds | Each team types one answer on a phone | At least one team; in an individual game each player answers for themselves |
 

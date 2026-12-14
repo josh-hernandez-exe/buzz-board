@@ -37,6 +37,12 @@ const actionSchema = z.discriminatedUnion("type", [
       .max(2),
   }),
   z.object({ type: z.literal("playOrPass"), play: z.boolean() }),
+  z.object({
+    type: z.literal("assignFloor"),
+    team: id,
+    expectedHolder: id.nullable(),
+    expectedWindow: z.number().int().nonnegative(),
+  }),
   z.object({ type: z.literal("answer"), answerId, speakerId: id.optional() }),
   z.object({
     type: z.literal("passTurn"),

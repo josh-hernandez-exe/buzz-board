@@ -27,6 +27,7 @@ import {
   contentSchema,
   defaultRules,
   preflight,
+  resolveRules,
   type Content,
 } from "@/utils/rankedAnswers/content";
 import {
@@ -89,7 +90,9 @@ export const rankedAnswersModule: ModeModule<
     if (!b) return ok(undefined);
     if (
       b.phase === "race" &&
-      (action.type === "raceAnswer" || action.type === "passTurn")
+      (action.type === "raceAnswer" ||
+        action.type === "passTurn" ||
+        action.type === "assignFloor")
     ) {
       const game = await tx.game.findUniqueOrThrow({
         where: { id: gameId },
@@ -104,7 +107,11 @@ export const rankedAnswersModule: ModeModule<
           ? action.claim
           : await getBuzzWinner(gameId, tx, rankedPhoneTeams(state))
         )?.gameTeamId;
-      if (holder && holder !== action.team) {
+      if (
+        action.type === "assignFloor"
+          ? (holder ?? null) !== action.expectedHolder || holder === action.team
+          : holder && holder !== action.team
+      ) {
         return err({ kind: "rankedFloorChanged" });
       }
     }
@@ -151,9 +158,12 @@ export const rankedAnswersModule: ModeModule<
           : undefined;
     const open =
       change === "undo" ||
-      content.rules.playStyle === "buzzRotation" ||
-      (action?.type === "raceAnswer" && !hit) ||
-      action?.type === "passTurn";
+      action?.type === "passTurn" ||
+      (action?.type === "raceAnswer" &&
+        (content.rules.playStyle === "buzzRotation" || !hit)) ||
+      (action?.type === "startBoard" &&
+        content.rules.playStyle === "buzzRotation" &&
+        resolveRules(content.rules).possession === "oneGuess");
     await replaceRankedWindow(
       tx,
       gameId,

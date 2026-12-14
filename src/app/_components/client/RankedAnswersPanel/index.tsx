@@ -36,6 +36,7 @@ import {
 import {
   currentTurnTeam,
   eligibleBuzzTeams,
+  remainingRaceTeams,
   stealersOf,
 } from "@/utils/rankedAnswers/engine";
 import { TeamGuess, TurnDesk } from "./TeamGuess";
@@ -644,7 +645,7 @@ function Preflight({
 
 function Controls({ view }: { view: HostView }) {
   const utils = api.useUtils();
-  const teams = useLiveGameState().data?.gameTeams;
+  const live = useLiveGameState().data;
   const content = view.content!;
   const state = view.state!;
   const board = state.board;
@@ -690,6 +691,7 @@ function Controls({ view }: { view: HostView }) {
         <RankedAnswersBoard
           view={view.view}
           names={names}
+          buzzer={live}
           rowAction={rowAction}
           hostAnswers={
             boardContent && board
@@ -729,7 +731,7 @@ function Controls({ view }: { view: HostView }) {
             aria-label="Team scores"
             className="flex min-w-0 gap-3 overflow-x-auto"
           >
-            {teams?.map((t) => (
+            {live?.gameTeams.map((t) => (
               <span className="shrink-0" key={t.id}>
                 {t.name}: <strong>{t.score}</strong>
               </span>
@@ -1492,8 +1494,8 @@ function OpenControls({
 }
 
 /**
- * A real claim takes priority over a host call. The board and buzzer are
- * judged together on the server, not by a second request from this tab.
+ * The server judges the board and buzzer together. Only an explicit fair
+ * rotation assignment may displace a claim without judging it.
  */
 function RaceControls({
   board,
@@ -1527,6 +1529,8 @@ function RaceControls({
   const [chosen, setChosen] = useState<string | null>(null);
   const locked = board.lockedOut ?? [];
   const eligible = eligibleBuzzTeams(board);
+  const fair = rules.playStyle === "buzzRotation";
+  const expectedWindow = live?.game.buzzerWindow;
   const floor =
     board.control ?? (holder && eligible.includes(holder) ? holder : null);
   const team = floor ?? (chosen && eligible.includes(chosen) ? chosen : null);
@@ -1548,32 +1552,59 @@ function RaceControls({
       {rules.playStyle === "buzzRotation" && (
         <p className="text-sm">
           {board.control
-            ? `${name(board.control)} keeps the floor; no new buzz needed.`
+            ? `${name(board.control)} has the floor; no new buzz needed.`
             : `May buzz or be called: ${eligible.map(name).join(", ")}.`}
           {!!board.cycleUsed?.length &&
             ` Already played this cycle: ${board.cycleUsed.map(name).join(", ")}.`}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label="Team answering"
-          className={field}
-          value={team ?? ""}
-          disabled={!!floor || disabled}
-          onChange={(e) => setChosen(e.target.value || null)}
-        >
-          <option value="">Choose a team…</option>
-          {(board.control ? [board.control] : eligible).map((t) => (
-            <option key={t} value={t}>
-              {name(t)}
-              {t === holder ? " (holds the buzz)" : ""}
+        <label className="flex items-center gap-2 text-sm">
+          Team answering
+          <select
+            className={field}
+            value={team ?? ""}
+            disabled={
+              disabled || (fair ? expectedWindow === undefined : !!floor)
+            }
+            onChange={(e) => {
+              if (!fair) setChosen(e.target.value || null);
+              else if (expectedWindow !== undefined) {
+                send({
+                  type: "assignFloor",
+                  team: e.target.value,
+                  expectedHolder: floor,
+                  expectedWindow,
+                });
+              }
+            }}
+          >
+            <option value="" disabled={fair}>
+              Choose a team…
             </option>
-          ))}
-        </select>
+            {(fair ? remainingRaceTeams(board) : eligible).map((t) => (
+              <option key={t} value={t}>
+                {name(t)}
+                {t === holder ? " (holds the buzz)" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
         {!board.control && eligible.length > 0 && (
           <RankedBuzzerControls disabled={disabled} />
         )}
       </div>
+      {fair && (
+        <p className="text-muted-foreground text-sm">
+          {expectedWindow === undefined
+            ? "Waiting for the current buzzer state before changing teams."
+            : floor
+              ? "Wrong team on the floor? Change Team answering. This moves the turn without changing points or strikes."
+              : live?.game.isBuzzerListening
+                ? "Waiting for a buzz. You can also call a team using Team answering."
+                : "Read the question, then open the buzzer or call a team using Team answering."}
+        </p>
+      )}
       {team && (
         <p className="text-muted-foreground text-sm">
           A wrong or duplicate guess ends the turn
@@ -1631,9 +1662,11 @@ function RaceControls({
   ) : (
     <TurnDesk board={renderBoard()}>
       {turnSummary}
-      <p className="text-muted-foreground text-sm">
-        Wait for a buzz, or choose a team for a spoken or text answer.
-      </p>
+      {!fair && (
+        <p className="text-muted-foreground text-sm">
+          Wait for a buzz, or choose a team for a spoken or text answer.
+        </p>
+      )}
     </TurnDesk>
   );
 }

@@ -5,7 +5,7 @@ Buzz-Board runs buzzers and a live scoreboard. Present your questions however yo
 1. Choose **Sign in** under **Hosting?** on the home page, or **Go to my games** if you're already signed in.
 2. Give the game a name. Under **Player grouping**, choose **As teams** or **Individually**; for teams, pick how many to start with.
 3. Choose how buzzing works: **First buzz wins** or **Queue**. You can change this later between questions. See [Buzzing modes and undo](/help/buzzing).
-4. Under **Game**, keep **Buzzer and scoreboard**, or choose a game mode: **Ranked Answers** with its rules (see [Ranked Answers](/help/ranked-answers)), or **Category Grid** (see [Category Grid](/help/category-grid)).
+4. Under **Game**, choose the loop you want. **Buzzer and scoreboard** is for questions you present and score yourself. In [Ranked Answers](/help/ranked-answers), one question has several hidden answers; choose **Buzz in and keep answering** for buzzer-selected streaks. In [Category Grid](/help/category-grid), pick a clue, judge a buzz and give the next pick to the winner. In [Sequential Quiz](/help/sequential-quiz), every team types an answer; lock, mark and reveal them together.
 5. Select **Create game**. You'll go straight to the host desk.
 
 New games start in the **lobby**. Players can join and pick names before you begin.
@@ -18,9 +18,10 @@ The bar at the top always shows the game's name and status, the join code, **Cop
 
 | Tab | What it's for |
 | --- | --- |
-| **Play** | The buzzer and scores: everything you need during a question. |
-| **Ranked Answers** | Family-feud style boards. See [Ranked Answers](/help/ranked-answers). |
-| **Category Grid** | Jeopardy style categories and clues. See [Category Grid](/help/category-grid). A game shows the tab of the mode it's set up for, or both before you choose. |
+| **Play** | Basic buzzer and manual scores, or the live Ranked Answers board with team, speaker, buzzer and scoring controls. |
+| **Ranked Answers** | Set up boards and rules; once started, run them on **Play**. See [Ranked Answers](/help/ranked-answers). |
+| **Category Grid** | Set up and play categories and clues. See [Category Grid](/help/category-grid). |
+| **Quiz** | Set up and run typed-answer rounds. See [Sequential Quiz](/help/sequential-quiz). |
 | **Players** | Teams (add, delete, lock switching) and every player (rename, move, remove). |
 | **Chat** | Turn chat on and moderate it. See [Chat](/help/chat). |
 | **Room** | The QR code, who may join, helpers, and finishing, duplicating or deleting the game. |

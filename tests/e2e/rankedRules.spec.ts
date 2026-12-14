@@ -89,7 +89,7 @@ test("rules chosen at creation: a buzz race with queued buzzing", async ({
   });
   await desk.getByRole("button", { name: "Show this board" }).click();
   await expect(display.getByTestId("ranked-status")).toHaveText(
-    "Buzz in to answer!",
+    "Wait for the host to open the buzzer.",
   );
 
   // Race for the first answer: Ana buzzes, the desk pre-selects her team.
@@ -204,9 +204,10 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
   await more.click();
   await more.click();
   await desk.getByRole("radio", { name: /^Ranked Answers/ }).check();
-  await desk.getByRole("radio", { name: /^Buzzer round robin/ }).check();
+  await desk
+    .getByRole("radio", { name: /^Buzz in and keep answering/ })
+    .check();
   await desk.getByText("Fine-tune the rules", { exact: true }).click();
-  await desk.getByLabel("Team possession").selectOption("streak");
   await desk.getByLabel("Rotate speakers within each team").check();
   await desk.getByRole("button", { name: "Create game" }).click();
   await desk.waitForURL("**/admin");
@@ -259,7 +260,22 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
     await desk.getByRole("button", { name: "Show this board" }).click();
     const buzz = (phone: Page) =>
       phone.getByRole("button", { name: "Buzz", exact: true });
+    await expect(
+      display.getByText("Things people hang on a holiday tree", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(buzz(phones[1]!)).toBeDisabled();
+    await desk
+      .getByRole("button", { name: "Open buzzer", exact: true })
+      .click();
+    await expect(display.getByTestId("ranked-status")).toHaveText(
+      "Buzz in to answer!",
+    );
     await buzz(phones[1]!).click();
+    await expect(display.getByTestId("ranked-status")).toHaveText(
+      "Team 3 has the floor.",
+    );
     const roster = desk.getByRole("list", { name: "Team roster" });
     const speaker = desk.getByLabel("Actual speaker");
     await expect(desk.getByText(/Buzzed by Bo\./)).toBeVisible();
@@ -301,10 +317,25 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
     await expect(roster.getByText(/^Bo/)).toContainText("answered this board");
     await desk.getByRole("button", { name: /Pass \/ timeout/ }).click();
     await desk.getByLabel("Team answering").selectOption({ label: "Team 1" });
+    await expect(desk.getByText("On the floor: Team 1")).toBeVisible();
+    await desk.getByLabel("Team answering").selectOption({ label: "Team 2" });
+    await expect(desk.getByText("On the floor: Team 2")).toBeVisible();
     await desk.getByRole("button", { name: /Pass \/ timeout/ }).click();
     await expect(desk.getByText(/Already played this cycle:/)).toContainText(
-      "Team 1",
+      "Team 2",
     );
+    await expect(points).toHaveText("62");
+    await desk.getByText("Manual score tools", { exact: true }).click();
+    await desk
+      .getByRole("combobox", { name: "Points per tap" })
+      .selectOption("10");
+    await desk
+      .getByRole("button", { name: "Add 10 to Team 3", exact: true })
+      .click();
+    await expect(points).toHaveText("72");
+    await desk
+      .getByRole("button", { name: "Subtract 10 from Team 3", exact: true })
+      .click();
     await expect(points).toHaveText("62");
     await desk.getByText("More board actions", { exact: true }).click();
     await desk.getByRole("button", { name: "Use basic controls" }).click();

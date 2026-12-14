@@ -96,7 +96,7 @@ Every state from `S0` to `S4` stays stored throughout; only the pointers move. A
 
 | Source | Procedure | Notes |
 | --- | --- | --- |
-| Quick per-team +/- ([ScoresPanel](../../src/app/_components/client/ScoresPanel/index.tsx)) | `addScore` | One team, amount from "Points per tap" (minimum 1), subtract sends a negative amount. Disabled when the game is finished. |
+| Quick per-team +/- ([ScoresPanel](../../src/app/_components/client/ScoresPanel/index.tsx)) | `addScore` | Choose a preset in **Points per tap** (default 1), then add or subtract it for one team. **More score tools** accepts other amounts and exact scores. Disabled when the game is finished. |
 | "Award N to Team" (the buzzer panel's `AwardPoints`) | `addScore` | Awards to the team holding the buzz. Marking correct does not award points; the two are separate actions. |
 | Advanced tools ([GameAdminScoreboardAdvancedControl](../../src/app/_components/client/GameAdminScoreboardAdvancedControl/index.tsx)) | `addScore`, `setScore` | Several teams at once, with "Buzzer Selected" and "Buzzer Rejected" selectors. The amount must match `/^-?\d+$/`. Subtract sends a negative `add`. |
 | Undo score and Redo | `undoScore`, `redoScore` | Shown in the Scores panel; the advanced control shows them only when not embedded. |

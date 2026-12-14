@@ -15,8 +15,8 @@ Sound starts off so that every open copy of the display doesn't play at once. On
 On the host desk's **Play** tab:
 
 - **Award N to Team** in the **Buzzer** panel gives points to whoever holds the buzz, in one tap.
-- In the **Scores** panel, set **Points per tap**, then use **+** or **−** next to any team.
-- For several teams at once, or to set an exact score, open **More score tools**. Tick the teams (or use **Buzzer Selected** or **Buzzer Rejected** to pick them), type a whole number, and choose **Add**, **Subtract** or **Set**. **Set** replaces the score, so **Set** with 0 resets it.
+- In the **Scores** panel, choose a **Points per tap** amount from the dropdown, then use **+** or **−** next to any team. In live Ranked Answers the panel is under **Manual score tools**. Tap the answer row instead for a normal board score.
+- For an amount not in the list, several teams at once, or an exact score, open **More score tools**. Tick the teams (or use **Buzzer Selected** or **Buzzer Rejected** to pick them), type a whole number, and choose **Add**, **Subtract** or **Set**. **Set** replaces the score, so **Set** with 0 resets it.
 
 Each click is saved once, even if your connection retries it. Scores have limits (see Rules at a glance).
 

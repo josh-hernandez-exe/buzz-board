@@ -55,17 +55,17 @@ export function ScoresPanel() {
     >
       <label className="flex items-center gap-2 text-sm">
         Points per tap
-        <input
-          type="number"
-          inputMode="numeric"
-          aria-label="Points per tap"
+        <select
           className="field w-20 px-2 py-1 text-base"
-          min={1}
           value={amount}
-          onChange={(e) =>
-            setAmount(Math.max(1, Math.round(Number(e.target.value)) || 1))
-          }
-        />
+          onChange={(e) => setAmount(Number(e.target.value))}
+        >
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 25, 50, 100].map((points) => (
+            <option key={points} value={points}>
+              {points}
+            </option>
+          ))}
+        </select>
       </label>
       {teams.length === 0 ? (
         <p className="text-muted-foreground text-sm">

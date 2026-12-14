@@ -191,6 +191,8 @@ All three share one shape and the `runGame` capability. Each service is a thin w
 
 Their `control()` helper always emits after a successful call, even for a no-op. `sequentialQuiz` adds `responses` (host query), `myAnswer` and `submitAnswer` (player; takes the `teamAnswer` rate limit, then `submitTeamAnswer` with `baseRevision`).
 
+In fair buzzer rotation, `rankedAnswers.act` accepts `assignFloor` with the replacement `team`, `expectedWindow` and `expectedHolder` (team ID or `null` for an unclaimed floor). A changed window or intervening claim prevents the correction; the replacement must still be eligible this cycle. This uses the existing `runGame` role and action receipt, not a second buzzer or score request.
+
 ## Error model
 
 Services never throw for expected failures. They return `Result<T, E>` (neverthrow) where `E` is a tagged union with a `kind`. `ServiceError` in [errors.ts](../../src/server/api/errors.ts) is the union of every service's error type, including the transaction errors `gameNotFound` and `busy`.

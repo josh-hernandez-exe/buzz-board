@@ -199,7 +199,9 @@ Ranked race judgments, passes and technical resets must supply the host's observ
 | --- | --- |
 | Start plain Buzz race; find a new row | New, closed window. The host chooses when to open. |
 | Plain race miss (including a repeated row) or pass | Fresh race among teams still eligible under the **frozen** lockout rule. |
-| Start fair buzzer rotation or complete a turn | Fresh race among remaining eligible teams for this cycle. |
+| Show a fair rotation board | New, closed window for streaks (host opens after reading); one-guess rotation opens immediately if an eligible player is present. |
+| Complete a fair rotation turn | Fresh race among remaining eligible teams for this cycle if the board continues. |
+| Correct the answering team in fair rotation | Staff must match the observed window **and** holder (or absence of a claim). Retire the claim and queue, close phones and assign the eligible replacement. No verdict, score, strike or turn consumed. |
 | Keep possession after a find | The board names the streak owner; no team needs or can win another buzz. |
 | End/void a board; finish | Closed; even the technical Open action cannot start another race here. |
 | Undo a board action | New window using restored board eligibility; open if eligible players remain, not during a restored streak. Seen rows still stay visible. |

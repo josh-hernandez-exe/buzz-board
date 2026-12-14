@@ -8,6 +8,10 @@ import type {
 } from "@/utils/rankedAnswers/projection";
 
 type TeamNames = Record<string, string>;
+type BoardBuzzer = {
+  game: { isBuzzerListening: boolean };
+  gameTeams: { id: string; buzzerState: string }[];
+};
 export type HostRowAction = {
   pick: (rank: number) => void;
   disabled: boolean;
@@ -18,7 +22,11 @@ const list = (ids: string[], names: TeamNames) =>
   ids.map((id) => names[id] ?? "a team").join(" and ");
 
 /** One line saying what's happening on the board right now. */
-export function boardStatus(board: PublicBoard, names: TeamNames): string {
+export function boardStatus(
+  board: PublicBoard,
+  names: TeamNames,
+  buzzer?: BoardBuzzer,
+): string {
   const name = (id: string | null) => (id ? (names[id] ?? "A team") : "A team");
   switch (board.phase) {
     case "faceOff":
@@ -50,11 +58,15 @@ export function boardStatus(board: PublicBoard, names: TeamNames): string {
     case "open":
       return "Shout it out! Any team can answer";
     case "race": {
-      if (board.control)
-        return `${name(board.control)} keeps the floor. No new buzz needed.`;
-      const race = board.cycleUsed.length
-        ? `Cycle ${board.cycle}: ${list(board.eligibleBuzzTeams, names)} can buzz.`
-        : "Buzz in to answer!";
+      const floor =
+        board.control ??
+        buzzer?.gameTeams.find((t) => t.buzzerState === "selected")?.id;
+      if (floor) return `${name(floor)} has the floor.`;
+      const race = !buzzer?.game.isBuzzerListening
+        ? "Wait for the host to open the buzzer."
+        : board.cycleUsed.length
+          ? `Cycle ${board.cycle}: ${list(board.eligibleBuzzTeams, names)} can buzz.`
+          : "Buzz in to answer!";
       return board.lockedOut.length
         ? `${race} Sitting out: ${list(board.lockedOut, names)}`
         : race;
@@ -84,6 +96,7 @@ export function boardStatus(board: PublicBoard, names: TeamNames): string {
 export function RankedAnswersBoard({
   view,
   names,
+  buzzer,
   hostAnswers,
   rowAction,
   size = "normal",
@@ -91,6 +104,7 @@ export function RankedAnswersBoard({
 }: {
   view: PublicModeView;
   names: TeamNames;
+  buzzer: BoardBuzzer | undefined;
   hostAnswers?: { text: string; points: number }[];
   rowAction?: HostRowAction;
   size?: "normal" | "large";
@@ -168,7 +182,7 @@ export function RankedAnswersBoard({
         data-testid="ranked-status"
         className={`font-display text-stage-highlight text-center font-extrabold ${large ? "text-3xl" : "text-lg"}`}
       >
-        {boardStatus(board, names)}
+        {boardStatus(board, names, buzzer)}
       </p>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -291,5 +305,12 @@ export function LiveRankedAnswersBoard() {
   }
   const names = Object.fromEntries(data.gameTeams.map((t) => [t.id, t.name]));
   const scores = Object.fromEntries(data.gameTeams.map((t) => [t.id, t.score]));
-  return <RankedAnswersBoard view={data.mode} names={names} scores={scores} />;
+  return (
+    <RankedAnswersBoard
+      view={data.mode}
+      names={names}
+      scores={scores}
+      buzzer={data}
+    />
+  );
 }

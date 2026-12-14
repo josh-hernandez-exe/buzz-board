@@ -140,6 +140,7 @@ function AudienceDisplay({
             <RankedAnswersBoard
               view={state.mode}
               names={teamNames}
+              buzzer={state}
               size="large"
               scores={Object.fromEntries(gameTeams.map((t) => [t.id, t.score]))}
             />
