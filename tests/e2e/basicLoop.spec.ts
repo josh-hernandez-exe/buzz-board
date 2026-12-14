@@ -124,6 +124,23 @@ for (const signedIn of [false, true]) {
     await buzzer.click();
     await expect(player.getByText("You buzzed in first!")).toBeVisible();
 
+    if (!signedIn) {
+      // A game with no mode offers the standard list until the host saves one
+      // on the Room tab; Play then offers exactly that list.
+      const perTap = host.getByRole("combobox", { name: "Points per tap" });
+      await expect(perTap.locator("option")).toHaveCount(13);
+      await host.getByRole("tab", { name: "Room" }).click();
+      const amounts = host.getByLabel("Amounts, separated by commas");
+      await amounts.fill("15, 3, 3");
+      await host.getByRole("button", { name: "Save list" }).click();
+      await expect(amounts).toHaveValue("3, 15");
+      await host.getByRole("tab", { name: "Play", exact: true }).click();
+      await expect(perTap.locator("option")).toHaveText(["3", "15"]);
+      await expect(host.getByText("your list")).toBeVisible();
+      await host.getByRole("button", { name: "Add 3 to Ada" }).click();
+      await expect(card.getByTestId("display-team-score")).toHaveText("8");
+    }
+
     await Promise.all([
       hostContext.close(),
       playerContext.close(),

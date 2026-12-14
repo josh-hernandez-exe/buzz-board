@@ -342,7 +342,7 @@ erDiagram
 
 | Column | Shape | Written by |
 | --- | --- | --- |
-| `Game.settings` | `{ freezeTeams?: boolean }` ([types.ts](../src/types.ts)); set when staff randomise teams and lock switching | [rosterService.ts](../src/server/roster/rosterService.ts) (`randomizeTeams`), [gameAdmin.ts](../src/server/api/routers/gameAdmin.ts), copied on duplicate |
+| `Game.settings` | `{ freezeTeams?: boolean, scoreSteps?: number[] }` ([types.ts](../src/types.ts)). `freezeTeams` is set when staff lock team switching (or randomise teams and lock it); `scoreSteps` is the host's own **Points per tap** list, 1 to 20 whole numbers from 1 to 1,000,000, sorted and unique, absent to use the game's values | [rosterService.ts](../src/server/roster/rosterService.ts) (`randomizeTeams`, `setTeamSwitching`), [scoreSteps.ts](../src/server/scores/scoreSteps.ts) (`setScoreSteps`), [gameAdmin.ts](../src/server/api/routers/gameAdmin.ts), copied on duplicate |
 | `Game.data`, `GameUser.data`, `GameTeam.data`, `GameAdmin.settings` | `{}` | Reserved. No current code writes them; they default to `{}` |
 | `ScoreboardState.state` | `{ "<gameTeamId>": number }`: one score per scoring unit | [scoreService.ts](../src/server/scores/scoreService.ts) (also for mode points, which go through the same writer) |
 | `Scoreboard.pastStateIds`, `futureStateIds` | `string[]` of `ScoreboardState.id`, oldest first | [scoreService.ts](../src/server/scores/scoreService.ts); emptied by the score-history barrier in [gameKit.ts](../src/server/modes/gameKit.ts) when a mode awards points |

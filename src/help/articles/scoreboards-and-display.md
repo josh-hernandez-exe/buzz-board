@@ -16,6 +16,8 @@ On the host desk's **Play** tab:
 
 - **Award N to Team** in the **Buzzer** panel gives points to whoever holds the buzz, in one tap.
 - In the **Scores** panel, choose a **Points per tap** amount from the dropdown, then use **+** or **−** next to any team. In live Ranked Answers the panel is under **Manual score tools**. Tap the answer row instead for a normal board score.
+- For a fresh game the dropdown offers that game's own point values: every scored row of Ranked Answers (with board multipliers, and the miss penalty if there is one), the clue values of Category Grid, or the points per question of Sequential Quiz. A game with no mode, or no values yet, offers 1 to 10, 25, 50 and 100. The note next to the dropdown says which list you have.
+- To offer your own amounts, open the **Room** tab and type them under **Points per tap**, for example `5, 10, 25`, then select **Save list**. You can save up to 20 whole numbers; they're sorted and repeats are dropped. **Use the game's values** goes back. Your list is saved with the game, kept when you duplicate it, and never sent to players' phones.
 - For an amount not in the list, several teams at once, or an exact score, open **More score tools**. Tick the teams (or use **Buzzer Selected** or **Buzzer Rejected** to pick them), type a whole number, and choose **Add**, **Subtract** or **Set**. **Set** replaces the score, so **Set** with 0 resets it.
 
 Each click is saved once, even if your connection retries it. Scores have limits (see Rules at a glance).

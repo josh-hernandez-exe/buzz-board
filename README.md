@@ -35,7 +35,7 @@ Players join with a code or link and a nickname; no account is needed. Hosts sig
 
 **Player grouping** chooses whether players compete **As teams** or **Individually**. It is independent of the **game mode** (such as Ranked Answers, Category Grid or Sequential Quiz), which controls how the game plays.
 
-Current features include [first-buzz and queued buzzing with undo/redo](./docs/game-flow/buzzer-queue-and-history.md), [Ranked Answers](./docs/game-flow/ranked-answers-mode.md), [Category Grid](./docs/game-flow/category-grid-mode.md), [Sequential Quiz with typed answers](./docs/game-flow/sequential-quiz-mode.md), and optional [team captains](./docs/game-flow/team-captains.md). Hosts have quick per-team scoring and advanced score tools, helper roles, roster controls, chat and an audience display.
+Current features include [first-buzz and queued buzzing with undo/redo](./docs/game-flow/buzzer-queue-and-history.md), [Ranked Answers](./docs/game-flow/ranked-answers-mode.md), [Category Grid](./docs/game-flow/category-grid-mode.md), [Sequential Quiz with typed answers](./docs/game-flow/sequential-quiz-mode.md), and optional [team captains](./docs/game-flow/team-captains.md). Hosts have quick per-team scoring (its **Points per tap** amounts come from the game's own point values, or a list the host saves) and advanced score tools, helper roles, roster controls, chat and an audience display.
 
 Instructions for players and hosts live in the app's public **Help** at `/help`. Its source is in [`src/help`](./src/help), so it is versioned with the features it describes. Contributors: see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
@@ -267,7 +267,6 @@ Buzz Board leverages Vercel's managed services for PostgreSQL and Redis to simpl
 These are ideas, not implemented features or release commitments:
 
 - Extend typed submissions beyond Sequential Quiz, starting with [Ranked Answers all-play or secret answers](./docs/game-flow/typed-answers-exploration.md).
-- Add saved quick-score presets; the current panel lets the host change **Points per tap**.
 - Offer games without a visible scoreboard, or optional automatic scoring for buzzer judgments. Basic buzzer outcomes and manual score changes are currently separate.
 - Add Apple sign-in alongside the existing Google and Discord providers.
 - Evaluate the [tRPC TanStack React Query integration](https://trpc.io/docs/client/tanstack-react-query/setup), including how to preserve live subscriptions.

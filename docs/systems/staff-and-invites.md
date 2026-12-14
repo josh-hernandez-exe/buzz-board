@@ -55,7 +55,7 @@ The server grants come from `GRANTS` in [capabilities.ts](../../src/utils/capabi
 
 | Capability | Owner | Co-host | Moderator | Enforced on |
 | --- | --- | --- | --- | --- |
-| `runGame` | yes | yes | no | `gameAdmin`: `randomizeTeams`, `addTeam`, `removeTeam`, `startBuzzer`, `pauseBuzzer`, `resetBuzzer`, the buzzer queue procedures (`history`, `undo`, `redo`, `judge`, `setMode`), `addScore`, `setScore`, `undoScore`, `redoScore`, `toggleFreezeTeams`, `finishGame`, `reopenGame`, `setJoiningOpen`, `setCaptainsOnly`, `setTeamAssignment`. Also `chat.setEnabled`, `chat.setProjection`, and every host procedure of `categoryGrid`, `rankedAnswers` and `sequentialQuiz` |
+| `runGame` | yes | yes | no | `gameAdmin`: `randomizeTeams`, `addTeam`, `removeTeam`, `startBuzzer`, `pauseBuzzer`, `resetBuzzer`, the buzzer queue procedures (`history`, `undo`, `redo`, `judge`, `setMode`), `addScore`, `setScore`, `undoScore`, `redoScore`, `scoreSteps`, `setScoreSteps`, `toggleFreezeTeams`, `finishGame`, `reopenGame`, `setJoiningOpen`, `setCaptainsOnly`, `setTeamAssignment`. Also `chat.setEnabled`, `chat.setProjection`, and every host procedure of `categoryGrid`, `rankedAnswers` and `sequentialQuiz` |
 | `moveRoster` | yes | yes | yes | `gameAdmin.movePlayerToTeam`, `gameAdmin.roster.setCaptain` |
 | `moderateNames` | yes | yes | yes | `gameAdmin.roster.renamePlayer`, `gameAdmin.roster.renameTeam` (these also carry the rename locks, `allowSelfRename` and `allowMemberRename`) |
 | `moderateChat` | yes | yes | yes | `chat.moderation`: `recent`, `mutes`, `remove`, `mute`, `unmute`, `setPolicy`, `pin`, `clear` |

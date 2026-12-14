@@ -10,6 +10,11 @@ import type { PublicGameModeView } from "@/utils/modes";
 
 export type GameSettings = {
   freezeTeams?: boolean;
+  /**
+   * The host's own "Points per tap" choices (src/utils/scoreSteps.ts).
+   * Never sent to players: it can repeat hidden row values.
+   */
+  scoreSteps?: number[];
 };
 
 export type BasicGameInfo = Prisma.GameGetPayload<{

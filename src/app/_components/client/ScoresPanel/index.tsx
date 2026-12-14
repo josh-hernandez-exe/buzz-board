@@ -9,14 +9,29 @@ import { Button } from "@/app/_components/ui/button";
 import { Panel } from "@/app/_components/ui/page";
 import { api } from "@/trpc/react";
 import { newRequestId } from "@/utils/requestId";
+import { DEFAULT_SCORE_STEPS, pickScoreStep } from "@/utils/scoreSteps";
+
+const SOURCE_NOTE = {
+  game: "this game's values",
+  custom: "your list",
+  default: null,
+} as const;
 
 /**
  * Scores at a glance, with one-tap add and subtract per team, score undo
  * and redo, and the multi-team tool for setting several scores at once.
+ * The tap amounts are the host's list, the game's point values or defaults.
  */
 export function ScoresPanel() {
   const { data } = useLiveGameState();
-  const [amount, setAmount] = useState(1);
+  // Refetched on mount, so a board or grid edited on another tab shows here.
+  const stepsQuery = api.gameAdmin.scoreSteps.useQuery(undefined, {
+    refetchOnMount: "always",
+  });
+  const steps = stepsQuery.data?.steps ?? DEFAULT_SCORE_STEPS;
+  const [chosen, setChosen] = useState<number | null>(null);
+  const amount = pickScoreStep(steps, chosen ?? steps[0] ?? 1);
+  const note = stepsQuery.data ? SOURCE_NOTE[stepsQuery.data.source] : null;
   const add = api.gameAdmin.addScore.useMutation();
   const undo = api.gameAdmin.undoScore.useMutation();
   const redo = api.gameAdmin.redoScore.useMutation();
@@ -53,20 +68,23 @@ export function ScoresPanel() {
         </div>
       }
     >
-      <label className="flex items-center gap-2 text-sm">
-        Points per tap
-        <select
-          className="field w-20 px-2 py-1 text-base"
-          value={amount}
-          onChange={(e) => setAmount(Number(e.target.value))}
-        >
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 25, 50, 100].map((points) => (
-            <option key={points} value={points}>
-              {points}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        <label className="flex items-center gap-2">
+          Points per tap
+          <select
+            className="field min-w-20 px-2 py-1 text-base"
+            value={amount}
+            onChange={(e) => setChosen(Number(e.target.value))}
+          >
+            {steps.map((points) => (
+              <option key={points} value={points}>
+                {points}
+              </option>
+            ))}
+          </select>
+        </label>
+        {note && <span className="text-muted-foreground text-xs">{note}</span>}
+      </div>
       {teams.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           Teams appear here once the game has some.
@@ -116,7 +134,10 @@ export function ScoresPanel() {
         <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">
           More score tools: several teams at once, set exact scores
         </summary>
-        <div className="p-2">
+        <div className="flex flex-col gap-2 p-2">
+          <p className="text-muted-foreground text-xs">
+            To change the Points per tap choices, use Room → Points per tap.
+          </p>
           <GameAdminScoreboardAdvancedControl
             gameTeams={teams.map(({ gameUsers: _u, ...t }) => t)}
             embedded

@@ -10,6 +10,11 @@ const mutation = (name: string) => {
   return { mutate: calls[name], isPending: false, error: null };
 };
 let state: PrivateGameState;
+let steps: {
+  steps: number[];
+  source: "custom" | "game" | "default";
+  gameSteps: number[];
+};
 
 vi.mock("@/env", () => ({
   env: { NEXT_PUBLIC_QRCODE_BASE_URL: "https://buzz.example" },
@@ -25,9 +30,15 @@ vi.mock("@/app/_components/client/LiveGameState", () => ({
 }));
 vi.mock("@/trpc/react", () => ({
   api: {
+    useUtils: () => ({ gameAdmin: { scoreSteps: { setData: vi.fn() } } }),
     gameAdmin: new Proxy(
       {},
-      { get: (_t, name: string) => ({ useMutation: () => mutation(name) }) },
+      {
+        get: (_t, name: string) => ({
+          useMutation: () => mutation(name),
+          useQuery: () => ({ data: steps, error: null }),
+        }),
+      },
     ),
   },
 }));
@@ -79,6 +90,7 @@ describe("HostRoomPanel", () => {
   beforeEach(() => {
     for (const fn of Object.values(calls)) fn.mockReset();
     gameState();
+    steps = { steps: [10, 20], source: "game", gameSteps: [10, 20] };
   });
 
   it("game bar shows the join code, status and audience display link", () => {
@@ -166,6 +178,40 @@ describe("HostRoomPanel", () => {
     });
   });
 
+  it("saves a typed Points per tap list, refusing one that isn't whole numbers", async () => {
+    render(<HostRoomPanel staffRole="owner" />);
+    expect(screen.getByText(/this game's own point values/)).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Use the game's values" }),
+    ).toBeNull();
+    const field = screen.getByLabelText("Amounts, separated by commas");
+    expect(field).toHaveValue("10, 20");
+
+    await userEvent.clear(field);
+    await userEvent.type(field, "5, 2.5");
+    await userEvent.click(screen.getByRole("button", { name: "Save list" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      '"2.5" isn\'t a whole number.',
+    );
+    expect(calls.setScoreSteps).not.toHaveBeenCalled();
+
+    await userEvent.clear(field);
+    await userEvent.type(field, "25 5, 10");
+    await userEvent.click(screen.getByRole("button", { name: "Save list" }));
+    expect(calls.setScoreSteps).toHaveBeenCalledWith({ steps: [5, 10, 25] });
+  });
+
+  it("goes back from the host's own list to the game's values", async () => {
+    steps = { steps: [5, 50], source: "custom", gameSteps: [10, 20] };
+    render(<HostRoomPanel staffRole="owner" />);
+    expect(screen.getByText(/Using your list/)).toBeVisible();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Use the game's values" }),
+    );
+    expect(calls.setScoreSteps).toHaveBeenCalledWith({ steps: null });
+  });
+
   it("shows moderators how to share, but no game or player controls", () => {
     render(
       <>
@@ -180,5 +226,6 @@ describe("HostRoomPanel", () => {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
     expect(screen.queryByLabelText("Allow new players to join")).toBeNull();
+    expect(screen.queryByLabelText("Amounts, separated by commas")).toBeNull();
   });
 });

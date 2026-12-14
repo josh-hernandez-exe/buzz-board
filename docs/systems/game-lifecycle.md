@@ -75,7 +75,7 @@ Routers stay thin: they authorise, call a `gameService` function, map its `Resul
 | `captainsOnly` | `false` | Team games only: only each team's captain may buzz and save quiz answers. Set at creation (kept only for team games) and by `setCaptainsOnly`. Behaviour: [team-captains](../game-flow/team-captains.md). |
 | `chatEnabled` | `false` | Chat is off until a host turns it on (`chatService.setChatEnabled`). Owned by [chat](./chat.md). |
 | `isBuzzerListening`, `buzzerWindow`, `buzzerWindowHigh`, `buzzerMode` | `false`, `0`, `0`, `first` | Buzzer state, owned by [buzzer](./buzzer.md). `buzzerMode` is chosen at creation. Finishing forces `isBuzzerListening` to `false`. |
-| `settings` | `{}` | JSON. The only key used is `freezeTeams` (below). |
+| `settings` | `{}` | JSON. Keys `freezeTeams` and `scoreSteps` (below). |
 | `data` | `{}` | JSON. Never written; always `{}`. |
 | `creationRequestId` | `null` | Client-supplied idempotency key for creation, unique together with `createdById`. |
 | `createdById` | | The owner. A foreign key to `User` with no `onDelete` rule, so a user who owns games cannot be deleted (no code path deletes users). |
@@ -86,6 +86,7 @@ Routers stay thin: they authorise, call a `gameService` function, map its `Resul
 | Key | Type | Written by | Read by |
 | --- | --- | --- | --- |
 | `freezeTeams` | `boolean` | `gameAdmin.toggleFreezeTeams` (team games only) and `randomizeTeams` with `lockTeams` | `movePlayer` (a player move is refused with `teamSwitchingOff`), the team tab and host controls |
+| `scoreSteps` | `number[]` | `gameAdmin.setScoreSteps` (removed when set to `null`) | `gameAdmin.scoreSteps` for the Scores panel's **Points per tap**. Removed from the member game state, so players never receive it ([scores and scoreboard](./scores-and-scoreboard.md#points-per-tap-choices)) |
 
 `Game.data`, `GameUser.data`, `GameTeam.data` and `GameAdmin.settings` exist but nothing writes to them. Do not rely on them holding anything.
 
@@ -203,7 +204,7 @@ These are enforced in each service, not centrally. The host switches `setJoining
 | --- | --- |
 | Name as `"<name> (copy)"`, shortened by code points to `NAME_LIMITS.maxGameName` | Players, credentials, recovery links |
 | `playerGrouping`, `teamAssignment`, `buzzerMode`, `captainsOnly` | Scores, score history, buzz history, queue |
-| `settings` (including `freezeTeams`) | Helpers and invites (the copy has only its owner) |
+| `settings` (including `freezeTeams` and `scoreSteps`) | Helpers and invites (the copy has only its owner) |
 | Team names, in order (team games) | Chat settings (`chatEnabled` starts `false`) and chat |
 | The mode draft for Ranked Answers, Category Grid and Sequential Quiz (the frozen `content` if it was started, else the `draft`) | `joiningOpen` (starts `true`), `status` (starts `lobby`), `finishedAt`, `data` |
 

@@ -32,10 +32,12 @@ import { can, type StaffRoleName } from "@/utils/capabilities";
 import { ErrorNotice } from "@/app/_components/client/ErrorNotice";
 import { helpHref } from "@/help/manifest";
 import { DeleteGameDialog } from "@/app/_components/client/DeleteGameDialog";
+import { ScoreStepsSetting } from "@/app/_components/client/ScoreStepsSetting";
 
 /**
- * The host desk's room settings: the QR code, who may join, and the game's
- * lifecycle. Moderators see only the sharing part; delete is owner-only.
+ * The host desk's room settings: the QR code, who may join, the Points per
+ * tap choices and the game's lifecycle. Moderators see only the sharing
+ * part; delete is owner-only.
  */
 export function HostRoomPanel({ staffRole }: { staffRole: StaffRoleName }) {
   const isOwner = can(staffRole, "deleteGame");
@@ -197,6 +199,8 @@ export function HostRoomPanel({ staffRole }: { staffRole: StaffRoleName }) {
             />
           </section>
         )}
+
+        {runsGame && <ScoreStepsSetting />}
 
         {runsGame && (
           <section

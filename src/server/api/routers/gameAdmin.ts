@@ -39,6 +39,8 @@ import {
   runScoreCommand,
   type ScoreCommand,
 } from "@/server/scores/scoreService";
+import { scoreStepsFor, setScoreSteps } from "@/server/scores/scoreSteps";
+import { scoreStepsSchema } from "@/utils/scoreSteps";
 import { logger } from "@/logger";
 import {
   deleteGame,
@@ -299,6 +301,25 @@ export const gameAdminRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) =>
       scoreCommand(ctx, input?.requestId, { kind: "redo" }),
     ),
+  /**
+   * The Points per tap choices and where they came from. Host desk only: the
+   * game's values can include points of Ranked Answers rows still hidden.
+   */
+  scoreSteps: protectedGameAdminProcedure.query(async ({ ctx }) => {
+    const result = await scoreStepsFor(ctx.gameSession.id);
+    if (result.isErr()) throw toTRPCError(result.error);
+    return result.value;
+  }),
+  /** Saves the host's own Points per tap list; `null` uses the game's values. */
+  setScoreSteps: protectedGameAdminProcedure
+    .input(z.object({ steps: scoreStepsSchema.nullable() }))
+    .mutation(async ({ ctx, input }) => {
+      const saved = await setScoreSteps(ctx.gameSession.id, input.steps);
+      if (saved.isErr()) throw toTRPCError(saved.error);
+      const result = await scoreStepsFor(ctx.gameSession.id);
+      if (result.isErr()) throw toTRPCError(result.error);
+      return result.value;
+    }),
   movePlayerToTeam: staffProcedure("moveRoster")
     .input(
       z.object({

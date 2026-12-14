@@ -148,6 +148,7 @@ Unless noted the builder is `protectedGameAdminProcedure` (`runGame`).
 | `buzzer.history` (query), `undo`, `redo`, `judge`, `setMode` | `runGame` | `buzzerHistory`, `undoBuzzer`, `redoBuzzer`, `judgeQueueEntry`, `setBuzzerMode` |
 | `addScore`, `setScore` | `runGame` | `runScoreCommand` (`{requestId, changes}` or a legacy bare record) |
 | `undoScore`, `redoScore` | `runGame` | `runScoreCommand` (optional `requestId`) |
+| `scoreSteps` (query), `setScoreSteps` | `runGame` | `scoreStepsFor`, `setScoreSteps` (locked; reads `Game.settings` inside the lock). Input `{ steps: number[] \| null }` |
 | `movePlayerToTeam` | `moveRoster` | `movePlayer` |
 | `finishGame`, `reopenGame` | `runGame` | `finishGame`, `reopenGame` |
 | `setJoiningOpen`, `setCaptainsOnly`, `setTeamAssignment` | `runGame` | `setJoiningOpen`, `setCaptainsOnly`, `setTeamAssignment` |

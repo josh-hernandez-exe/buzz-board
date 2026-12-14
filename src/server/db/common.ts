@@ -207,6 +207,9 @@ export async function getPrivateGameState({ gameId }: { gameId: Game["id"] }) {
   const scoreboardState = parseScoreMap(game.scoreboard?.currentState?.state);
 
   const buzzWinner = await getBuzzWinner(gameId);
+  // Every member receives this state; the host's tap amounts stay on the desk.
+  const { scoreSteps: _hostOnly, ...settings } =
+    (game.settings as GameSettings | null) ?? {};
 
   const data: PrivateGameState = {
     buzzWinner,
@@ -224,7 +227,7 @@ export async function getPrivateGameState({ gameId }: { gameId: Game["id"] }) {
       format: game.playerGrouping,
       isBuzzerListening: game.isBuzzerListening,
       buzzerMode: game.buzzerMode,
-      settings: game.settings as GameSettings,
+      settings,
       status: game.status,
       finishedAt: game.finishedAt,
       joiningOpen: game.joiningOpen,

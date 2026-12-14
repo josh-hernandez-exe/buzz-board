@@ -164,9 +164,9 @@ Procedures called by each panel (`gameAdmin.*` unless stated; all through the br
 | Panel | Queries | Mutations |
 | --- | --- | --- |
 | `BuzzerPanel` | `buzzer.history` | `startBuzzer`, `pauseBuzzer`, `resetBuzzer`, `addScore` (award to a team), `buzzer.judge`, `buzzer.undo`, `buzzer.redo`, `buzzer.setMode` |
-| `ScoresPanel` | None | `addScore`, `undoScore`, `redoScore`; "More score tools" adds `setScore` |
+| `ScoresPanel` | `scoreSteps` (refetched on mount) | `addScore`, `undoScore`, `redoScore`; "More score tools" adds `setScore` |
 | `RosterPanel` | `roster.list` | `roster.renamePlayer`, `roster.renameTeam`, `roster.removePlayer`, `roster.setCaptain`, `roster.createRecoveryLink`, `movePlayerToTeam`; the embedded `GameAdminTeamControl` calls `addTeam`, `removeTeam`, `randomizeTeams`, `toggleFreezeTeams` |
-| `HostRoomPanel` | None | `setJoiningOpen`, `setTeamAssignment`, `setCaptainsOnly`, `finishGame`, `reopenGame` (within `GAME_LIMITS.reopenWindowMs`), `duplicateGame` (then opens the copy), `deleteGame` (then goes to `/dashboard`) |
+| `HostRoomPanel` | `scoreSteps` (its `ScoreStepsSetting`) | `setScoreSteps`, `setJoiningOpen`, `setTeamAssignment`, `setCaptainsOnly`, `finishGame`, `reopenGame` (within `GAME_LIMITS.reopenWindowMs`), `duplicateGame` (then opens the copy), `deleteGame` (then goes to `/dashboard`) |
 | `HelpersPanel` | `staff.list` | `staff.createInvite`, `staff.revokeInvite`, `staff.setRole`, `staff.remove` |
 | `ChatPanel` | `chat.status`, `chat.channel`, `chat.moderation.recent`, `chat.moderation.mutes` | `chat.send`, `chat.setEnabled`, `chat.setProjection`, `chat.moderation.mute`, `unmute`, `remove`, `pin`, `clear`, `setPolicy`; live pulses via `chat.live` |
 | `RankedAnswersPanel`, `CategoryGridPanel`, `SequentialQuizPanel` | `<mode>.hostView`; quiz also `sequentialQuiz.responses` | `<mode>.saveDraft`, `discardDraft`, `start`, `act`, `undo`, `end`; Ranked Answers and Category Grid also use `startBuzzer`, `pauseBuzzer`, `resetBuzzer` and `buzzer.judge` |

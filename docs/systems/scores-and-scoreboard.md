@@ -6,9 +6,9 @@ How a game's scores are stored, changed, undone and shown: one score writer, a f
 
 | | |
 | --- | --- |
-| **Code** | [scoreService.ts](../../src/server/scores/scoreService.ts) (`runScoreCommand`, `scoreCommandInTx`), [scoreMath.ts](../../src/server/scores/scoreMath.ts), [standings.ts](../../src/utils/standings.ts), score procedures in [gameAdmin.ts](../../src/server/api/routers/gameAdmin.ts), projections in [common.ts](../../src/server/db/common.ts), [scoreboard pages](../../src/app/game/[gameId]/scoreboard/page.tsx), [ScoresPanel](../../src/app/_components/client/ScoresPanel/index.tsx), [GameAdminScoreboardAdvancedControl](../../src/app/_components/client/GameAdminScoreboardAdvancedControl/index.tsx), [GamePublicScoreboardTeamCard](../../src/app/_components/client/GamePublicScoreboardTeamCard/index.tsx), [FinalStandings](../../src/app/_components/client/FinalStandings/index.tsx) |
+| **Code** | [scoreService.ts](../../src/server/scores/scoreService.ts) (`runScoreCommand`, `scoreCommandInTx`), [scoreMath.ts](../../src/server/scores/scoreMath.ts), Points per tap: [scoreSteps.ts (server)](../../src/server/scores/scoreSteps.ts), [scoreSteps.ts (rules)](../../src/utils/scoreSteps.ts), [ScoreStepsSetting](../../src/app/_components/client/ScoreStepsSetting/index.tsx), [standings.ts](../../src/utils/standings.ts), score procedures in [gameAdmin.ts](../../src/server/api/routers/gameAdmin.ts), projections in [common.ts](../../src/server/db/common.ts), [scoreboard pages](../../src/app/game/[gameId]/scoreboard/page.tsx), [ScoresPanel](../../src/app/_components/client/ScoresPanel/index.tsx), [GameAdminScoreboardAdvancedControl](../../src/app/_components/client/GameAdminScoreboardAdvancedControl/index.tsx), [GamePublicScoreboardTeamCard](../../src/app/_components/client/GamePublicScoreboardTeamCard/index.tsx), [FinalStandings](../../src/app/_components/client/FinalStandings/index.tsx) |
 | **Data** | [Scoreboard](../database.md#scoreboard), [ScoreboardState](../database.md#scoreboardstate), [ScoreEffect](../database.md#scoreeffect), [GameOperation](../database.md#gameoperation) |
-| **Tests** | [scoreMath](../../tests/unit/server/scores/scoreMath.test.ts), [standings](../../tests/unit/utils/standings.test.ts), [advanced control](../../tests/unit/app/_components/client/GameAdminScoreboardAdvancedControl/GameAdminScoreboardAdvancedControl.test.tsx), [scoreboard](../../tests/integration/scoreboard.test.ts), [scoreEffects](../../tests/integration/scoreEffects.test.ts), [gameKit](../../tests/integration/gameKit.test.ts) |
+| **Tests** | [scoreMath](../../tests/unit/server/scores/scoreMath.test.ts), Points per tap: [rules](../../tests/unit/utils/scoreSteps.test.ts), [ScoresPanel](../../tests/unit/app/_components/client/ScoresPanel/ScoresPanel.test.tsx), [Room tab editor](../../tests/unit/app/_components/client/HostRoomPanel/HostRoomPanel.test.tsx), [routers](../../tests/integration/scoreSteps.test.ts), [standings](../../tests/unit/utils/standings.test.ts), [advanced control](../../tests/unit/app/_components/client/GameAdminScoreboardAdvancedControl/GameAdminScoreboardAdvancedControl.test.tsx), [scoreboard](../../tests/integration/scoreboard.test.ts), [scoreEffects](../../tests/integration/scoreEffects.test.ts), [gameKit](../../tests/integration/gameKit.test.ts) |
 | **Related docs** | [game-transactions](game-transactions.md), [api-layer](api-layer.md), [live-updates](live-updates.md), [game-kit](game-kit.md), [roster-and-teams](roster-and-teams.md), [buzzer](buzzer.md), [load-scaling](../load-scaling.md) |
 
 ## Overview
@@ -96,13 +96,32 @@ Every state from `S0` to `S4` stays stored throughout; only the pointers move. A
 
 | Source | Procedure | Notes |
 | --- | --- | --- |
-| Quick per-team +/- ([ScoresPanel](../../src/app/_components/client/ScoresPanel/index.tsx)) | `addScore` | Choose a preset in **Points per tap** (default 1), then add or subtract it for one team. **More score tools** accepts other amounts and exact scores. Disabled when the game is finished. |
+| Quick per-team +/- ([ScoresPanel](../../src/app/_components/client/ScoresPanel/index.tsx)) | `addScore` | Choose an amount in **Points per tap** (the smallest is selected first; see [Points per tap choices](#points-per-tap-choices)), then add or subtract it for one team. **More score tools** accepts other amounts and exact scores. Disabled when the game is finished. |
 | "Award N to Team" (the buzzer panel's `AwardPoints`) | `addScore` | Awards to the team holding the buzz. Marking correct does not award points; the two are separate actions. |
 | Advanced tools ([GameAdminScoreboardAdvancedControl](../../src/app/_components/client/GameAdminScoreboardAdvancedControl/index.tsx)) | `addScore`, `setScore` | Several teams at once, with "Buzzer Selected" and "Buzzer Rejected" selectors. The amount must match `/^-?\d+$/`. Subtract sends a negative `add`. |
 | Undo score and Redo | `undoScore`, `redoScore` | Shown in the Scores panel; the advanced control shows them only when not embedded. |
 | A running game mode | internal | See [Game Kit integration](#game-kit-integration). |
 
 Every client action calls `newRequestId()` ([requestId.ts](../../src/utils/requestId.ts)), which returns 32 hex characters.
+
+### Points per tap choices
+
+The Scores panel's dropdown is for fast fixes, so it offers the amounts this game actually awards. `gameAdmin.scoreSteps` resolves the list on the server and returns `{ steps, source, gameSteps }`, where `source` is `custom`, `game` or `default` and `gameSteps` is what the game's values would be:
+
+```mermaid
+flowchart TD
+  Q["gameAdmin.scoreSteps (runGame)"] --> C{"Game.settings.scoreSteps<br/>saved and valid?"}
+  C -- yes --> Custom["The host's list<br/>source: custom"]
+  C -- no --> M{"The mode's content<br/>(running copy, else the draft)<br/>has point values?"}
+  M -- yes --> Game["The game's values<br/>source: game"]
+  M -- no --> Default["1 to 10, 25, 50, 100<br/>source: default"]
+```
+
+- **The game's values** ([scoreSteps.ts](../../src/utils/scoreSteps.ts), `gameScoreSteps`): Ranked Answers takes every row of every main and spare board through `pointsFor` (a row's own points, or points by rank, times the board's or the rules' multiplier), plus `missPenalty` when it is above 0. Practice boards are left out because they never score. Category Grid takes every clue value; a `clueValue` penalty uses the same values. Sequential Quiz takes `pointsPerQuestion`. A game with no mode, or content that doesn't parse, has none.
+- At most 20 amounts (`SCORE_STEP_LIMITS.maxSteps`). When the game has more distinct values, the most common are kept (ties keep the smaller value), then the list is sorted.
+- **The host's list** is saved by `gameAdmin.setScoreSteps` from the Room tab's **Points per tap** editor. It takes `{ steps: number[] | null }`: 1 to 20 whole numbers from 1 to 1,000,000, stored sorted with repeats removed (`scoreStepsSchema`); `null` removes the key to use the game's values again. It reads the other settings inside the game lock, so a concurrent `freezeTeams` change is kept, and writes nothing when the list is unchanged. It publishes nothing, because the list is not part of any broadcast state.
+- **Staff only.** The game's values can repeat points of Ranked Answers rows that are still hidden, so both procedures need `runGame`, and `getPrivateGameState` removes `scoreSteps` from the settings every member receives. A saved list that no longer parses is ignored rather than failing the panel.
+- The list is saved in `Game.settings`, so it is copied on duplicate. The Scores panel refetches it on mount, so a board edited on another tab shows the next time Play opens; another host's desk picks up a new list when its panel next mounts or the window regains focus. Until it loads, the panel offers the default list. When the list changes, the chosen amount is kept if it is still offered, otherwise the smallest is selected.
 
 ### Individual games
 
@@ -236,6 +255,7 @@ Manual changes made after a barrier are undoable again, back to (but not beyond)
 | Lock wait, pool wait, deadlock | `busy` (`CONFLICT`); nothing was saved, retry with the same ID |
 | Target state missing or in another scoreboard | `historyCorrupt` (`INTERNAL_SERVER_ERROR`); nothing applied |
 | Scoreboard row missing | `scoreboardNotFound` (`NOT_FOUND`) |
+| A Points per tap list that is empty, has more than 20 amounts, or has an amount that isn't a whole number from 1 to 1,000,000 | `BAD_REQUEST` (input validation). The Room tab editor checks the same rules first (`parseScoreSteps`) and says which amount is wrong |
 
 Edge cases:
 
@@ -251,5 +271,6 @@ Edge cases:
 - Adding a score write path elsewhere: use `scoreCommandInTx` inside an existing game lock. Decide explicitly whether it needs a history barrier.
 - Capping history: change `planCommand` and the barrier together, and test that undo, redo and effects stay consistent.
 - Changing a projection: keep [PublicGameState](../../src/types.ts) free of player data, update the privacy table above, and the public page tests.
+- Changing Points per tap: a new mode, or a new way a mode awards points, needs a case in `gameScoreSteps` and in [scoreSteps.test.ts](../../tests/unit/utils/scoreSteps.test.ts). Keep `scoreSteps` out of the member game state, and update the Help article ([scoreboards-and-display.md](../../src/help/articles/scoreboards-and-display.md)) and [game-lifecycle](game-lifecycle.md)'s settings table.
 - Schema changes need a migration and an update to [database.md](../database.md); `scripts/load/run.ts` and `gameService.createGame` create scoreboards directly.
 - Update [buzzer](buzzer.md), [game-kit](game-kit.md) and the Help article if the user-visible behavior changes, plus the integration tests ([scoreboard.test.ts](../../tests/integration/scoreboard.test.ts), [scoreEffects.test.ts](../../tests/integration/scoreEffects.test.ts)).
