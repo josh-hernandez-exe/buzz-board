@@ -87,7 +87,7 @@ flowchart LR
   - Server code imports `@/generated/prisma/client` (`PrismaClient`, `Prisma`, model types).
   - Code that can reach the browser imports `@/generated/prisma/enums` for enum values and `@/generated/prisma/browser` for model types: the full client pulls in Node-only code.
 - **Connection mode.** A `prisma+postgres:` URL from Prisma Postgres uses Prisma 7's `accelerateUrl` option. Ordinary `postgres://` and `postgresql://` URLs use the `pg` driver adapter, with no query engine binary or process. `DEV_DATABASE_URL`, when set, overrides `DATABASE_URL` for both the app and Prisma CLI; production leaves it unset. The adapter's pool settings and URL parameters (`connection_limit`, `pool_timeout`, `schema`, `pgbouncer`, `sslmode`) are in [game transactions](./systems/game-transactions.md#the-connection-pool). [Load scaling](./load-scaling.md#prisma-7) has the measured CPU and latency impact.
-- **The CLI's settings** are in [prisma.config.ts](../prisma.config.ts): the schema and migrations paths, `DATABASE_URL`, and an optional `SHADOW_DATABASE_URL` for `migrate dev`. It reads `.env` itself as Prisma 6 did, expanding `${VAR}` references; variables already set in the environment (CI, `bun --env-file=...`) win. It reads only `.env`, never `.env.local` or `.env.production`, so production migrations still need `bun --env-file=.env.production`. The schema's `datasource` names only the provider.
+- **The CLI's settings** are in [prisma.config.ts](../prisma.config.ts): the schema and migrations paths, the development seed (`bun run db:seed`, which Prisma runs only for `prisma db seed`, never for `migrate deploy`, `dev` or `reset`; see [sample games](./systems/auth-and-identity.md#sample-games)), `DATABASE_URL`, and an optional `SHADOW_DATABASE_URL` for `migrate dev`. It reads `.env` itself as Prisma 6 did, expanding `${VAR}` references; variables already set in the environment (CI, `bun --env-file=...`) win. It reads only `.env`, never `.env.local` or `.env.production`, so production migrations still need `bun --env-file=.env.production`. The schema's `datasource` names only the provider.
 - **Raw SQL.** A `$queryRaw` result can't contain a `void` column (Prisma 7 refuses to decode it), so statements run only for their effect, such as `SELECT pg_advisory_xact_lock(...)` or `set_config`, use `$executeRaw`.
 
 ## Relationships
@@ -487,7 +487,7 @@ One game (a quiz night, a classroom round). The row the game lock is taken on; a
 | `chatEnabled` | `Boolean` | Chat is off until a host turns it on |
 | `chatProjectionAfterSequence` | `Int?` | Null (default): no public chat. Otherwise the last Everyone sequence excluded when projection was enabled, or when chat was last disabled. Independent of `chatEnabled`; both gates must be open |
 | `captainsOnly` | `Boolean` | Team games only: only each team's captain may buzz and save answers |
-| `creationRequestId` | `String(64)?` | Client-supplied ID that makes a retried create return the same game; unique per creator. Development sample games use `__dev_sample__<key>` ([sample games](./systems/auth-and-identity.md#sample-games)) |
+| `creationRequestId` | `String(64)?` | Client-supplied ID that makes a retried create return the same game; unique per creator. The dev seed's sample games use `__dev_sample__<key>` ([sample games](./systems/auth-and-identity.md#sample-games)) |
 | `settings` | `Json` | See [JSON columns](#json-columns) |
 | `data` | `Json` | Reserved |
 | `createdById` | `String` FK → `User` | The **owner**. Restrict on delete |

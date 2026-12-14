@@ -9,7 +9,8 @@ import { join } from "node:path";
 const OUT = process.argv[2] ?? ".next";
 /**
  * Only the dev-login code contains these: dev account emails, and the request
- * ID prefix of dev sample games (src/server/auth/devSampleGames.ts).
+ * ID prefix of the dev seed's sample games (scripts/dev/sampleGames.ts), which
+ * the app must never import.
  */
 const MARKERS = ["dev-login.buzz-board.invalid", "__dev_sample__"];
 const ROUTES = ["/dev-login", "/api/dev-login"];

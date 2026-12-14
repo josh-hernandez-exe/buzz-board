@@ -8,7 +8,7 @@ One document per subsystem, explaining how it works today: what it owns, the dat
 | --- | --- | --- |
 | API layer | [api-layer.md](./api-layer.md) | `src/server/api/`, `src/trpc/`, `src/server/utils/` |
 | Game transactions | [game-transactions.md](./game-transactions.md) | `src/server/db/` |
-| Auth and identity | [auth-and-identity.md](./auth-and-identity.md) | `src/server/auth/`, `src/server/identity/`, `src/app/api/dev-login/`, `src/app/api/game-credential/`, `src/app/dev-login/`, `src/app/join/`, `src/app/recover/`, `src/app/_hooks/` |
+| Auth and identity | [auth-and-identity.md](./auth-and-identity.md) | `src/server/auth/`, `src/server/identity/`, `src/app/api/dev-login/`, `src/app/api/game-credential/`, `src/app/dev-login/`, `src/app/join/`, `src/app/recover/`, `src/app/_hooks/`, `scripts/dev/` (dev seed) |
 | Staff and invites | [staff-and-invites.md](./staff-and-invites.md) | `src/server/staff/`, `src/utils/capabilities.ts`, `src/app/invite/` |
 | Game lifecycle | [game-lifecycle.md](./game-lifecycle.md) | `src/server/games/`, `src/utils/gameRules.ts`, `scripts/ops/` |
 | Roster and teams | [roster-and-teams.md](./roster-and-teams.md) | `src/server/roster/`, `src/utils/liveRoster.ts`, `src/utils/displayName.ts` |

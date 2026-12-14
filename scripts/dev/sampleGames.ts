@@ -1,9 +1,9 @@
 /**
  * Development-only sample games: a ready-to-open game of every format for the
  * dev host accounts, so each game mode and Ranked Answers preset can be tried
- * without filling in the create form. Only devLogin.ts imports this, so it
- * never reaches a production build (scripts/build/assert-no-dev-login.mjs
- * checks for SAMPLE_REQUEST_PREFIX).
+ * without filling in the create form. Only the dev seed (devSeed.ts) uses
+ * this; the app never imports it, and scripts/build/assert-no-dev-login.mjs
+ * fails a production build that contains SAMPLE_REQUEST_PREFIX.
  */
 import { BuzzerMode, PlayerGrouping } from "@/generated/prisma/client";
 import { err, ok, type Result } from "neverthrow";

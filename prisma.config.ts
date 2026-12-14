@@ -15,7 +15,13 @@ process.env.PRISMA_HIDE_UPDATE_MESSAGE ??= "1";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
-  migrations: { path: "prisma/migrations" },
+  migrations: {
+    path: "prisma/migrations",
+    // Development only, and only on `prisma db seed` (`bun run db:seed` is the
+    // same): Prisma 7 never seeds during migrate deploy, dev or reset. The
+    // script refuses production and non-local databases (scripts/dev/seedGuard.ts).
+    seed: "bun run scripts/dev/seed.ts",
+  },
   datasource: {
     // Not `env("DATABASE_URL")`: that throws when the variable is unset, and
     // `prisma generate` (run on install) must work without a database.

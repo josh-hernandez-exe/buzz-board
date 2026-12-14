@@ -105,19 +105,26 @@ Then **Sign in** on the home page opens `/dev-login`, where you sign in as a rea
 
 | Account | Use it for |
 | --- | --- |
-| Dev Host | Creating and running games. Has a sample game of every format |
+| Dev Host | Creating and running games. The dev seed gives it a sample game of every format |
 | Dev Co-host | Invite it as a co-host from a game's Room tab |
 | Dev Moderator | Invite it as a moderator |
-| Dev Host 2 | A second host with games of its own, sample games included |
+| Dev Host 2 | A second host with games of its own. The dev seed gives it sample games too |
 
 Accounts are created on first use, with emails at `dev-login.buzz-board.invalid`. Use a separate browser profile or private window per account to be several people at once. Players never need accounts. The page also links to the real Discord/Google sign-in.
 
-**Sample games.** Signing in as Dev Host or Dev Host 2 gives that account a lobby game of every format, named "Sample · …", so you can open one and play instead of filling in the create form:
+**Sample games.** Run the dev seed to give Dev Host and Dev Host 2 a lobby game of every format, named "Sample · …", so you can open one and play instead of filling in the create form:
+
+```bash
+bun run db:seed           # adds what's missing (also creates the dev accounts)
+bun run db:seed --fresh   # replaces the sample games with fresh, unplayed copies
+```
+
+It makes:
 - the plain buzzer: first buzz wins, queue, captains only, and individuals;
 - Ranked Answers: every preset, with sample boards;
 - Category Grid and Sequential Quiz: teams and individuals, with the sample questions.
 
-Team games have four teams. Signing in again only adds missing ones; your other games are never changed. Tick **Replace its sample games with fresh, unplayed copies** before signing in to start them over. To join as a player too, open the join page on another origin such as `http://player.localhost:3000`: player cookies are per site, so it gets a separate identity. Details: [sample games](./docs/systems/auth-and-identity.md#sample-games).
+Team games have four teams. Running it again only adds missing ones; your other games are never changed. Signing in never makes games. The seed refuses to run in production, on Vercel, or against a database that isn't on this machine (or a Docker Compose service), and deploys never run it: Prisma only seeds on `prisma db seed`. To join as a player too, open the join page on another origin such as `http://player.localhost:3000`: player cookies are per site, so it gets a separate identity. Details: [sample games](./docs/systems/auth-and-identity.md#sample-games).
 
 **It can't reach production.** Each of these is enough on its own:
 - **Not in builds.** The page and route are `page.dev.tsx` / `route.dev.ts`, which only `next dev` serves (`next.config.js`). Production builds don't contain them.
@@ -156,6 +163,10 @@ Details: [devLoginGate.ts](./src/server/auth/devLoginGate.ts). Automated tests s
   bun db:migrate --name describe_the_change
   ```
   Migrations must be additive (apart from the one-off credential hashing in `20261213010000_hashed_credentials`) and keep existing games, scores and history working. `tests/integration/migrations.test.ts` fails if the schema and migrations drift apart and rehearses an upgrade of a populated legacy database.
+- Seed the development database with the dev sign-in accounts and a sample game of every format (local databases only; see [sample games](./docs/systems/auth-and-identity.md#sample-games)):
+  ```bash
+  bun run db:seed
+  ```
 - Start the development server:
   ```bash
   bun dev

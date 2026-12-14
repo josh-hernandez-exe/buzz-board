@@ -16,6 +16,7 @@ See "Development Setup" in [README.md](./README.md). In short:
 bun install
 docker compose --file ./docker-compose.db.yml up --detach
 bun db:migrate:deploy
+bun run db:seed   # optional: dev accounts and a sample game of every format
 bun dev
 ```
 

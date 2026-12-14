@@ -14,6 +14,7 @@
     "db:migrate:deploy": "bunx prisma migrate deploy",
     "db:migrate:status": "bunx prisma migrate status",
     "db:push": "prisma db push",
+    "db:seed": "bun run scripts/dev/seed.ts",
     "db:studio": "bunx prisma studio",
     "db:validate": "prisma validate",
     "dev": "next dev --turbo",

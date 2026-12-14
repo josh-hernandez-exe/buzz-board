@@ -37,9 +37,7 @@ export async function POST(request: Request) {
   const callback = safeCallbackPath(field("callbackUrl"));
 
   const { startDevSession } = await import("@/server/auth/devLogin");
-  const session = await startDevSession(account, {
-    freshSampleGames: field("freshSampleGames") === "1",
-  });
+  const session = await startDevSession(account);
   if (session.isErr()) {
     return new NextResponse("Unknown dev account", { status: 400 });
   }

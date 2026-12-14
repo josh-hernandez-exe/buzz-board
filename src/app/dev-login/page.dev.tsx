@@ -82,27 +82,19 @@ export default async function DevLoginPage({
                     </span>
                   </span>
                   <Button type="submit">Sign in as {account.name}</Button>
-                  {account.sampleGames && (
-                    <label className="text-muted-foreground flex basis-full items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        name="freshSampleGames"
-                        value="1"
-                      />
-                      Replace its sample games with fresh, unplayed copies
-                    </label>
-                  )}
                 </form>
               </li>
             ))}
           </ul>
           <p className="text-muted-foreground mt-3 text-sm">
-            Dev Host and Dev Host 2 have a sample game of every format, named
-            &ldquo;Sample · &hellip;&rdquo;: the plain buzzer (first buzz,
-            queue, captains only, individuals), every Ranked Answers preset with
-            sample boards, and Category Grid and Sequential Quiz for teams and
-            individuals. Signing in adds any that are missing; other games are
-            never changed.
+            For a sample game of every format, run <code>bun run db:seed</code>{" "}
+            (add <code>--fresh</code> to replace them with unplayed copies). It
+            gives Dev Host and Dev Host 2 lobby games named &ldquo;Sample ·
+            &hellip;&rdquo;: the plain buzzer (first buzz, queue, captains only,
+            individuals), every Ranked Answers preset with sample boards, and
+            Category Grid and Sequential Quiz for teams and individuals. It only
+            adds missing ones; other games are never changed. Signing in
+            doesn&apos;t make any games.
           </p>
           <p className="text-muted-foreground mt-3 text-sm">
             Use a separate browser profile or a private window for each account

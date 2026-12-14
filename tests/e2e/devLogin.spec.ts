@@ -1,9 +1,22 @@
 /**
  * Development-only sign-in: the home page leads to the test accounts, and
- * signing in as one lands on its dashboard, with its sample games ready to
- * open; signing out works as usual.
+ * signing in as one lands on its dashboard, with the sample games that
+ * `bun run db:seed` made ready to open; signing out works as usual.
  */
+import { execFileSync } from "node:child_process";
+
 import { expect, test } from "@playwright/test";
+
+import { testServiceEnv } from "../support/testEnv.ts";
+
+test.beforeAll(() => {
+  // The real command, against the same test database as the server.
+  execFileSync("bun", ["run", "db:seed"], {
+    env: { ...process.env, ...testServiceEnv() },
+    stdio: "pipe",
+    timeout: 120_000,
+  });
+});
 
 test("sign in as a ready-made dev account, then sign out", async ({ page }) => {
   await page.goto("/");
@@ -17,6 +30,7 @@ test("sign in as a ready-made dev account, then sign out", async ({ page }) => {
   await page.getByRole("link", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/dev-login\?callbackUrl=%2Fdashboard/);
   await expect(page.getByText("Development only.")).toBeVisible();
+  await expect(page.getByText("bun run db:seed")).toBeVisible();
 
   await page.getByRole("button", { name: "Sign in as Dev Host 2" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
