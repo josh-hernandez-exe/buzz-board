@@ -1,0 +1,539 @@
+// use prisma-8
+// Converted from the Prisma 6 prisma/schema.prisma (at dac3c2b) by `prisma contract print`.
+
+namespace public {
+  model User {
+    id             String                        @id @onCreate(cuid(2))
+    name           String?
+    email          String?
+    emailVerified  DateTime(storage: timestamp)?
+    image          String?
+    createdAt      DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    updatedAt      DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now())
+    accounts       Account[]
+    gameAdmin      GameAdmin[]
+    gameOperations GameOperation[]
+    games          Game[]
+    gameUsers      GameUser[]
+    sessions       Session[]
+    issuedInvites  GameInvite[]                  @relation(name: "GameInvite_issuedBy")
+    usedInvites    GameInvite[]                  @relation(name: "GameInvite_usedBy")
+
+    @@index([email], map: "User_email_key", unique: true)
+  }
+
+  // Necessary for Next auth
+  model Account {
+    id                       String  @id @onCreate(cuid(2))
+    userId                   String
+    type                     String
+    provider                 String
+    providerAccountId        String
+    refresh_token            String?
+    access_token             String?
+    expires_at               Int?
+    token_type               String?
+    scope                    String?
+    id_token                 String?
+    session_state            String?
+    refresh_token_expires_in Int?
+    user                     User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([provider, providerAccountId], map: "Account_provider_providerAccountId_key", unique: true)
+    @@index([userId], map: "Account_userId_idx")
+  }
+
+  model Game {
+    id                String                                @id @onCreate(cuid(2))
+    name              String
+    code              String(storage: varchar, length: 6)
+    isBuzzerListening Boolean                               @default(false)
+    /// The current question's number; a BuzzClaim belongs to one window, so each
+    /// window has at most one winner. A new window starts on "Next question",
+    /// on a buzzing-mode change, when the buzzer opens in first-buzz mode, and
+    /// when it opens in queue mode after a correct answer. Reopening a queue
+    /// that is still being worked through keeps the window. Undo restores an
+    /// earlier number.
+    buzzerWindow      Int                                   @default(0)
+    /// The highest window number ever used. New windows are numbered above it,
+    /// so undoing buzzer actions never makes a number come round twice.
+    buzzerWindowHigh  Int                                   @default(0)
+    /// "first": the first buzz wins (default). "queue": every buzz queues.
+    buzzerMode        pg.enum(BuzzerMode)                   @default("first")
+    data              Json(storage: jsonb)                  @default(json`{}`)
+    settings          Json(storage: jsonb)                  @default(json`{}`)
+    playerGrouping    pg.enum(PlayerGrouping)               @default("team") @map("format")
+    status            pg.enum(GameStatus)                   @default("lobby")
+    finishedAt        DateTime(storage: timestamp)?
+    joiningOpen       Boolean                               @default(true)
+    teamAssignment    pg.enum(TeamAssignment)               @default("auto")
+    /// Chat is off unless a host turns it on.
+    chatEnabled       Boolean                               @default(false)
+    /// Team games: only each team's captain can buzz and save answers.
+    captainsOnly      Boolean                               @default(false)
+    /// Client-supplied ID that makes a retried "create game" return the same game.
+    creationRequestId String(storage: varchar, length: 64)?
+    createdById       String
+    createdAt         DateTime(storage: timestamp)          @default(now()) @onCreate(now())
+    updatedAt         DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now())
+    buzzClaims        BuzzClaim[]
+    buzzerHistory     BuzzerHistory?
+    buzzQueue         BuzzQueueEntry[]
+    chatChannels      ChatChannel[]
+    chatMessages      ChatMessage[]
+    chatMutes         ChatMute[]
+    gameAdmins        GameAdmin[]
+    gameMode          GameMode?
+    gameTeams         GameTeam[]
+    gameUsers         GameUser[]
+    invites           GameInvite[]
+    operations        GameOperation[]
+    scoreboard        Scoreboard?
+    scoreboardStates  ScoreboardState[]
+    scoreEffects      ScoreEffect[]
+    teamAnswers       TeamAnswer[]
+    createdBy         User                                  @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "Game_createdById_creationRequestId_key")
+
+    @@index([createdById, creationRequestId], map: "Game_createdById_creationRequestId_key", unique: true)
+    @@index([code], map: "Game_code_key", unique: true)
+  }
+
+  /// The durable record of who won a buzzer window. Written in the same
+  /// transaction that closes listening; Redis is never the only winner record.
+  /// Participant and team IDs are the ones at claim time and are not foreign
+  /// keys, so the record survives later moves or removals.
+  model BuzzClaim {
+    id         String                                @id @onCreate(cuid(2))
+    gameId     String
+    window     Int
+    gameUserId String
+    gameTeamId String
+    requestId  String(storage: varchar, length: 64)?
+    createdAt  DateTime(storage: timestamp)          @default(now()) @onCreate(now())
+    game       Game                                  @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "BuzzClaim_gameId_window_key")
+
+    @@index([gameId, window], map: "BuzzClaim_gameId_window_key", unique: true)
+    @@index([gameId, requestId], map: "BuzzClaim_gameId_requestId_key", unique: true)
+  }
+
+  /// One team's place in the buzz queue for one question (queue mode). Rows
+  /// are never deleted, so buzzer history can restore any status.
+  model BuzzQueueEntry {
+    id         String                                @id @onCreate(cuid(2))
+    gameId     String
+    /// The question (Game.buzzerWindow) this buzz belongs to.
+    window     Int
+    position   Int
+    gameTeamId String
+    gameUserId String
+    status     pg.enum(BuzzQueueStatus)
+    requestId  String(storage: varchar, length: 64)?
+    createdAt  DateTime(storage: timestamp)          @default(now()) @onCreate(now())
+    updatedAt  DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now())
+    game       Game                                  @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "BuzzQueueEntry_gameId_window_position_key")
+
+    @@index([gameId, window, position], map: "BuzzQueueEntry_gameId_window_position_key", unique: true)
+    @@index([gameId, requestId], map: "BuzzQueueEntry_gameId_requestId_key", unique: true)
+    @@index([gameId, window], map: "BuzzQueueEntry_gameId_window_idx")
+  }
+
+  /// Undo and redo stacks of host buzzer actions, kept off the Game row.
+  model BuzzerHistory {
+    gameId    String                       @id
+    past      Json(storage: jsonb)         @default(json`[]`)
+    future    Json(storage: jsonb)         @default(json`[]`)
+    updatedAt DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    game      Game                         @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  }
+
+  model GameUser {
+    id              String                        @id @onCreate(cuid(2))
+    name            String
+    index           Int
+    gameId          String
+    gameTeamId      String?
+    userId          String?
+    /// SHA-256 hash (hex) of the player's credential. The credential itself is
+    /// shown once, when it is issued, and never stored.
+    tokenHash       String
+    data            Json(storage: jsonb)          @default(json`{}`)
+    /// Staff can lock a player's own renaming; staff can still rename them.
+    allowSelfRename Boolean                       @default(true)
+    /// Increments on every rename, so an older edit can be refused.
+    nameVersion     Int                           @default(0)
+    /// Set when staff remove the player. Their credential no longer works.
+    removedAt       DateTime(storage: timestamp)?
+    createdAt       DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    updatedAt       DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now())
+    user            User?                         @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+    game            Game                          @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    gameTeam        GameTeam?                     @relation(name: "GameUser_gameTeam", fields: [gameTeamId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    /// The team this player captains, if any.
+    captainOf       GameTeam?                     @relation(name: "GameTeam_captain")
+
+    /// Rosters, team member lists and "my games" read players by these.
+    @@index([tokenHash], map: "GameUser_tokenHash_key", unique: true)
+    /// Rosters, team member lists and "my games" read players by these.
+    @@index([gameId], map: "GameUser_gameId_idx")
+    /// Rosters, team member lists and "my games" read players by these.
+    @@index([gameTeamId], map: "GameUser_gameTeamId_idx")
+    /// Rosters, team member lists and "my games" read players by these.
+    @@index([userId], map: "GameUser_userId_idx")
+  }
+
+  model GameTeam {
+    id                String                       @id @onCreate(cuid(2))
+    index             Int
+    name              String
+    gameId            String
+    buzzerState       pg.enum(BuzzerState)         @default("available")
+    data              Json(storage: jsonb)         @default(json`{}`)
+    /// Staff can lock renaming by team members; staff can still rename it.
+    allowMemberRename Boolean                      @default(true)
+    nameVersion       Int                          @default(0)
+    /// The member who buzzes and answers for the team when the game is
+    /// captains-only. Kept filled whenever the team has members: the
+    /// earliest-joined member until staff or the captain choose another.
+    captainId         String?
+    createdAt         DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt         DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    chatChannels      ChatChannel[]
+    game              Game                         @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "GameTeam_gameId_index_key")
+    captain           GameUser?                    @relation(name: "GameTeam_captain", fields: [captainId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+    gameUsers         GameUser[]                   @relation(name: "GameUser_gameTeam")
+
+    @@index([gameId, index], map: "GameTeam_gameId_index_key", unique: true)
+    @@index([captainId], map: "GameTeam_captainId_key", unique: true)
+  }
+
+  /// One game-wide channel, and one per team in team games.
+  model ChatChannel {
+    id                     String                               @id @onCreate(cuid(2))
+    gameId                 String
+    /// "game", or "team:<gameTeamId>". Unique per game.
+    key                    String(storage: varchar, length: 64)
+    gameTeamId             String?
+    /// Only staff can post (for example to keep guesses quiet during a round).
+    staffOnly              Boolean                              @default(false)
+    /// Minimum seconds between one person's messages; 0 is off.
+    slowModeSeconds        Int                                  @default(0)
+    pinnedMessageId        String?
+    /// Sequence of the newest message.
+    lastSequence           Int                                  @default(0)
+    /// Messages up to this sequence are hidden by "clear history".
+    clearedThroughSequence Int                                  @default(0)
+    /// Changes whenever anything visible in the channel changes.
+    revision               Int                                  @default(0)
+    /// The revision of the last change other than a new message (removal,
+    /// pin, clear, settings, retention cleanup). A viewer holding a view at
+    /// least this recent only needs the messages after its newest one.
+    modifiedRevision       Int                                  @default(0)
+    createdAt              DateTime(storage: timestamp)         @default(now()) @onCreate(now())
+    messages               ChatMessage[]
+    game                   Game                                 @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ChatChannel_gameId_key_key")
+    gameTeam               GameTeam?                            @relation(fields: [gameTeamId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([gameId, key], map: "ChatChannel_gameId_key_key", unique: true)
+    @@index([gameTeamId], map: "ChatChannel_gameTeamId_idx")
+  }
+
+  /// A chat message. Removal and expiry clear the body; there is no restore.
+  model ChatMessage {
+    id          String                               @id @onCreate(cuid(2))
+    gameId      String
+    channelId   String
+    sequence    Int
+    /// "player:<gameUserId>" or "staff:<userId>", derived by the server.
+    actorKey    String(storage: varchar, length: 64)
+    /// Client-chosen ID; a retry returns the same message.
+    requestId   String(storage: varchar, length: 64)
+    /// SHA-256 of the body, so a reused request ID can't change the text.
+    bodyHash    String(storage: varchar, length: 64)
+    body        String?
+    createdAt   DateTime(storage: timestamp)         @default(now()) @onCreate(now())
+    removedAt   DateTime(storage: timestamp)?
+    removedById String?
+    /// Set when cleanup removed the body after the retention period.
+    expiredAt   DateTime(storage: timestamp)?
+    game        Game                                 @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ChatMessage_gameId_actorKey_requestId_key")
+    channel     ChatChannel                          @relation(fields: [channelId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ChatMessage_channelId_sequence_key")
+
+    @@index([channelId, sequence], map: "ChatMessage_channelId_sequence_key", unique: true)
+    @@index([gameId, actorKey, requestId], map: "ChatMessage_gameId_actorKey_requestId_key", unique: true)
+    @@index([gameId, createdAt], map: "ChatMessage_gameId_createdAt_idx")
+  }
+
+  /// A game-wide chat mute. No row means not muted; a null `until` lasts until
+  /// unmuted. Muting never affects buzzing or scores.
+  model ChatMute {
+    id          String                               @id @onCreate(cuid(2))
+    gameId      String
+    actorKey    String(storage: varchar, length: 64)
+    until       DateTime(storage: timestamp)?
+    createdById String
+    createdAt   DateTime(storage: timestamp)         @default(now()) @onCreate(now())
+    game        Game                                 @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ChatMute_gameId_actorKey_key")
+
+    @@index([gameId, actorKey], map: "ChatMute_gameId_actorKey_key", unique: true)
+  }
+
+  model GameAdmin {
+    id        String                       @id @onCreate(cuid(2))
+    userId    String
+    gameId    String
+    role      pg.enum(StaffRole)           @default("admin")
+    settings  Json(storage: jsonb)         @default(json`{}`)
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    game      Game                         @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    user      User                         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "GameAdmin_userId_gameId_key")
+
+    @@index([userId, gameId], map: "GameAdmin_userId_gameId_key", unique: true)
+    @@index([gameId], map: "GameAdmin_gameId_idx")
+  }
+
+  /// A single-use bearer link. Only a SHA-256 hash of the token is stored.
+  model GameInvite {
+    id               String                               @id @onCreate(cuid(2))
+    gameId           String
+    tokenHash        String(storage: varchar, length: 64)
+    purpose          pg.enum(InvitePurpose)
+    /// The role a staff invitation grants.
+    role             pg.enum(StaffRole)?
+    /// The participant a recovery link restores.
+    targetGameUserId String?
+    issuedById       String?
+    createdAt        DateTime(storage: timestamp)         @default(now()) @onCreate(now())
+    expiresAt        DateTime(storage: timestamp)
+    revokedAt        DateTime(storage: timestamp)?
+    usedAt           DateTime(storage: timestamp)?
+    usedById         String?
+    game             Game                                 @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "GameInvite_gameId_purpose_idx")
+    issuedBy         User?                                @relation(name: "GameInvite_issuedBy", fields: [issuedById], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+    usedBy           User?                                @relation(name: "GameInvite_usedBy", fields: [usedById], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+
+    @@index([tokenHash], map: "GameInvite_tokenHash_key", unique: true)
+    @@index([gameId, purpose], map: "GameInvite_gameId_purpose_idx")
+  }
+
+  /// An optional integrated game mode (for example Ranked Answers) for one
+  /// game. The draft is edited freely; starting freezes it into `content`, and
+  /// play advances `state`. Ending hands the room back to basic controls for
+  /// good; scores, roster and chat are unaffected.
+  model GameMode {
+    id            String                               @id @onCreate(cuid(2))
+    gameId        String
+    /// "rankedAnswers", "categoryGrid" or "sequentialQuiz" (MODE_KINDS in
+    /// src/utils/modes.ts).
+    kind          String(storage: varchar, length: 32)
+    /// "draft", "running" or "ended".
+    status        String(storage: varchar, length: 16) @default("draft")
+    draft         Json(storage: jsonb)
+    /// Bumped on every draft save, so two editors can't overwrite each other.
+    draftRevision Int                                  @default(0)
+    /// The draft as frozen at start.
+    content       Json(storage: jsonb)?
+    state         Json(storage: jsonb)?
+    /// Earlier states with the points each step awarded, for "undo last".
+    history       Json(storage: jsonb)                 @default(json`[]`)
+    /// Bumped on every change while running; actions name the step they saw.
+    step          Int                                  @default(0)
+    startedAt     DateTime(storage: timestamp)?
+    endedAt       DateTime(storage: timestamp)?
+    createdAt     DateTime(storage: timestamp)         @default(now()) @onCreate(now())
+    updatedAt     DateTime(storage: timestamp)         @onCreate(now()) @onUpdate(now())
+    game          Game                                 @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([gameId], map: "GameMode_gameId_key", unique: true)
+  }
+
+  /// Receipt for one committed game command. A retry with the same requestId by
+  /// the same actor and payload returns `result` instead of applying it again.
+  /// This is audit/idempotency storage, not an event log or a second score total.
+  model GameOperation {
+    id           String                               @id @onCreate(cuid(2))
+    gameId       String
+    requestId    String(storage: varchar, length: 64)
+    action       String(storage: varchar, length: 64)
+    actorUserId  String?
+    /// SHA-256 of the canonical command payload.
+    payloadHash  String(storage: varchar, length: 64)
+    /// Small committed-result summary returned to retries; never bodies or tokens.
+    result       Json(storage: jsonb)                 @default(json`{}`)
+    createdAt    DateTime(storage: timestamp)         @default(now()) @onCreate(now())
+    scoreEffects ScoreEffect[]
+    game         Game                                 @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "GameOperation_gameId_requestId_key")
+    actorUser    User?                                @relation(fields: [actorUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+
+    @@index([gameId, requestId], map: "GameOperation_gameId_requestId_key", unique: true)
+    @@index([gameId, createdAt], map: "GameOperation_gameId_createdAt_idx")
+  }
+
+  /// Immutable evidence of the score change an operation actually applied to one
+  /// scoring unit. Current scores still come only from the Scoreboard's current
+  /// state; these rows are never summed to produce a total.
+  model ScoreEffect {
+    id                String                       @id @onCreate(cuid(2))
+    gameId            String
+    operationId       String
+    /// The scoring unit (team, or an individual's backing team). Intentionally
+    /// not a foreign key: evidence must survive the team being removed.
+    gameTeamId        String
+    /// Float (double precision) so legacy fractional balances are recorded
+    /// exactly; new inputs are bounded integers, which doubles represent exactly.
+    delta             Float
+    scoreBefore       Float
+    scoreAfter        Float
+    /// The scoreboard state that was current after the operation.
+    scoreboardStateId String
+    createdAt         DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    game              Game                         @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ScoreEffect_gameId_gameTeamId_createdAt_idx")
+    operation         GameOperation                @relation(fields: [operationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "ScoreEffect_operationId_gameTeamId_key")
+
+    @@index([operationId, gameTeamId], map: "ScoreEffect_operationId_gameTeamId_key", unique: true)
+    @@index([gameId, gameTeamId, createdAt], map: "ScoreEffect_gameId_gameTeamId_createdAt_idx")
+  }
+
+  model ScoreboardState {
+    id               String                       @id @onCreate(cuid(2))
+    gameId           String
+    scoreboardId     String
+    state            Json(storage: jsonb)         @default(json`{}`)
+    createdAt        DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt        DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    scoreboard       Scoreboard                   @relation(name: "ScoreboardState_scoreboard", fields: [scoreboardId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    game             Game                         @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    activeScoreboard Scoreboard?                  @relation(name: "Scoreboard_currentState")
+
+    /// Only for cascades when a game is deleted; lookups use the ID.
+    @@index([gameId], map: "ScoreboardState_gameId_idx")
+    /// Only for cascades when a game is deleted; lookups use the ID.
+    @@index([scoreboardId], map: "ScoreboardState_scoreboardId_idx")
+  }
+
+  model Scoreboard {
+    id             String                       @id @onCreate(cuid(2))
+    gameId         String
+    currentStateId String?
+    pastStateIds   Json(storage: jsonb)         @default(json`[]`)
+    futureStateIds Json(storage: jsonb)         @default(json`[]`)
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt      DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    game           Game                         @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    currentState   ScoreboardState?             @relation(name: "Scoreboard_currentState", fields: [currentStateId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+    allStates      ScoreboardState[]            @relation(name: "ScoreboardState_scoreboard")
+
+    @@index([gameId], map: "Scoreboard_gameId_key", unique: true)
+    @@index([currentStateId], map: "Scoreboard_currentStateId_key", unique: true)
+  }
+
+  model Session {
+    id           String                       @id @onCreate(cuid(2))
+    /// SHA-256 hash (hex) of the cookie value. The Auth.js adapter wrapper in
+    /// `src/server/auth/sessionAdapter.ts` hashes on every read and write, so the
+    /// cookie itself is never stored.
+    sessionToken String
+    userId       String
+    expires      DateTime(storage: timestamp)
+    user         User                         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([sessionToken], map: "Session_sessionToken_key", unique: true)
+    @@index([userId], map: "Session_userId_idx")
+  }
+
+  /// Sequential Quiz: one team's (or individual's) typed answer to one
+  /// question. Replaced in place until the host locks answers; each team's
+  /// row is separate, so teams never wait for each other. Private to the
+  /// team and to owners and co-hosts.
+  model TeamAnswer {
+    id          String                                @id @onCreate(cuid(2))
+    gameId      String
+    /// The question as played: "<position>:<questionId>", so a question
+    /// that appears twice gets two separate answers.
+    questionKey String(storage: varchar, length: 140)
+    /// The scoring unit. Not a foreign key: the answer stays as evidence if
+    /// the team is deleted.
+    gameTeamId  String
+    text        String(storage: varchar, length: 500)
+    /// Bumped on every save; a stale save from a teammate is refused.
+    revision    Int                                   @default(1)
+    /// Who saved it last (a player ID; not a foreign key, like the team).
+    savedById   String
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now())
+    updatedAt   DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now())
+    game        Game                                  @relation(fields: [gameId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "TeamAnswer_gameId_questionKey_gameTeamId_key")
+
+    @@index([gameId, questionKey, gameTeamId], map: "TeamAnswer_gameId_questionKey_gameTeamId_key", unique: true)
+  }
+
+  model VerificationToken {
+    identifier String
+    token      String
+    expires    DateTime(storage: timestamp)
+
+    @@index([identifier, token], map: "VerificationToken_identifier_token_key", unique: true)
+    @@index([token], map: "VerificationToken_token_key", unique: true)
+  }
+
+  /// Whether players compete individually or as teams, independently of GameMode.
+  native_enum PlayerGrouping {
+    individual = "individual"
+    team = "team"
+    @@map("GameFormat")
+  }
+
+  native_enum GameStatus {
+    /// Created, not yet played. Opening the buzzer or starting a game mode
+    /// starts the game.
+    lobby = "lobby"
+    running = "running"
+    /// Joining and play are closed; can be reopened for 24 hours.
+    finished = "finished"
+  }
+
+  /// How a new player in a team game gets a team.
+  native_enum TeamAssignment {
+    /// Placed on the team with the fewest players.
+    auto = "auto"
+    /// The player picks a team.
+    choose = "choose"
+    /// Staff assign players to teams.
+    staff = "staff"
+  }
+
+  native_enum BuzzerMode {
+    first = "first"
+    queue = "queue"
+  }
+
+  native_enum BuzzQueueStatus {
+    waiting = "waiting"
+    answering = "answering"
+    correct = "correct"
+    wrong = "wrong"
+    skipped = "skipped"
+  }
+
+  native_enum BuzzerState {
+    available = "available"
+    selected = "selected"
+    rejected = "rejected"
+  }
+
+  /// A helper's role in one game. The owner is the game's creator
+  /// (`Game.createdById`), never a stored role.
+  native_enum StaffRole {
+    /// Shown as "Co-host": runs the game like the owner.
+    admin = "admin"
+    /// Moves players, renames players and teams, moderates chat and removes
+    /// players; no gameplay controls.
+    moderator = "moderator"
+  }
+
+  native_enum InvitePurpose {
+    /// Grants a staff role to the signed-in account that accepts it.
+    staff = "staff"
+    /// Reissues a lost guest's access (organizer-assisted recovery).
+    guestRecovery = "guestRecovery"
+  }
+}
