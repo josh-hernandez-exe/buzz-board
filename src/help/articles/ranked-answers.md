@@ -17,21 +17,44 @@ Keep your answers private: they're only shown to owners and co-hosts until revea
 
 ## Which rules should I choose?
 
-Pick a starting point. Each is just a set of rules, so you can change any of them afterwards. Every style works from two teams up. **Classic feud** is the TV show's rules: with two teams it's the show exactly, and with more teams the face-off pair changes each board.
+Two questions decide most of it:
 
-| Starting point | Teams | How it works |
-| --- | --- | --- |
-| **Open answering** | 2 to 50 | Trivia style, with no turns: any team can call out an answer at any time. You reveal each answer and tap every team that got it; each scores it. Suggested for 3 or more teams. |
-| **Classic feud** | 2 to 8 | The TV format. One player from each of two teams faces off; with more than two teams, the pair changes every board so every team gets its turns. The winner chooses to play or pass. The playing team keeps answering until it finds every answer or gets 3 strikes; then **every other team** gives one steal guess at once. The best steal takes all the points found on that board (the bank); other correct steals score their own answer. |
-| **Classic feud, head-to-head** | 2 to 8 | Like Classic feud, but only the face-off opponent can steal: each board is a two-team match while the others watch. With two teams it's the same as Classic feud. |
-| **Take turns, no face-off** | 2 to 8 | Like Classic feud, but the teams take turns playing whole boards in rotation, with no face-off. |
-| **Round robin** | 2 to 12 | Teams answer one at a time, and the starting team changes each board. Each answer scores for the team that found it. |
-| **Pass-along** | 2 to 12 | A team keeps answering until it misses; then the next team takes over. Each answer scores for the team that found it. |
-| **Buzz race** | 2 to 50 | Every answer is a race: teams buzz, and the first answers. A right answer scores for that team. A wrong one sits the team out until the next answer is found. Works best with queued buzzing. |
-| **Buzzer round robin** | 2 to 50 | Only teams that still owe a turn this cycle can win the buzzer. For example, C buzzes, A buzzes, B passes when called, then D buzzes. Only then is C eligible again. Not buzzing does not use a turn. |
-| **Buzz in and keep answering** | 2 to 50 | Fair buzzer rotation with a streak. Read the question first, then open the buzzer. A team keeps answering until a miss or pass. The preset sits a team out for the board after one miss. |
-| **All-play** | 2 to 50 | Every team answers at the same time, in a few rounds per board. Every team that finds an answer scores it. Rounds take the same time whatever the number of teams. |
-| **All-play, unique answers only** | 2 to 50 | Like All-play, but an answer only scores if exactly one team found it. Rewards thinking differently. |
+1. **How does a team get its turn?** In a fixed order, by buzzing in on their phones, or every team at once.
+2. **What happens after a right answer?** The same team keeps answering, or the turn moves on.
+
+Each method below is only a starting point. Until Ranked Answers starts, you can change any rule under **Fine-tune the rules**. Every method works from two teams up.
+
+### Quick picks
+
+| If you want… | Choose |
+| --- | --- |
+| The TV show: a face-off, the winning team plays until three strikes, then the others steal | **Classic feud** |
+| Teams buzz in on their phones and keep answering until they're wrong; then the other teams buzz for their turn | **Buzz in and keep answering** |
+| The same, but one answer per turn | **Buzzer round robin** |
+| Speed: every answer goes to whoever buzzes first | **Buzz race** |
+| Fair turns without phones, or players on slow connections | **Round robin** (one answer per turn) or **Pass-along** (keep going until a miss) |
+| A big group where every team answers every round | **All-play** |
+| Relaxed trivia where anyone can call out an answer | **Open answering** |
+
+### What each method does
+
+**Phones** says whether the players' buzzers decide who answers. Where it says no, the Play desk shows whose turn it is and players don't need to buzz.
+
+| Method | Teams | Who answers | Phones | After a right answer | After a wrong answer | Pick it when |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Open answering** | 2 to 50 | Anyone, any time. | No | Every team that got it scores. | Nothing, unless you set a miss penalty. | You want relaxed trivia with no turns. |
+| **Classic feud** | 2 to 8 | Two teams face off, and the winner plays or passes. With more than two teams, the pair changes each board. | For the face-off | The playing team keeps going. Points build a bank. | A strike. After 3, every other team gets one steal guess; the best steal takes the bank. | You want the TV show. |
+| **Classic feud, head-to-head** | 2 to 8 | As Classic feud. | For the face-off | As Classic feud. | As Classic feud, but only the face-off opponent can steal. | Each board should be a two-team match while the others watch. |
+| **Take turns, no face-off** | 2 to 8 | Teams take whole boards in turn. | No | The playing team keeps going (bank). | A strike. After 3, every other team steals. | You want Classic feud without a buzzer. |
+| **Round robin** | 2 to 12 | Each team in a fixed order, twice round per board. The first team changes each board. | No | It scores; the next team answers. | The next team answers. | You want calm, equal turns. |
+| **Pass-along** | 2 to 12 | Each team in a fixed order, two turns each per board. | No | It scores; the same team keeps going. | The next team takes over. | You want streaks without phones. |
+| **Buzz race** | 2 to 50 | Whoever buzzes first. You open the buzzer. | Yes | It scores. The buzzer stays closed until you open it again. | The buzzer reopens for the others; that team sits out until someone finds an answer. | Speed should matter. Queued buzzing works best. |
+| **Buzzer round robin** | 2 to 50 | Whoever buzzes first among teams that haven't had a turn this cycle. The buzzer opens when you show the board. | Yes | It scores; the teams still owed a turn buzz for the next. | That team is out for the board; the others buzz. | You want buzzing, but every team gets a turn. |
+| **Buzz in and keep answering** | 2 to 50 | As Buzzer round robin, but you read the question first and then open the buzzer. | Yes | It scores; the same team keeps going, with no new buzz. | That team is out for the board; the others buzz for the next turn. | Four or more teams online who each want a turn at a streak. |
+| **All-play** | 2 to 50 | Every team at once, 3 rounds per board. | No | Every team that found it scores. | Nothing. | A big group: a round takes the same time however many teams play. |
+| **All-play, unique answers only** | 2 to 50 | As All-play. | No | It scores only if no other team found it. | Nothing. | You want to reward thinking differently. |
+
+**Classic feud** is the TV show's rules: with two teams it's the show exactly. **Fine-tune the rules** changes the numbers in this table, such as the strikes, turns per team, rounds per board and how many misses sit a team out.
 
 ## What can I change in the rules?
 

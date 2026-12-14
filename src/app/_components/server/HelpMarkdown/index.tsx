@@ -35,6 +35,23 @@ const components: Components = {
   ul: ({ children }) => <ul className="my-3 ml-6 list-disc">{children}</ul>,
   ol: ({ children }) => <ol className="my-3 ml-6 list-decimal">{children}</ol>,
   li: ({ children }) => <li className="my-1">{children}</li>,
+  // Wide comparison tables fit the article on a computer and scroll sideways
+  // on a phone, with the first column pinned so each row keeps its name.
+  table: ({ children }) => (
+    <div className="my-4 overflow-x-auto" tabIndex={0}>
+      <table className="w-full border-collapse text-sm">{children}</table>
+    </div>
+  ),
+  th: ({ children }) => (
+    <th className="border-border bg-surface-sunken min-w-24 border px-2 py-1.5 text-left align-top font-semibold first:sticky first:left-0">
+      {children}
+    </th>
+  ),
+  td: ({ children }) => (
+    <td className="border-border first:bg-background min-w-24 border px-2 py-1.5 align-top first:sticky first:left-0">
+      {children}
+    </td>
+  ),
   a: ({ href = "", children }) =>
     href.startsWith("/") ? (
       <Link href={href} className="text-link underline">

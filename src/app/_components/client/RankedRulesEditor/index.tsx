@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { helpHref } from "@/help/manifest";
 import {
   LIMITS,
   PLAY_STYLES,
@@ -188,7 +189,17 @@ export function RankedRulesEditor({
   return (
     <div className="flex flex-col gap-4 text-sm">
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 font-semibold">How boards are played</legend>
+        <legend className="mb-1 font-semibold">
+          How boards are played{" "}
+          <a
+            className="text-link text-xs font-normal underline"
+            href={helpHref("ranked-answers", "what-each-method-does")}
+            target="_blank"
+            rel="noopener"
+          >
+            Compare the methods
+          </a>
+        </legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {PRESETS.map((p) => {
             const ok = fits(p.teams, teamCount);

@@ -74,7 +74,7 @@ The [live-state reconnect test](../tests/integration/liveState.test.ts) commits 
 
 The browser tests sign a host in by seeding a NextAuth database session and cookie ([e2e/support.ts](../tests/e2e/support.ts)). The row stores `hashToken(sessionToken)` and the cookie carries the raw token, as in production; the load runner ([run.ts](../scripts/load/run.ts)) and the two-instance spike ([twoInstance.ts](../tests/spike/twoInstance.ts)) seed their sessions the same way. No OAuth provider or credential is used.
 
-The [ranked buzzer integration suite](../tests/integration/rankedBuzzer.test.ts) plays a four-team board with both first-buzz and queue phones: reject early taps, open, score two consecutive rows, hand off on a miss, correct the team without changing scores, finish the cycle, then reset on the next board. The [host desk browser rehearsal](../tests/e2e/rankedRules.spec.ts) selects the streak preset and exercises the phone, read-only audience, answering-team selector and quick score dropdown.
+The [ranked buzzer integration suite](../tests/integration/rankedBuzzer.test.ts) plays a four-team board with both first-buzz and queue phones: reject early taps, open, score two consecutive rows, hand off on a miss, correct the team without changing scores, finish the cycle, then reset on the next board. The [preset suite](../tests/integration/rankedPresets.test.ts) plays every Ranked Answers preset through the API and phones as its Help table row describes. The [host desk browser rehearsal](../tests/e2e/rankedRules.spec.ts) selects the streak preset and exercises the phone, read-only audience, answering-team selector and quick score dropdown.
 
 ### Guest and account players
 

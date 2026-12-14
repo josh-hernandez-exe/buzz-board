@@ -43,6 +43,28 @@ This decides the shape of a board. Every other option hangs off it.
 | Bracket tournament | 4–16 | Pairs play classic matches, winners advance | No: needs a bracket screen and seeding; head-to-head pairs plus the scoreboard covers a casual version |
 | Fast money / bonus round | 1–2 players | One player answers five boards against a clock; a second player can't repeat answers; reach a target | No: it needs per-player timed input, which is a typed-answers feature. See [typed answers exploration](./typed-answers-exploration.md) |
 
+### Presets, and what tests each one
+
+Hosts start from one of eleven presets (`PRESETS` in [content.ts](../../src/utils/rankedAnswers/content.ts)). The [Help article's method guide](../../src/help/articles/ranked-answers.md#which-rules-should-i-choose) compares them for hosts: who answers, whether phones buzz, what a right and a wrong answer do, and when to pick each. Keep that table, the preset summaries and this table in step.
+
+Every preset is played by the randomised [fuzz.test.ts](../../tests/unit/utils/rankedAnswers/fuzz.test.ts) and checked valid at its smallest team count in [variants.test.ts](../../tests/unit/utils/rankedAnswers/variants.test.ts). [rankedPresets.test.ts](../../tests/integration/rankedPresets.test.ts) plays each one through the real routers and phones exactly as the Help table describes it; a new preset doesn't compile until it has a scenario there.
+
+| Preset | Rules it sets | Engine (unit) | API and phones (integration) | Browser (e2e) |
+| --- | --- | --- | --- | --- |
+| **Open answering** (`open`) | `open`, shared rows score in `full` | fuzz, variants | rankedPresets | [categoryGrid.spec.ts](../../tests/e2e/categoryGrid.spec.ts) (three teams, several on one row) |
+| **Classic feud** (`classic`) | `faceOffLadder`, buzzer face-off, everyone steals | fuzz, [engine.test.ts](../../tests/unit/utils/rankedAnswers/engine.test.ts) | rankedPresets (phone face-off), [rankedAnswers.test.ts](../../tests/integration/rankedAnswers.test.ts) | — |
+| **Classic feud, head-to-head** (`headToHead`) | `faceOffLadder`, the opponent steals | fuzz, variants | rankedPresets, rankedAnswers | [rankedAnswers.spec.ts](../../tests/e2e/rankedAnswers.spec.ts) |
+| **Take turns, no face-off** (`noFaceOff`) | `faceOffLadder`, no face-off, everyone steals | fuzz, variants | rankedPresets | — |
+| **Round robin** (`roundRobin`) | `roundRobin`, one guess | fuzz, variants | rankedPresets, [rankedEventScript.test.ts](../../tests/integration/rankedEventScript.test.ts), [rankedBuzzer.test.ts](../../tests/integration/rankedBuzzer.test.ts) (speaker check) | [rankedEventScript.spec.ts](../../tests/e2e/rankedEventScript.spec.ts) |
+| **Pass-along** (`passAlong`) | `passAlong`, streak | fuzz, variants | rankedPresets | — |
+| **Buzz race** (`buzzRace`) | `buzzRace`, sit out until the next find | fuzz, variants | rankedPresets, rankedAnswers, rankedBuzzer (first-buzz and queue) | [rankedRules.spec.ts](../../tests/e2e/rankedRules.spec.ts) (queued phones) |
+| **Buzzer round robin** (`buzzRotation`) | `buzzRotation`, one guess, out after 1 miss | fuzz, variants | rankedPresets, rankedBuzzer (first-buzz and queue, simultaneous taps) | — |
+| **Buzz in and keep answering** (`buzzStreak`) | `buzzRotation`, streak, out after 1 miss | fuzz, variants | rankedPresets, rankedBuzzer (first-buzz and queue) | rankedRules.spec (four teams, phones) |
+| **All-play** (`allPlay`) | `allPlay`, `full` | fuzz, engine, variants | rankedPresets | — |
+| **All-play, unique answers only** (`uniqueAnswers`) | `allPlay`, `uniqueOnly` | fuzz, variants | rankedPresets | — |
+
+[rankedPresets.test.ts](../../tests/integration/rankedPresets.test.ts) also checks that captains-only still applies in a buzzer method: a teammate's tap is refused without claiming or closing the floor.
+
 ## 2. How the playing team is chosen (face-off styles)
 
 | Option | Values | Notes |
@@ -123,4 +145,4 @@ Fixed rotations are pinned by explicit tests:
 
 ## Compatibility
 
-All new options are optional fields. Drafts and running games saved before them load unchanged, because `resolveRules` fills in each style's previous behaviour (for example the ladder's "everyone steals"). The original engine tests pass unmodified; [variants.test.ts](../../tests/unit/utils/rankedAnswers/variants.test.ts) covers every new option, and [rankedAnswers.test.ts](../../tests/integration/rankedAnswers.test.ts) creates a game with rules chosen up front, duplicates it, and plays a buzz race through the API.
+All new options are optional fields. Drafts and running games saved before them load unchanged, because `resolveRules` fills in each style's previous behaviour (for example the ladder's "everyone steals"). The original engine tests pass unmodified; [variants.test.ts](../../tests/unit/utils/rankedAnswers/variants.test.ts) covers every new option, [rankedAnswers.test.ts](../../tests/integration/rankedAnswers.test.ts) creates a game with rules chosen up front, duplicates it, and plays a buzz race through the API, and [rankedPresets.test.ts](../../tests/integration/rankedPresets.test.ts) plays every preset through the API.

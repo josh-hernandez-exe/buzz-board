@@ -706,6 +706,17 @@ describe("all-play shared answers", () => {
     // The shared row is still shown, so it can't be scored later.
     expect(b.revealed.map((r) => r.rank).sort()).toEqual([1, 3]);
   });
+
+  it("rounds per board: the board closes after that many rounds, rows left hidden", () => {
+    const c = content({ playStyle: "allPlay", allPlayRounds: 2 });
+    const miss = round({ A: null, B: 2 });
+    expect(play(c, two, [start(), miss]).board.phase).toBe("allPlay");
+    const { board: b, totals } = play(c, two, [start(), miss, miss]);
+    expect(b.phase).toBe("closed");
+    // The repeat in round 2 scores nothing; rows 1, 3, 4 and 5 stay hidden.
+    expect(totals).toEqual({ A: 0, B: 40 });
+    expect(b.revealed.map((r) => r.rank)).toEqual([2]);
+  });
 });
 
 describe("target score", () => {
