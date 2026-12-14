@@ -49,7 +49,7 @@ Under **Fine-tune the rules**, only the rules that matter for your style are sho
 | **Team possession** | In fixed or buzzer rotation, take one guess or keep the floor on a correct answer. A streak counts as one turn. No re-buzz between hits. |
 | **Misses before sitting out the board** | For rotations, choose no elimination or a limit. Try 1 miss for four or more teams, 3 for two. A miss below the limit still ends the turn. |
 | **Rotate speakers within each team** | Choose the actual speaker beside the answer buttons. The host sees the captain, who buzzed and who has already answered. Choose another teammate before repeating; use **Host override** for a volunteer, skip or private-text response. Captaincy does not change. |
-| **A full round of turns with no new answer** | Keep going, or close the board after an empty cycle. |
+| **A full round of turns with no new answer** | Round robin and Buzzer round robin: keep going, or close the board after an empty cycle. Pass-along keeps its configured cycles. For a fixed streak with early closure, choose Round robin and **Keep the floor on a correct answer**. |
 | **Rounds per board** | All-play: how many rounds before the board closes. |
 | **Same answer found by several teams** | All-play and Open answering: each gets the full points, they split them, or nobody scores it. |
 | **After a wrong answer** | Buzz race: sit out until the next find, sit out the board after a number of misses, or no lockout. Only the **until the next find** rule lets everyone back in if nobody can buzz. When every team has struck out for the board, it closes. |

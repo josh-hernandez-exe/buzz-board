@@ -57,7 +57,7 @@ sequenceDiagram
     App-->>Room: bank awarded, scores updated
 ```
 
-**Round robin and pass-along** (turn styles): one team answers at a time. Round robin gives each team one answer per turn; pass-along lets a team keep going until it misses. The board closes when every row is found, the turns run out (`turnCycles` × teams), or, if the rule is on, a full round finds nothing new.
+**Round robin and pass-along** (turn styles): one team answers at a time. Round robin defaults to one guess; pass-along defaults to keeping the floor until a miss. With no eliminations, either board closes when all rows are found or the configured cycles run out. Only fixed and buzzer round robin offer early closure after a cycle with no new row. Pass-along ignores that flag even if an old pack retained it. For fixed streaks with early closure, choose Round robin and **Keep the floor on a correct answer**.
 
 ```mermaid
 flowchart TD

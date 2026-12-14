@@ -280,6 +280,29 @@ describe("face-off styles", () => {
 });
 
 describe("turn styles", () => {
+  it("resumes legacy Pass-along for every configured cycle despite a retained round-robin flag", () => {
+    const c = content({
+      playStyle: "passAlong",
+      turnCycles: 2,
+      endOnEmptyCycle: true,
+    });
+    const { state } = play(c, two, [start(), answer(null)]);
+    // Older running boards recorded the turn but not the cycle fields.
+    delete state.board!.cycle;
+    delete state.board!.cycleUsed;
+    const next = apply(c, state, answer(null))._unsafeUnwrap().state;
+    expect(next.board).toMatchObject({ phase: "turns", cycle: 2 });
+    expect(currentTurnTeam(next.board!)).toBe("A");
+    const last = apply(c, next, answer(null))._unsafeUnwrap().state;
+    expect(
+      apply(c, last, answer(null))._unsafeUnwrap().state.board,
+    ).toMatchObject({
+      phase: "closed",
+      endedBy: "outOfTurns",
+    });
+    expect(optionsFor(c.rules).endOnEmptyCycle).toBe(false);
+  });
+
   it("pass-along: a team keeps the turn until it misses", () => {
     const c = content({ playStyle: "passAlong", turnCycles: 1 });
     const { board: b, totals } = play(

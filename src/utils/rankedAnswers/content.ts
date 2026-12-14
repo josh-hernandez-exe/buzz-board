@@ -161,6 +161,10 @@ export const isFaceOffStyle = (style: PlayStyle) => style === "faceOffLadder";
 export const isRotationStyle = (style: PlayStyle) =>
   style === "roundRobin" || style === "passAlong" || style === "buzzRotation";
 
+// Legacy Pass-along packs can retain this flag from a previous preset.
+const supportsEmptyCycle = (style: PlayStyle) =>
+  style === "roundRobin" || style === "buzzRotation";
+
 /** Rules with every option filled in: the style's default where unset. */
 export function resolveRules(rules: Rules): ResolvedRules {
   return {
@@ -183,7 +187,8 @@ export function resolveRules(rules: Rules): ResolvedRules {
         : rules.teamStrikeLimit,
     rotateSpeakers: rules.rotateSpeakers ?? false,
     missPenalty: rules.missPenalty ?? 0,
-    endOnEmptyCycle: rules.endOnEmptyCycle ?? false,
+    endOnEmptyCycle:
+      supportsEmptyCycle(rules.playStyle) && !!rules.endOnEmptyCycle,
     targetScore: rules.targetScore ?? null,
   };
 }
@@ -207,7 +212,7 @@ export function optionsFor(rules: Rules) {
     teamStrikeLimit: rotation,
     rotateSpeakers: rotation || style === "buzzRace",
     turnCycles: style === "roundRobin" || style === "passAlong",
-    endOnEmptyCycle: rotation,
+    endOnEmptyCycle: supportsEmptyCycle(style),
     allPlayRounds: style === "allPlay",
     sharedAnswers: style === "allPlay" || style === "open",
     raceLockout: style === "buzzRace",
