@@ -107,7 +107,7 @@ test("count subscription streams per page", async ({ browser, baseURL }) => {
   }
   const clickedAt = Date.now();
   await tabs[0]!
-    .getByRole("button", { name: "Start Buzzer" })
+    .getByRole("button", { name: "Open buzzer", exact: true })
     .click({ timeout: 5_000 })
     .catch(() => undefined);
   let mutationMs: number | null = null;

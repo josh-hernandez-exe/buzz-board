@@ -9,7 +9,7 @@ For a deployment currently used mainly by its owner, use **a protected preview, 
 There are two separate fallback paths:
 
 1. **Application problem, compatible database:** Vercel Instant Rollback to the recorded working deployment. Aim to restore service within 5 minutes, subject to rehearsal.
-2. **Damaged data, failed migration, or incompatible old application:** restore the pre-release backup into a **separate database**, then deploy the known-good application against it. Recovery time is whatever the hosted restore and application-build rehearsal measures, not an assumed instant rollback.
+2. **Damaged data, failed migration, or incompatible old application** (this includes any rollback to code from before `20261213010000_hashed_credentials`, see [the credential migration](#the-credential-migration-cannot-be-rolled-back)): restore the pre-release backup into a **separate database**, then deploy the known-good application against it. Recovery time is whatever the hosted restore and application-build rehearsal measures, not an assumed instant rollback.
 
 Prepare ahead of time; reserve roughly an hour for the cutover, extending it if the rehearsal takes longer. There is no need for percentage-based canaries or a permanent second production stack at this usage level.
 
@@ -20,7 +20,7 @@ The commit IDs and branch comparisons below record the preparation date, not the
 | Finding                                                                                                                                                                                                                    | Consequence                                                                                                                                                                                                          |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Remote `production` and `development` both point to `ffa2cf130588176afb858af067d9cfc0dbc15bdd`. The proposed release is `feature/buzzer-queue-and-themes` at `9acb00c40c2967e7c06701e1636bb2bf1607746c`, 49 commits ahead. | Merging the existing `development` into `production` alone would not release the new work. Confirm the live SHA in Vercel; a Git branch is not proof of what is deployed.                                            |
-| There are 13 [migration directories](../prisma/migrations): `0_init` and 12 subsequent migrations.                                                                                                                         | A legacy deployment may need baselining and all 12 upgrades. Determine the actual pending set before running anything.                                                                                               |
+| There are 14 [migration directories](../prisma/migrations): `0_init` and 13 subsequent migrations.                                                                                                                         | A legacy deployment may need baselining and all 13 upgrades. Determine the actual pending set before running anything.                                                                                               |
 | Migrations add tables, columns, defaults, indexes, and backfill data. Existing games get `running`/`choose`; new games default to `lobby`/`auto`. Queue, captain, and chat migrations also backfill state.                 | No reviewed migration drops application tables or columns, but additive SQL does **not** prove old application behavior is compatible with new data. Ordinary index creation and table alterations can block writes. |
 | [Migration tests](../tests/integration/migrations.test.ts) cover a populated legacy upgrade, preserved scores/history, fresh installs, and schema drift.                                                                   | Useful existing protection, but not a rehearsal with the actual production backup or the actual old application.                                                                                                     |
 | [CI](../.github/workflows/ci.yml) runs on pull requests and pushes to `development`.                                                                                                                                       | A feature-branch push alone is not evidence of a green release check.                                                                                                                                                |
@@ -54,7 +54,7 @@ For this first release, use an operator-controlled migration gate, not a migrati
 1. **Before opening the PR or pushing release commits**, check whether Vercel automatically builds feature-branch previews. Ensure they have isolated database/Redis settings and cannot serve the candidate against an unmigrated shared database. Before merging, also pause the `development` branch's automatic deployment/alias update using the project's deployment controls. If the PR is already open, inspect any deployment it triggered and keep it out of use until this gate passes. Do not assume production-domain controls also pause Preview aliases.
 2. Record the actual Vercel project, environment, branch-specific overrides, development URL, current deployment SHA, and database identity privately. Confirm development and feature previews cannot write to production. If development shares production data, **stop** and use the production cutover procedure instead.
 3. Require green PR checks for the exact release SHA. On a private trusted machine or protected runner, prepare a clean checkout of that SHA and the verified hosted-development configuration in a fresh private `.env.development-release.local` file (ignored by Git). Keep credentials out of this shared workspace and Git. Do not use `vercel:env:pull` without an explicit environment or `prod:db:migrate` for development. Ensure no inherited `DATABASE_URL` overrides the intended target.
-4. Pause development writers and take a verified recovery backup. Inspect the database's migration history and schema. Use the same empty/legacy/already-migrated/drift decision table in [the rehearsal](#3-rehearse-on-a-restored-copy). The committed chain contains `0_init` plus 12 upgrades; the actual pending set depends on that database.
+4. Pause development writers and take a verified recovery backup. Inspect the database's migration history and schema. Use the same empty/legacy/already-migrated/drift decision table in [the rehearsal](#3-rehearse-on-a-restored-copy). The committed chain contains `0_init` plus 13 upgrades; the actual pending set depends on that database.
 5. Inspect status from the release checkout:
 
    ```bash
@@ -138,6 +138,8 @@ Register the exact `/api/auth/callback/google` and `/api/auth/callback/discord` 
 7. Deploy the release as a protected Vercel Preview connected only to the migrated working copy. Protect cloned accounts, sessions, and chat as production data. Run the acceptance checklist below.
 8. Rehearse **both** the known-good application against the upgraded working copy and a clean build of its recorded source against the untouched restored schema. For the upgraded-copy test, exercise legacy games after candidate writes, score changes/undo, refreshes, and a switch back to the candidate. Do not run the old branch's migration script.
 9. Record whether application-only rollback is actually safe and for which data/workflows. Old code does not understand all new lifecycle, role, removal, queue, captain, or game-mode state. If uncertain, make backup restore the planned fallback rather than promising compatibility.
+
+   For this release the answer is already known: after `20261213010000_hashed_credentials`, application-only rollback is not safe (see [the credential migration](#the-credential-migration-cannot-be-rolled-back)).
 
 The [existing restore runbook](./operations.md#backups-and-restore) contains the helper details. Its recorded local rehearsal is not proof that the hosted provider can restore production.
 
@@ -226,6 +228,14 @@ Inspect Vercel request/runtime logs and browser network/UI errors together. The 
 
 ## 5. Fallback procedures
 
+### The credential migration cannot be rolled back
+
+`20261213010000_hashed_credentials` renames `GameUser.token` to `tokenHash` and replaces every stored player credential and `Session.sessionToken` with its SHA-256 hash, in place. The original values are not kept, so it cannot be reversed.
+
+Code from before it cannot use the upgraded database. It selects and writes `GameUser.token`, a column that no longer exists, so every player query fails, and it looks sessions up by the raw cookie value, which matches no stored hash. Do not try to fix this by hand: do not rename the column back or write raw values into the table.
+
+The only fallback for the previous application is path C: restore the **verified pre-release backup** into a separate database and deploy the recorded known-good source against it. Anything written after the restore point is lost unless it is exported separately, so take and verify the backup immediately before applying this migration, and pause writers from then until acceptance.
+
 ### A. Build or preview fails before production migration
 
 Leave the old deployment Current. Fix and retest the candidate; no production database recovery is needed. Do not promote just because a deployment URL exists.
@@ -233,6 +243,8 @@ Leave the old deployment Current. Fix and retest the candidate; no production da
 If a production build fails **after** migrations were applied, the database has changed: leave the old deployment Current only if its compatibility was rehearsed and verified, otherwise use path C.
 
 ### B. New application fails; upgraded database is healthy and rollback was rehearsed
+
+**Not available for this release.** The previous production deployment predates `20261213010000_hashed_credentials`, so it cannot use the upgraded database. Go to path C. This path applies again only to a later release whose migrations the previous deployment can still read.
 
 1. Pause writes and jobs; capture the failed deployment ID and error without delaying recovery.
 2. Use Vercel **Instant Rollback** to the recorded eligible deployment, or:
@@ -249,6 +261,8 @@ If a production build fails **after** migrations were applied, the database has 
 Instant Rollback reuses the old deployment and its original configuration; it does not revert database contents, pick up newly edited environment variables, or revert Git. External credentials must still work. On Hobby, preserve the immediately previous deployment as the fallback.
 
 ### C. Migration fails, data is wrong, or application-only rollback is unsafe
+
+This is the **required** fallback for this release whenever the previous deployment has to serve again, even if the new application is healthy.
 
 1. Keep all writers and cleanup stopped. Preserve the failed database and migration output for diagnosis; take a separate incident snapshot if available.
 2. Restore the **final pre-release backup** into a new database using the rehearsed provider procedure. Never overwrite the only live/failed database.

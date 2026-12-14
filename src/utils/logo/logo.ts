@@ -98,9 +98,13 @@ function vibrationArcs(
     .join("");
 }
 
-/** Escapes text for use inside an XML element. */
+/** Escapes text for use inside an XML element or a double-quoted attribute. */
 export const xml = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 /**
  * The mark's SVG `defs` and drawing, in the 64-unit box of `viewBox="0 0 64 64"`.

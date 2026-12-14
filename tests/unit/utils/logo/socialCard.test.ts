@@ -51,6 +51,13 @@ describe("socialCardSvg", () => {
     expect(svg).toContain("<title>Buzz &lt;Board&gt; logo</title>");
   });
 
+  it("escapes double quotes so the name cannot end the attribute", () => {
+    const quoted = socialCardSvg({ ...OPTIONS, title: 'Buzz "Board" logo' });
+
+    expect(quoted).toContain('aria-label="Buzz &quot;Board&quot; logo"');
+    expect(quoted).not.toContain('aria-label="Buzz "Board"');
+  });
+
   it("uses its own gradient ids so they can't clash with another mark", () => {
     expect(svg).toContain('id="bb-card-dome"');
     expect(svg).toContain('id="bb-card-glow"');
