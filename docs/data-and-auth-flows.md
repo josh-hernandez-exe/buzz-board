@@ -129,7 +129,7 @@ sequenceDiagram
 
 - **Auth:** database sessions through the Prisma adapter, so a session can be ended server-side by deleting its `Session` row. A provider is enabled only when both its client id and secret are set ([config.ts](../src/server/auth/config.ts)).
 - **Data:** `User`, `Account`, `Session`. `VerificationToken` is never used because there is no email sign-in.
-- **Local development:** `DEV_LOGIN=1` swaps the provider page for ready-made accounts at `/dev-login`. It creates the same kind of `Session` row (12 hours). It cannot run in production: its files are only routed by `next dev`, `devLoginEnabled()` is false in production and on Vercel, and it answers only to localhost ([devLoginGate.ts](../src/server/auth/devLoginGate.ts)).
+- **Local development:** `DEV_LOGIN=1` swaps the provider page for ready-made accounts at `/dev-login`. It creates the same kind of `Session` row (12 hours). Dev Host and Dev Host 2 also own a lobby game of every format, named "Sample · …" ([sample games](./systems/auth-and-identity.md#sample-games)). It cannot run in production: its files are only routed by `next dev`, `devLoginEnabled()` is false in production and on Vercel, and it answers only to localhost ([devLoginGate.ts](../src/server/auth/devLoginGate.ts)).
 - **Redirect safety:** the return path after sign-in must be a same-site path (`safeCallbackPath`).
 
 ### 2. Host creates a game

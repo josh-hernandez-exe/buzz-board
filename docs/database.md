@@ -487,7 +487,7 @@ One game (a quiz night, a classroom round). The row the game lock is taken on; a
 | `chatEnabled` | `Boolean` | Chat is off until a host turns it on |
 | `chatProjectionAfterSequence` | `Int?` | Null (default): no public chat. Otherwise the last Everyone sequence excluded when projection was enabled, or when chat was last disabled. Independent of `chatEnabled`; both gates must be open |
 | `captainsOnly` | `Boolean` | Team games only: only each team's captain may buzz and save answers |
-| `creationRequestId` | `String(64)?` | Client-supplied ID that makes a retried create return the same game; unique per creator |
+| `creationRequestId` | `String(64)?` | Client-supplied ID that makes a retried create return the same game; unique per creator. Development sample games use `__dev_sample__<key>` ([sample games](./systems/auth-and-identity.md#sample-games)) |
 | `settings` | `Json` | See [JSON columns](#json-columns) |
 | `data` | `Json` | Reserved |
 | `createdById` | `String` FK → `User` | The **owner**. Restrict on delete |

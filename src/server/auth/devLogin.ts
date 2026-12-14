@@ -6,8 +6,10 @@
  */
 import { randomBytes } from "node:crypto";
 
-import { err, ok, type Result } from "neverthrow";
+import { err, ok, ResultAsync, type Result } from "neverthrow";
 
+import { logger } from "@/logger";
+import { ensureSampleGames } from "@/server/auth/devSampleGames";
 import { db } from "@/server/db";
 import { hashToken } from "@/server/utils/tokenHash";
 
@@ -18,22 +20,26 @@ export const DEV_ACCOUNTS = [
   {
     key: "host",
     name: "Dev Host",
-    note: "Creates and runs games.",
+    note: "Creates and runs games. Comes with a sample game of every format.",
+    sampleGames: true,
   },
   {
     key: "cohost",
     name: "Dev Co-host",
     note: "Invite it as a co-host from a game's Room tab.",
+    sampleGames: false,
   },
   {
     key: "moderator",
     name: "Dev Moderator",
     note: "Invite it as a moderator from a game's Room tab.",
+    sampleGames: false,
   },
   {
     key: "host2",
     name: "Dev Host 2",
-    note: "A second host with games of its own.",
+    note: "A second host with games of its own, sample games included.",
+    sampleGames: true,
   },
 ] as const;
 
@@ -43,10 +49,13 @@ const SESSION_HOURS = 12;
 
 /**
  * Signs in as a dev account, creating it the first time: returns a new
- * database session, the same kind Discord or Google sign-in creates.
+ * database session, the same kind Discord or Google sign-in creates. Host
+ * accounts also get any sample games they're missing (devSampleGames.ts);
+ * `freshSampleGames` replaces the ones they have with unplayed copies.
  */
 export async function startDevSession(
   key: string,
+  { freshSampleGames = false }: { freshSampleGames?: boolean } = {},
 ): Promise<
   Result<{ sessionToken: string; expires: Date }, { kind: "unknownAccount" }>
 > {
@@ -63,5 +72,15 @@ export async function startDevSession(
   await db.session.create({
     data: { sessionToken: hashToken(sessionToken), userId: user.id, expires },
   });
+  if (account.sampleGames) {
+    // Sample games are a convenience: failing to make them doesn't block sign-in.
+    const samples = await ResultAsync.fromPromise(
+      ensureSampleGames(user.id, { fresh: freshSampleGames }),
+      (error: unknown) => error,
+    ).andThen((result) => result);
+    if (samples.isErr()) {
+      logger.warn(`Dev sample games for ${account.key} failed`, samples.error);
+    }
+  }
   return ok({ sessionToken, expires });
 }

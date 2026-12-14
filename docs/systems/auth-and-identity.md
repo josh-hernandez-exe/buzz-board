@@ -6,9 +6,9 @@ How the server decides who a request is from: signed-in accounts (hosts and help
 
 | | |
 | --- | --- |
-| Code | [auth/](../../src/server/auth/) ([config.ts](../../src/server/auth/config.ts), [game.ts](../../src/server/auth/game.ts), [gameCredential.ts](../../src/server/auth/gameCredential.ts) (credential check and cookie), [sessionAdapter.ts](../../src/server/auth/sessionAdapter.ts), [devLogin.ts](../../src/server/auth/devLogin.ts), [devLoginGate.ts](../../src/server/auth/devLoginGate.ts), [devServerExposure.ts](../../src/server/auth/devServerExposure.ts)), [game-credential route](../../src/app/api/game-credential/route.ts), [tokenHash.ts](../../src/server/utils/tokenHash.ts) (`hashToken`), [gameCredential.ts](../../src/utils/gameCredential.ts) (names and expiry, shared with the browser), [identityService.ts](../../src/server/identity/identityService.ts), [staffService.ts](../../src/server/staff/staffService.ts) (`staffRoleFor`), [capabilities.ts](../../src/utils/capabilities.ts), [trpc.ts](../../src/server/api/trpc.ts) (procedure middleware), [gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts) and [gameCredentialRoute.ts](../../src/app/_hooks/gameCredentialRoute.ts) (browser side), [assert-no-dev-login.mjs](../../scripts/build/assert-no-dev-login.mjs) |
+| Code | [auth/](../../src/server/auth/) ([config.ts](../../src/server/auth/config.ts), [game.ts](../../src/server/auth/game.ts), [gameCredential.ts](../../src/server/auth/gameCredential.ts) (credential check and cookie), [sessionAdapter.ts](../../src/server/auth/sessionAdapter.ts), [devLogin.ts](../../src/server/auth/devLogin.ts), [devSampleGames.ts](../../src/server/auth/devSampleGames.ts), [devLoginGate.ts](../../src/server/auth/devLoginGate.ts), [devServerExposure.ts](../../src/server/auth/devServerExposure.ts)), [game-credential route](../../src/app/api/game-credential/route.ts), [tokenHash.ts](../../src/server/utils/tokenHash.ts) (`hashToken`), [gameCredential.ts](../../src/utils/gameCredential.ts) (names and expiry, shared with the browser), [identityService.ts](../../src/server/identity/identityService.ts), [staffService.ts](../../src/server/staff/staffService.ts) (`staffRoleFor`), [capabilities.ts](../../src/utils/capabilities.ts), [trpc.ts](../../src/server/api/trpc.ts) (procedure middleware), [gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts) and [gameCredentialRoute.ts](../../src/app/_hooks/gameCredentialRoute.ts) (browser side), [assert-no-dev-login.mjs](../../scripts/build/assert-no-dev-login.mjs) |
 | Data | [Account](../database.md#account), [Session](../database.md#session), [User](../database.md#user), [VerificationToken](../database.md#verificationtoken), [GameUser](../database.md#gameuser), [GameAdmin](../database.md#gameadmin), [GameInvite](../database.md#gameinvite) |
-| Tests | [staff.test.ts](../../tests/integration/staff.test.ts), [rosterIdentity.test.ts](../../tests/integration/rosterIdentity.test.ts), [roster.test.ts](../../tests/integration/roster.test.ts) (game and token scoping, hashing, expiry), [gameCredential.test.ts](../../tests/integration/gameCredential.test.ts) (cookie and route), [sessionAdapter.test.ts](../../tests/unit/server/auth/sessionAdapter.test.ts), [devLogin.test.ts](../../tests/integration/devLogin.test.ts), [devLoginGate.test.ts](../../tests/unit/server/auth/devLoginGate.test.ts), [capabilities.test.ts](../../tests/unit/utils/capabilities.test.ts), [auth.spec.ts](../../tests/e2e/auth.spec.ts), [devLogin.spec.ts](../../tests/e2e/devLogin.spec.ts), [hostJourney.spec.ts](../../tests/e2e/hostJourney.spec.ts) (httpOnly cookie, older stored credentials, fallback), [gameCredentialRoute.test.ts](../../tests/unit/app/_hooks/gameCredentialRoute.test.ts) (the route helpers give up after their deadline) |
+| Tests | [staff.test.ts](../../tests/integration/staff.test.ts), [rosterIdentity.test.ts](../../tests/integration/rosterIdentity.test.ts), [roster.test.ts](../../tests/integration/roster.test.ts) (game and token scoping, hashing, expiry), [gameCredential.test.ts](../../tests/integration/gameCredential.test.ts) (cookie and route), [sessionAdapter.test.ts](../../tests/unit/server/auth/sessionAdapter.test.ts), [devLogin.test.ts](../../tests/integration/devLogin.test.ts) (gates, sessions and sample games), [devLoginGate.test.ts](../../tests/unit/server/auth/devLoginGate.test.ts), [capabilities.test.ts](../../tests/unit/utils/capabilities.test.ts), [auth.spec.ts](../../tests/e2e/auth.spec.ts), [devLogin.spec.ts](../../tests/e2e/devLogin.spec.ts), [hostJourney.spec.ts](../../tests/e2e/hostJourney.spec.ts) (httpOnly cookie, older stored credentials, fallback), [gameCredentialRoute.test.ts](../../tests/unit/app/_hooks/gameCredentialRoute.test.ts) (the route helpers give up after their deadline) |
 | Related docs | [staff-and-invites.md](./staff-and-invites.md), [api-layer.md](./api-layer.md), [roster-and-teams.md](./roster-and-teams.md), [game-transactions.md](./game-transactions.md), [live-updates.md](./live-updates.md), [data-and-auth-flows.md](../data-and-auth-flows.md), [testing.md](../testing.md) |
 
 ## Overview
@@ -315,18 +315,47 @@ Dev-login lets a developer or the Playwright suite sign in as a fixed account (`
 | Not routable in a build | The files are `src/app/dev-login/page.dev.tsx` and `src/app/api/dev-login/route.dev.ts`. [next.config.js](../../next.config.js) adds `dev.tsx` and `dev.ts` to `pageExtensions` only for `PHASE_DEVELOPMENT_SERVER`, so `next build` never sees them |
 | Env refusal | `next.config.js` throws when `DEV_LOGIN` is set and the phase is not the dev server. This covers `next build` and `next start` |
 | Runtime gate | `devLoginEnabled()` is false when `NODE_ENV` is `production` or `VERCEL` is set, and otherwise true only when `DEV_LOGIN` is `"1"` |
-| Never bundled | `devLogin.ts` (which creates users and sessions) is imported dynamically, only from the two dev files |
+| Never bundled | `devLogin.ts` (which creates users and sessions) and the `devSampleGames.ts` it imports are imported dynamically, only from the two dev files |
 | Loopback only | The page and route answer only a loopback `Host`. The route also requires a same-origin `Origin`, else 403 |
 | Network exposure probe | `reachableFromNetwork()` in [devServerExposure.ts](../../src/server/auth/devServerExposure.ts) tries the dev server's own `PORT` on every non-loopback interface address, with a 1 second timeout. A timeout or unknown port counts as exposed. If exposed, the route returns 404 and the page shows a notice to restart with `--hostname 127.0.0.1` |
-| Build assertion | `bun run build` is `next build && node scripts/build/assert-no-dev-login.mjs`. The script fails if `app-paths-manifest.json` or `app-path-routes-manifest.json` lists `/dev-login` or `/api/dev-login`, or if any output file (outside `cache` and `dev`) contains the marker `dev-login.buzz-board.invalid` |
+| Build assertion | `bun run build` is `next build && node scripts/build/assert-no-dev-login.mjs`. The script fails if `app-paths-manifest.json` or `app-path-routes-manifest.json` lists `/dev-login` or `/api/dev-login`, or if any output file (outside `cache` and `dev`) contains the marker `dev-login.buzz-board.invalid` or `__dev_sample__` (the sample games' request ID prefix, chosen so that it doesn't turn up in a checkout's directory name, which the output quotes) |
 
 How it works:
 
-- `startDevSession(key)` upserts a `User` with email `<key>@dev-login.buzz-board.invalid`, creates a `Session` (32 random bytes as hex, 12 hours), and the route sets `authjs.session-token` (httpOnly, `SameSite=Lax`, path `/`, `Secure` and the `__Secure-` prefix over https) before a 303 redirect.
+- `startDevSession(key, { freshSampleGames })` upserts a `User` with email `<key>@dev-login.buzz-board.invalid`, creates a `Session` (32 random bytes as hex, 12 hours), and makes the host accounts' [sample games](#sample-games). The route sets `authjs.session-token` (httpOnly, `SameSite=Lax`, path `/`, `Secure` and the `__Secure-` prefix over https) before a 303 redirect.
 - `safeCallbackPath` limits the redirect to a same-origin path: leading `/`, no `//` or `/\`, at most 500 characters, no control characters.
 - Unknown account is 400. Production, a non-loopback host, or disabled dev login is 404.
 - The e2e suite does not use this route to sign in. [support.ts](../../tests/e2e/support.ts) writes a `Session` row and a cookie directly.
 - Never put `DEV_LOGIN` in `.env`. `.env.example` says to use `.env.development.local`. CI builds with it unset.
+
+### Sample games
+
+Signing in as `host` or `host2` (the accounts with `sampleGames: true`) also runs `ensureSampleGames` from [devSampleGames.ts](../../src/server/auth/devSampleGames.ts). Each account then has a lobby game of every format, named "Sample · …", ready to open without filling in the create form. The list is `SAMPLE_GAMES`:
+
+| Format | Sample games |
+| --- | --- |
+| Buzzer and scoreboard | Teams with first buzz wins; teams with queue; captains only; individuals |
+| Ranked Answers | One per entry in `PRESETS`, with that preset's `presetRules` and the sample boards. Buzz race uses queued buzzing, as its preset recommends |
+| Category Grid | Teams and individuals, with the sample grid, wrong-answer lockout on and no penalty |
+| Sequential Quiz | Teams and individuals, with the sample quiz and 1 point per question |
+
+Team games have four teams. Each game comes from `createGame`, as on the dashboard, with the request ID `__dev_sample__<key>`. Real request IDs are 32 hex characters (`newRequestId`), so the prefix only ever matches a sample game. Because `(createdById, creationRequestId)` is unique, two sign-ins at once still make each game once.
+
+```mermaid
+flowchart TD
+  start["startDevSession(key, { freshSampleGames })"] --> has{"Account has sample games?"}
+  has -- "no (cohost, moderator)" --> done["Session cookie, 303 redirect"]
+  has -- yes --> fresh{"freshSampleGames?"}
+  fresh -- yes --> wipe["deleteGame (finishFirst) each sample game it owns; emitUpdatedGameState"]
+  fresh -- no --> make
+  wipe --> make["createGame for each missing key"]
+  make --> done
+```
+
+- Signing in again makes only the missing games, for example after one was deleted or a preset was added. A sample game that was played stays as it is.
+- **Replace its sample games with fresh, unplayed copies** on `/dev-login` sends `freshSampleGames=1`. The account's sample games are deleted through `deleteGame` with `finishFirst`, even running ones with players and scores, open pages are told, and new copies are made. Games without the prefix and other accounts' games are never touched.
+- A failure is logged as a warning, and sign-in continues.
+- A new Ranked Answers preset gets a sample game automatically. A new game mode needs entries in `SAMPLE_GAMES`: [devLogin.test.ts](../../tests/integration/devLogin.test.ts) fails until every `MODE_KINDS` entry and every preset has one.
 
 ## Environment variables
 
@@ -375,5 +404,6 @@ Not in `env.js` but read by Auth.js: `AUTH_TRUST_HOST` (host trust is on when `A
 - [ ] Adding a procedure that stores or compares a credential: use `hashToken`, never the raw value, and never select `tokenHash` into a response.
 - [ ] Seeding a session or credential straight into the database (a test or script): store `hashToken(raw)` and send the raw value as the cookie or header. Today that is [support.ts](../../tests/e2e/support.ts), the load runner [run.ts](../../scripts/load/run.ts) and the spike [twoInstance.ts](../../tests/spike/twoInstance.ts). A raw value in the `Session` table is never found, so every request from that user is unauthenticated.
 - [ ] Adding a procedure type or capability: see [staff-and-invites.md](./staff-and-invites.md#changing-this-subsystem) and [api-layer.md](./api-layer.md).
-- [ ] Touching dev-login: keep every layer in the table above, run `bun run build` (it runs the assertion), and run [devLogin.test.ts](../../tests/integration/devLogin.test.ts) and [devLoginGate.test.ts](../../tests/unit/server/auth/devLoginGate.test.ts).
+- [ ] Touching dev-login: keep every layer in the table above, run `bun run build` (it runs the assertion), and run [devLogin.test.ts](../../tests/integration/devLogin.test.ts), [devLoginGate.test.ts](../../tests/unit/server/auth/devLoginGate.test.ts) and [devLogin.spec.ts](../../tests/e2e/devLogin.spec.ts). Code that only dev-login uses stays behind the dynamic import of `devLogin.ts`.
+- [ ] Adding a game mode or a format option worth trying by hand: add it to `SAMPLE_GAMES` in [devSampleGames.ts](../../src/server/auth/devSampleGames.ts) and to the [sample games](#sample-games) table.
 - [ ] Changing token handling for players or invites: update the Help articles `join-and-resume.md` and `helpers-and-roles.md` in `src/help/articles/`, and [data-and-auth-flows.md](../data-and-auth-flows.md) if it describes the flow.

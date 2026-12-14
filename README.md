@@ -105,16 +105,23 @@ Then **Sign in** on the home page opens `/dev-login`, where you sign in as a rea
 
 | Account | Use it for |
 | --- | --- |
-| Dev Host | Creating and running games |
+| Dev Host | Creating and running games. Has a sample game of every format |
 | Dev Co-host | Invite it as a co-host from a game's Room tab |
 | Dev Moderator | Invite it as a moderator |
-| Dev Host 2 | A second host with games of its own |
+| Dev Host 2 | A second host with games of its own, sample games included |
 
 Accounts are created on first use, with emails at `dev-login.buzz-board.invalid`. Use a separate browser profile or private window per account to be several people at once. Players never need accounts. The page also links to the real Discord/Google sign-in.
 
+**Sample games.** Signing in as Dev Host or Dev Host 2 gives that account a lobby game of every format, named "Sample · …", so you can open one and play instead of filling in the create form:
+- the plain buzzer: first buzz wins, queue, captains only, and individuals;
+- Ranked Answers: every preset, with sample boards;
+- Category Grid and Sequential Quiz: teams and individuals, with the sample questions.
+
+Team games have four teams. Signing in again only adds missing ones; your other games are never changed. Tick **Replace its sample games with fresh, unplayed copies** before signing in to start them over. To join as a player too, open the join page on another origin such as `http://player.localhost:3000`: player cookies are per site, so it gets a separate identity. Details: [sample games](./docs/systems/auth-and-identity.md#sample-games).
+
 **It can't reach production.** Each of these is enough on its own:
 - **Not in builds.** The page and route are `page.dev.tsx` / `route.dev.ts`, which only `next dev` serves (`next.config.js`). Production builds don't contain them.
-- **The build checks itself.** `bun run build` (also used by CI and Vercel) runs `scripts/build/assert-no-dev-login.mjs`, which fails the build if a dev-login route or any of its code is in the output.
+- **The build checks itself.** `bun run build` (also used by CI and Vercel) runs `scripts/build/assert-no-dev-login.mjs`, which fails the build if a dev-login route or any of its code, sample games included, is in the output.
 - **Refuses to run.** `next build` and `next start` stop with an error if `DEV_LOGIN` is set. That's why it belongs in `.env.development.local`, not `.env` or `.env.local`.
 - **Switched off in code.** It's off whenever `NODE_ENV` is `production` or on Vercel, even with `DEV_LOGIN=1`.
 - **Local and same-site only.** It only answers `localhost` and only accepts this site's own sign-in form. A client can claim both, so it also stays off while the dev server accepts connections from other machines (`next dev` listens on every network address unless started with `--hostname 127.0.0.1`). Don't forward the port through a public tunnel while it's on.

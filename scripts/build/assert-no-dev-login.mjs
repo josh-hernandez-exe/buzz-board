@@ -7,8 +7,11 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const OUT = process.argv[2] ?? ".next";
-/** Only the dev-login module contains this (dev account emails). */
-const MARKERS = ["dev-login.buzz-board.invalid"];
+/**
+ * Only the dev-login code contains these: dev account emails, and the request
+ * ID prefix of dev sample games (src/server/auth/devSampleGames.ts).
+ */
+const MARKERS = ["dev-login.buzz-board.invalid", "__dev_sample__"];
 const ROUTES = ["/dev-login", "/api/dev-login"];
 
 const problems = [];

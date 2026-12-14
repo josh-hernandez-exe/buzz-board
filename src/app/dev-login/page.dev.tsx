@@ -82,10 +82,28 @@ export default async function DevLoginPage({
                     </span>
                   </span>
                   <Button type="submit">Sign in as {account.name}</Button>
+                  {account.sampleGames && (
+                    <label className="text-muted-foreground flex basis-full items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        name="freshSampleGames"
+                        value="1"
+                      />
+                      Replace its sample games with fresh, unplayed copies
+                    </label>
+                  )}
                 </form>
               </li>
             ))}
           </ul>
+          <p className="text-muted-foreground mt-3 text-sm">
+            Dev Host and Dev Host 2 have a sample game of every format, named
+            &ldquo;Sample · &hellip;&rdquo;: the plain buzzer (first buzz,
+            queue, captains only, individuals), every Ranked Answers preset with
+            sample boards, and Category Grid and Sequential Quiz for teams and
+            individuals. Signing in adds any that are missing; other games are
+            never changed.
+          </p>
           <p className="text-muted-foreground mt-3 text-sm">
             Use a separate browser profile or a private window for each account
             to be signed in as several at once. Players don&apos;t need
