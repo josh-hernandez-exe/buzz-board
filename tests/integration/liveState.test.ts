@@ -5,7 +5,7 @@ import { createClient } from "redis";
 import { err, ok } from "neverthrow";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { GameChangeBus } from "@/server/live/gameChangeBus";
+import { GameChangeBus, redisClientName } from "@/server/live/gameChangeBus";
 import { GameFeed } from "@/server/live/gameFeed";
 import { liveFeeds } from "@/server/utils/events";
 import {
@@ -517,27 +517,48 @@ describe("Redis loss", () => {
   it("resyncs streams after the Redis subscriber connection drops", async () => {
     const { game, gameTeams } = await createGame();
     const s = await publicStream(game.id);
-    await eventually(
-      () => s.values.length,
-      (n) => n > 0,
-    );
+    const team = gameTeams[0]!;
+    const seenName = () =>
+      s.values.at(-1)?.gameTeams.find((t) => t.id === team.id)?.name;
+    try {
+      expect(await eventually(seenName, (name) => name === team.name)).toBe(
+        team.name,
+      );
+      expect(
+        await eventually(
+          () => channelSubscribers(game.id),
+          (n) => n === 1,
+        ),
+      ).toBe(1);
+      const subscribers = (await redis.clientList({ TYPE: "PUBSUB" })).filter(
+        (client) => client.name === redisClientName("subscriber"),
+      );
+      expect(subscribers).toHaveLength(1);
 
-    await redis.sendCommand(["CLIENT", "KILL", "TYPE", "pubsub"]);
-    // A change whose notification was lost (e.g. made by another instance
-    // while this one was disconnected).
-    await db.gameTeam.update({
-      where: { id: gameTeams[0]!.id },
-      data: { name: "Renamed while disconnected" },
-    });
-
-    const last = await eventually(
-      () => s.values.at(-1),
-      (v) => v?.gameTeams[0]?.name === "Renamed while disconnected",
-      10_000,
-    );
-    expect(last?.gameTeams[0]?.name).toBe("Renamed while disconnected");
-    s.controller.abort();
-    await s.finished;
+      // Commit before the notification, as a second app instance does. Drop
+      // only this stream's Redis connection at delivery: it cannot reconnect
+      // between the two commands or refresh before the write commits.
+      const name = "Recovered without a notification";
+      await db.gameTeam.update({ where: { id: team.id }, data: { name } });
+      const delivery = await redis
+        .multi()
+        .addCommand(["CLIENT", "KILL", "ID", String(subscribers[0]!.id)])
+        .publish(`buzz-board:game-changed:${game.id}`, "other-instance")
+        .exec();
+      expect(delivery).toEqual([1, 0]);
+      expect(
+        await eventually(seenName, (value) => value === name, 10_000),
+      ).toBe(name);
+      expect(
+        await eventually(
+          () => channelSubscribers(game.id),
+          (n) => n === 1,
+        ),
+      ).toBe(1);
+    } finally {
+      s.controller.abort();
+      await s.finished;
+    }
   });
 
   it("keeps updating streams in this process when Redis is unreachable", async () => {
