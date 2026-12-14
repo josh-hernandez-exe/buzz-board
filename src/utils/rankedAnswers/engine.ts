@@ -71,6 +71,8 @@ export type BoardState = {
   teamStrikes?: Record<string, number>;
   /** Host only: judged attempts, in order. Never included in the public view. */
   speakerHistory?: { team: string; speakerId: string }[];
+  /** Host only: phone that opened the current streak, not necessarily its speaker. */
+  streakBuzzedBy?: string | null;
   /** Voided: every point it gave or took was taken back. */
   voided?: boolean;
 };
@@ -113,6 +115,8 @@ export type Action =
       team: string;
       answerId: string | null;
       speakerId?: string;
+      /** Supplied by the server under the room lock, never by the host. */
+      claim?: { gameTeamId: string; gameUserId: string | null } | null;
     }
   /** Host closes the board early, for example for time. */
   | { type: "closeBoard" }
@@ -388,6 +392,7 @@ export function apply(
       return done(b);
     }
     b.control = null;
+    delete b.streakBuzzedBy;
     const { cycle, cycleUsed } = rotationProgress(b);
     const used = [...cycleUsed, team];
     b.cycle = cycle;
@@ -629,6 +634,7 @@ export function apply(
       const rank = rankOf(board, action.answerId);
       recordSpeaker(action.team, action.speakerId);
       if (rules.playStyle === "buzzRotation") {
+        if (!b.control) b.streakBuzzedBy = action.claim?.gameUserId ?? null;
         return rotationAttempt(action.team, rank, false);
       }
       if (rank !== null && isHidden(b, rank)) {

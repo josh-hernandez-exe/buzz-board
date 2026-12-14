@@ -167,7 +167,7 @@ describe("Ranked Answers phone arbitration", () => {
   });
 
   it("a streak closes the phone floor; pass and undo restore the right possession without restoring queued taps", async () => {
-    const { players, live, act, undo, buzzer } = await room(
+    const { players, live, act, undo, buzzer, ra } = await room(
       "buzzRotation",
       "first",
       { possession: "streak" },
@@ -190,6 +190,13 @@ describe("Ranked Answers phone arbitration", () => {
       answerId: "a1",
       speakerId: mate.id,
     });
+    expect((await ra.hostView()).state?.board).toMatchObject({
+      streakBuzzedBy: a.id,
+      speakerHistory: [{ team: a.team, speakerId: mate.id }],
+    });
+    const projected = JSON.stringify((await live()).mode);
+    expect(projected).not.toContain(a.id);
+    expect(projected).not.toContain(mate.id);
     expect((await live()).game.isBuzzerListening).toBe(false);
     await expect(buzzer.startBuzzer()).rejects.toMatchObject({
       code: "PRECONDITION_FAILED",
@@ -199,6 +206,7 @@ describe("Ranked Answers phone arbitration", () => {
     await expect(a.buzz()).rejects.toMatchObject({ code: "CONFLICT" });
     await b.buzz();
     await undo();
+    expect((await ra.hostView()).state?.board?.streakBuzzedBy).toBe(a.id);
     expect((await live()).buzzWinner).toBeNull();
     expect((await live()).game.isBuzzerListening).toBe(false);
     await act({

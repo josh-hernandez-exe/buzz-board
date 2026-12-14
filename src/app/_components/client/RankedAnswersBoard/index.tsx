@@ -32,10 +32,14 @@ export function boardStatus(board: PublicBoard, names: TeamNames): string {
         ? `${name(stealers[0]!)} can steal${prize}!`
         : `Steal! Every other team gets one answer${prize}`;
     }
-    case "turns":
+    case "turns": {
+      const progress = board.lockedOut.length
+        ? `cycle ${board.cycle}`
+        : `${board.turn + 1} of ${board.maxTurns}`;
       return board.keepTurnOnHit
-        ? `${name(board.currentTeam)}'s turn: keep going until a miss (${board.turn + 1} of ${board.maxTurns})`
-        : `${name(board.currentTeam)}'s turn (${board.turn + 1} of ${board.maxTurns})`;
+        ? `${name(board.currentTeam)}'s turn: keep going until a miss (${progress})`
+        : `${name(board.currentTeam)}'s turn (${progress})`;
+    }
     case "allPlay":
       return `Round ${board.round + 1} of ${board.maxRounds}: captains, give your team's answer`;
     case "open":
@@ -43,13 +47,12 @@ export function boardStatus(board: PublicBoard, names: TeamNames): string {
     case "race": {
       if (board.control)
         return `${name(board.control)} keeps the floor. No new buzz needed.`;
-      if (board.cycleUsed.length) {
-        return `Cycle ${board.cycle}: ${list(board.eligibleBuzzTeams, names)} can buzz.`;
-      }
-      const out = board.lockedOut.length;
-      return out > 0
-        ? `Buzz in to answer! Sitting out: ${list(board.lockedOut, names)}`
+      const race = board.cycleUsed.length
+        ? `Cycle ${board.cycle}: ${list(board.eligibleBuzzTeams, names)} can buzz.`
         : "Buzz in to answer!";
+      return board.lockedOut.length
+        ? `${race} Sitting out: ${list(board.lockedOut, names)}`
+        : race;
     }
     case "closed":
       if (board.voided) return "Board voided: no points from this board";

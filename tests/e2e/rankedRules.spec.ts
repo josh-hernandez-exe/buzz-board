@@ -156,6 +156,12 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
   const phones: Page[] = [];
   const display = await browser.newPage();
   try {
+    await desk.getByRole("button", { name: "Import or export" }).click();
+    const exported: unknown = JSON.parse(
+      await desk.getByLabel("Boards as JSON").inputValue(),
+    );
+    expect(exported).toEqual(game.gameMode!.draft);
+    await desk.getByRole("button", { name: "Hide import/export" }).click();
     await display.goto(`/game/${game.id}/scoreboard/public`);
     const points = display
       .getByTestId("display-team")
@@ -192,6 +198,7 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
     await speaker.selectOption({ label: "Ana" });
     await desk.getByRole("button", { name: "#1 Lights" }).click();
     await expect(roster.getByText(/^Ana/)).toContainText("answered this board");
+    await expect(desk.getByText(/Buzzed by Bo\./)).toBeVisible();
     await expect(speaker.getByRole("option", { name: "Ana" })).toHaveCount(0);
     await speaker.selectOption({ label: "Bo" });
     await desk.getByRole("button", { name: "#2 Ornaments" }).click();

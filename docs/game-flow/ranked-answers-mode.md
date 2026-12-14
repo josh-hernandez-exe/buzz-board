@@ -70,7 +70,7 @@ flowchart TD
     E -->|"Yes"| X["Board closed"]
 ```
 
-**Buzz race:** every guess is a new race. The board judgment also settles the phone buzzer. A hit does not reopen it: the host starts the next race. **Buzzer round robin** instead reopens to teams that still owe a turn this cycle, unless a streak keeps the floor. Both support host calls, technical buzz resets and passes. Speaker selection and the participation checklist are on the host desk, not the public display.
+**Buzz race:** every guess is a new race. The board judgment also settles the phone buzzer. A hit does not reopen it: the host starts the next race. **Buzzer round robin** instead reopens to teams that still owe a turn this cycle, unless a streak keeps the floor. Both support host calls, technical buzz resets and passes. The host desk keeps the original buzzer's name through a streak, even when a different teammate speaks or the desk reloads. Speaker selection and the participation checklist are not on the public display.
 
 ```mermaid
 flowchart TD

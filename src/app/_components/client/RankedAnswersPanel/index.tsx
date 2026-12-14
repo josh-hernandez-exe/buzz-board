@@ -1230,8 +1230,11 @@ function PhaseControls({
       return (
         <div className="flex flex-col gap-2">
           <p className="font-semibold">
-            {name(team)}&apos;s turn ({board.turn + 1} of{" "}
-            {board.order.length * rules.turnCycles})
+            {name(team)}&apos;s turn (
+            {board.lockedOut?.length
+              ? `cycle ${board.cycle ?? 1}`
+              : `${board.turn + 1} of ${board.order.length * rules.turnCycles}`}
+            )
             {opts.possession === "streak" &&
               ": they keep answering until a miss"}
           </p>
@@ -1554,7 +1557,13 @@ function RaceControls({
           key={team}
           team={team}
           board={board}
-          buzzedBy={holder === team ? buzzedBy : null}
+          buzzedBy={
+            board.control
+              ? (board.streakBuzzedBy ?? null)
+              : holder === team
+                ? buzzedBy
+                : null
+          }
           rotate={rules.rotateSpeakers}
           disabled={disabled}
           shown={shown}

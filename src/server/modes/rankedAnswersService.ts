@@ -75,6 +75,15 @@ export const rankedAnswersModule: ModeModule<
   withTeams: (state, action, teams) =>
     action.type === "startBoard" ? { ...state, teams } : state,
   apply,
+  enrich: async (tx, gameId, _content, state, action) =>
+    action.type === "raceAnswer" &&
+    state.board?.phase === "race" &&
+    !state.board.control
+      ? {
+          ...action,
+          claim: await getBuzzWinner(gameId, tx, rankedPhoneTeams(state)),
+        }
+      : action,
   validateAction: async (tx, gameId, state, action) => {
     const b = state.board;
     if (!b) return ok(undefined);
@@ -84,7 +93,10 @@ export const rankedAnswersModule: ModeModule<
     ) {
       const holder =
         b.control ??
-        (await getBuzzWinner(gameId, tx, rankedPhoneTeams(state)))?.gameTeamId;
+        (action.type === "raceAnswer"
+          ? action.claim
+          : await getBuzzWinner(gameId, tx, rankedPhoneTeams(state))
+        )?.gameTeamId;
       if (holder && holder !== action.team) {
         return err({ kind: "rankedFloorChanged" });
       }
