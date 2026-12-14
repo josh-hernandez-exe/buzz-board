@@ -5,8 +5,10 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import superjson from "superjson";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { TrpcHttp } from "../../scripts/load/client";
 import {
   ceilingsFor,
   checkTarget,
@@ -87,6 +89,42 @@ describe("target interlocks", () => {
       "not a url",
     ]) {
       expect(checkTarget({ ...local, target }).isErr()).toBe(true);
+    }
+  });
+});
+
+describe("HTTP client", () => {
+  it("sends an explicit body for mutations without an input", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          result: { data: superjson.serialize(undefined) },
+        }),
+      ),
+    );
+
+    try {
+      const client = new TrpcHttp(
+        "http://127.0.0.1:3300",
+        {},
+        {
+          requests: 0,
+          bytes: 0,
+          streamsOpen: 0,
+          streamsOpened: 0,
+          streamEvents: 0,
+        },
+      );
+      await client.mutation("gameAdmin.resetBuzzer");
+
+      expect(fetch).toHaveBeenCalledWith(
+        "http://127.0.0.1:3300/api/trpc/gameAdmin.resetBuzzer",
+        expect.objectContaining({
+          body: JSON.stringify(superjson.serialize(undefined)),
+        }),
+      );
+    } finally {
+      fetch.mockRestore();
     }
   });
 });

@@ -116,10 +116,7 @@ export class TrpcHttp {
     const res = await fetch(`${this.origin}/api/trpc/${path}`, {
       method: "POST",
       headers: this.headers({ "content-type": "application/json" }),
-      body:
-        input === undefined
-          ? undefined
-          : JSON.stringify(superjson.serialize(input)),
+      body: JSON.stringify(superjson.serialize(input)),
       redirect: "manual",
     });
     return this.parse<T>(res, path);
