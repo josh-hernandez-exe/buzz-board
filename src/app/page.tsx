@@ -16,7 +16,7 @@ export default async function Home() {
 
   return (
     <HydrateClient>
-      <PageShell header={<AppHeader />} width="normal" center>
+      <PageShell header={<AppHeader home />} width="normal" center>
         <section className="flex flex-col items-center gap-4 py-6 text-center">
           <LogoMark variant="full" className="size-28 sm:size-32" />
           <h1 className="text-5xl sm:text-6xl">
@@ -38,7 +38,7 @@ export default async function Home() {
           </Panel>
           <Panel
             title="Hosting?"
-            description="Sign in to create games and run them from your desk."
+            description="Create games and run them from your host desk."
           >
             <LinkButton
               href={session ? "/dashboard" : signInPath("/dashboard")}
@@ -46,7 +46,7 @@ export default async function Home() {
               variant="secondary"
               className="w-full"
             >
-              {session ? "Go to my games" : "Host a game"}
+              {session ? "Go to my games" : "Sign in"}
             </LinkButton>
           </Panel>
         </div>

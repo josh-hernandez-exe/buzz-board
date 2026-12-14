@@ -237,7 +237,7 @@ stateDiagram-v2
 | State | What the page shows |
 | --- | --- |
 | `connecting` before any live data | The server-rendered state, no banner |
-| `connecting` after live data | "Reconnecting… scores and buzzers may be out of date." |
+| `connecting` after live data | No banner for the first 3 seconds of each reconnect. If still connecting then, show "Reconnecting… scores and buzzers may be out of date." Clear it immediately on recovery. |
 | `pending` | Live |
 | `error` with `NOT_FOUND` | "This game was deleted by its host." with a link home |
 | `error` with `FORBIDDEN` | The server's message (removed, recovered on another device, role removed) |
@@ -312,4 +312,5 @@ Remaining scale factors visible in the code:
 - **New feed:** `GameFeed` with a loader that does one bounded read per game; add `topics`, `coalesceMs` or `refreshEveryMs` only with a reason, and `isTerminal` for a deleted game.
 - **Redis behaviour:** keep notification handling idempotent and failure-tolerant (`notify` never throws, publishers fail fast), keep a periodic re-check if something is lost on a missed message, and update [operations.md](../operations.md) and the Vercel gates.
 - **Transport changes** (ping, reconnect, `maxDurationMs`, tracked events): [trpc.ts](../../src/server/api/trpc.ts), the client notice, [liveStreams.spec.ts](../../tests/e2e/liveStreams.spec.ts) and the Vercel plan.
+- **Reconnect banner changes:** check brief drops, sustained drops, recovery and immediate terminal errors in [LiveConnectionNotice.test.tsx](../../tests/unit/app/_components/client/LiveGameState/LiveConnectionNotice.test.tsx). The grace period is for the banner, not for retrying the stream.
 - **Tests:** [liveState.test.ts](../../tests/integration/liveState.test.ts) needs a real Redis (`docker-compose.test.yml`); the load runner [run.ts](../../scripts/load/run.ts) reuses `applyRosterUpdate` and the chat merge, so a protocol change breaks the bots unless updated.

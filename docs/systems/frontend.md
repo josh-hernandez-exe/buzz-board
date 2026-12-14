@@ -28,7 +28,7 @@ The create form and game information card label the team/individual choice **Pla
 
 | Path | Page | Who may view it, redirects | Data loaded | Main components |
 | --- | --- | --- | --- | --- |
-| `/` | [page.tsx](../../src/app/page.tsx) | Anyone. Dynamic because it calls `auth()` | None | `AppHeader`, `Panel`, `LinkButton` (Join, Host) |
+| `/` | [page.tsx](../../src/app/page.tsx) | Anyone. Dynamic because it calls `auth()` | None | The panels offer **Join a game** and **Sign in** (or **Go to my games**). The home `AppHeader` omits those destinations; it keeps Help and, when signed in, Sign out. |
 | `/dashboard` | [dashboard/page.tsx](../../src/app/dashboard/page.tsx) | Signed in; otherwise redirects to `signInPath("/dashboard")` | Server: `api.user.game.getAll()` passed as `initialData` | `CreateGame`, `UserGameView` |
 | `/join?code=` | [join/page.tsx](../../src/app/join/page.tsx) | Anyone. Passes `signedIn` to the form | Client queries only | `JoinGame` |
 | `/invite/[token]` | [invite/[token]/page.tsx](../../src/app/invite/[token]/page.tsx) | Anyone may see the preview (`noindex`); a sign-in link replaces the button when signed out | Server: `previewStaffInvite` (token length 16 to 200) | `AcceptInvite` |
@@ -99,7 +99,7 @@ There is **no client polling**: no `refetchInterval` anywhere. Freshness comes f
 
 - `LiveGameStateProvider` and `PublicLiveGameStateProvider` in [LiveGameState](../../src/app/_components/client/LiveGameState/index.tsx) open **one** stream per page (`gameGeneral.gameState` for members, `public.gameState` for the audience display). Children read it through `useLiveGameState()` or `usePublicLiveGameState()`, which return `data` (live state, or `initialState` until the first message), `status` and `hasLiveData`.
 - Roster payloads arrive as full, delta or "same". `applyRosterUpdate` ([liveRoster.ts](../../src/utils/liveRoster.ts)) merges them and calls `subscription.reset()` when a delta does not fit.
-- `LiveConnectionNotice` shows a banner for trouble: game not found (with a link home), forbidden (the server's message), "Live updates stopped. Reload…", or "Reconnecting… scores and buzzers may be out of date." when a stream with data drops.
+- `LiveConnectionNotice` shows "Reconnecting… scores and buzzers may be out of date." only after a previously live game stream has been reconnecting for 3 continuous seconds. Recovery clears it immediately. Terminal errors still appear immediately: game not found (with a link home), forbidden (the server's message), or "Live updates stopped. Reload…".
 - [ChatLive](../../src/app/_components/client/ChatLive/index.tsx) opens a separate `chat.live` stream that carries only pulses, with no message text. `useChatLive` extends or invalidates the `chat.channel` queries when a pulse arrives.
 - Host panels that own a query refresh it when the live state changes: the mode panels invalidate `<mode>.hostView` when the mode part of the live state changes, `RosterPanel` invalidates `roster.list` when the set of players changes, `BuzzerPanel` invalidates `buzzer.history` when the buzzer state changes. After a mutation, panels call `api.useUtils()` invalidation.
 - `gameGeneral.whoBuzzedIn` is still served but the client no longer subscribes to it.
@@ -198,7 +198,7 @@ Both are described from the scoring side in [scores-and-scoreboard.md](./scores-
 
 ## Theme, sounds and styling
 
-- **Theme.** `THEME_INIT_SCRIPT` runs before paint: it applies the `dark` class from `data-theme-choice` or `localStorage`, otherwise from `prefers-color-scheme`, and follows later device changes. `ThemeToggle` cycles system, light and dark, reads storage after mount and tolerates blocked storage.
+- **Theme.** `THEME_INIT_SCRIPT` sets the `dark` class before paint. With no saved choice the palette follows `prefers-color-scheme`, including device changes while the page is open. `ThemeToggle` shows **Light mode** or **Dark mode** from that same class. Activating it switches directly to the opposite palette and remembers the choice; if storage is blocked, the override lasts until the page is reloaded.
 - **Sounds.** `GameSoundEffects` (host desk, player page) and `PublicGameSoundEffects` (audience display, muted until enabled) play `/sounds/buzz-in.mp3` (volume 0.5) when a team's buzz goes from available to selected and `/sounds/wrong-answer.mp3` (volume 0.4) when a selected team is rejected. On the player page this is filtered to the player's own team. Only the audience display also plays mode cues: the pure `modeSoundCues(prev, next)` returns `reveal`, `correct` or `strike`, `ModeSounds` staggers them by 250 ms, and `synthSounds.ts` plays them as Web Audio tones, so no extra audio files or licences are needed.
 - **Styling.** Tokens live in `src/styles/globals.css` and `components.json` is shadcn "new-york". A unit test rejects raw palette colours in `src/app`. Use the building blocks and tokens described in [design-system.md](../design-system.md) rather than restating them here.
 

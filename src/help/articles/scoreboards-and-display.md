@@ -32,4 +32,4 @@ Yes. Changes are applied one after another, so none are lost. If the game is ver
 
 ## What does "Reconnecting… scores and buzzers may be out of date" mean?
 
-The page lost its live connection and is trying to reconnect. Your buzzer still works, but the scores you see may be behind. If the message changes to "Live updates stopped", reload the page.
+The page has been trying to reconnect for at least 3 seconds. Shorter interruptions don't show a banner. Your buzzer still works, but the scores you see may be behind. If the message changes to "Live updates stopped", reload the page.

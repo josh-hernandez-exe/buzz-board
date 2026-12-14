@@ -21,7 +21,7 @@ How Buzz Board looks, and how to change it without editing dozens of files.
 ## Themes
 
 - **App, light (default):** warm paper and ink, with a buzzer-red primary and a gold accent. Used for desks, the dashboard, Help and player pages.
-- **App, dark (`.dark` on `<html>`):** the same semantic tokens re-pointed to deep navy surfaces. Status colours get lighter with dark text on them, and `-soft` tints get deeper, so they stay readable. Visitors choose **Device setting**, **Light** or **Dark** with the header's theme button. The choice is stored in `localStorage` (`buzz-board-theme`) and applied by an inline script in `<head>` before first paint, so there's no flash. shadcn's `dark:` variants work too.
+- **App, dark (`.dark` on `<html>`):** the same semantic tokens re-pointed to deep navy surfaces. Status colours get lighter with dark text on them, and `-soft` tints get deeper, so they stay readable. The header button shows the active palette, **Light mode** or **Dark mode**. By default it follows the device; one click switches to the opposite palette. The choice is stored in `localStorage` (`buzz-board-theme`) and applied by an inline script in `<head>` before first paint, so there's no flash. shadcn's `dark:` variants work too.
 - **Stage (`.stage`):** a dark game-show look for the Ranked Answers board and the audience display, which are often projected or screen-shared. It looks the same in light and dark mode. Anything inside an element with the `stage` class (or `<PageShell stage>`) gets dark surfaces automatically, including every `-soft` tint, plus the `stage-*` colours for board tiles, highlights and strikes.
 
 ## Tokens

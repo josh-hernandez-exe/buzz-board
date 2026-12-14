@@ -97,7 +97,7 @@ and start the server so it listens only on this machine (the test sign-in refuse
 bun dev --hostname 127.0.0.1
 ```
 
-Then **Host a game** (or any sign-in link) opens `/dev-login`, where you sign in as a ready-made account with one click:
+Then **Sign in** on the home page opens `/dev-login`, where you sign in as a ready-made account with one click:
 
 | Account | Use it for |
 | --- | --- |

@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   createContext,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ReactNode,
@@ -121,6 +122,15 @@ export function usePublicLiveGameState(): LiveState<PublicGameState> {
   return value;
 }
 
+function DelayedReconnectNotice({ children }: { children: ReactNode }) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 3_000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return visible ? children : null;
+}
+
 /** Tells people when what they see may be out of date. */
 export function LiveConnectionNotice({
   status,
@@ -154,12 +164,17 @@ export function LiveConnectionNotice({
   }
   if (!message) return null;
 
-  return (
+  const notice = (
     <div
       role="status"
       className="bg-warning text-warning-foreground fixed inset-x-0 top-0 z-50 px-4 py-2 text-center text-sm font-medium"
     >
       {message}
     </div>
+  );
+  return status === "connecting" ? (
+    <DelayedReconnectNotice>{notice}</DelayedReconnectNotice>
+  ) : (
+    notice
   );
 }

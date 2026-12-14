@@ -58,11 +58,13 @@ describe("theme with blocked storage", () => {
 
   it("keeps an in-page Light choice when the device switches to dark", async () => {
     const user = userEvent.setup();
+    systemDark = true;
     runHeadScript();
     render(<ThemeToggle />);
-    await user.click(screen.getByRole("button", { name: /Device setting/ }));
-    expect(screen.getByRole("button", { name: /Light/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button"));
+    expect(document.documentElement).not.toHaveClass("dark");
 
+    setSystemDark(false);
     setSystemDark(true);
 
     expect(document.documentElement).not.toHaveClass("dark");
@@ -77,19 +79,17 @@ describe("theme with blocked storage", () => {
     expect(document.documentElement).toHaveClass("dark");
   });
 
-  it("a remounted toggle shows the in-page choice", async () => {
+  it("toggles back from the in-page choice after remounting", async () => {
     const user = userEvent.setup();
     runHeadScript();
     const first = render(<ThemeToggle />);
-    await user.click(screen.getByRole("button", { name: /Device setting/ }));
-    await user.click(screen.getByRole("button", { name: /Light/ }));
+    await user.click(screen.getByRole("button"));
+    expect(document.documentElement).toHaveClass("dark");
     first.unmount();
 
     render(<ThemeToggle />);
 
-    expect(
-      await screen.findByRole("button", { name: /Colour theme: Dark/ }),
-    ).toBeInTheDocument();
-    expect(document.documentElement).toHaveClass("dark");
+    await user.click(screen.getByRole("button"));
+    expect(document.documentElement).not.toHaveClass("dark");
   });
 });
