@@ -9,6 +9,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { db, joinFromLink, signInAsNewHost } from "./support";
 
+declare global {
+  interface Window {
+    recordSound(src: string): Promise<void>;
+  }
+}
+
 test.afterAll(async () => {
   await db.$disconnect();
 });
@@ -66,6 +72,15 @@ test("rules chosen at creation: a buzz race with queued buzzing", async ({
   }
   const [ana, ben] = players as [Page, Page];
   const display = await browser.newPage();
+  const displaySounds: string[] = [];
+  await display.exposeFunction("recordSound", (src: string) => {
+    displaySounds.push(new URL(src).pathname);
+  });
+  await display.addInitScript(() => {
+    HTMLMediaElement.prototype.play = function () {
+      return window.recordSound(this.src);
+    };
+  });
   await display.goto(`/game/${game.id}/scoreboard/public`);
 
   await desk.getByRole("button", { name: "Start Ranked Answers" }).click();
@@ -93,6 +108,13 @@ test("rules chosen at creation: a buzz race with queued buzzing", async ({
   ).toBeDisabled();
   await play.getByRole("button", { name: "Open buzzer" }).click();
   await ana.getByRole("button", { name: "Buzz", exact: true }).click();
+  await expect(desk.getByLabel("Team answering")).toHaveValue(
+    game.gameTeams[0]!.id,
+  );
+  await play.getByRole("button", { name: "Close buzzer" }).click();
+  await expect(
+    ben.getByRole("button", { name: "Buzz", exact: true }),
+  ).toBeDisabled();
   await expect(desk.getByLabel("Team answering")).toHaveValue(
     game.gameTeams[0]!.id,
   );
@@ -131,7 +153,38 @@ test("rules chosen at creation: a buzz race with queued buzzing", async ({
   await expect(
     ben.getByText("Your team sits out until a new row is found."),
   ).toBeVisible();
+  expect(displaySounds).toEqual([]);
+  await display.getByRole("button", { name: "Turn on sound" }).click();
 
+  // A pass with no visible board change still advances the other desk's step.
+  const secondContext = await browser.newContext();
+  const cohost = await signInAsNewHost(secondContext, baseURL!, "Race co-host");
+  await db.gameAdmin.create({
+    data: { gameId: game.id, userId: cohost.id, role: "admin" },
+  });
+  const secondDesk = await secondContext.newPage();
+  await secondDesk.goto(desk.url());
+  await expect(secondDesk.getByTestId("ranked-board")).toBeVisible();
+  await desk.getByLabel("Team answering").selectOption(game.gameTeams[0]!.id);
+  const refreshed = secondDesk.waitForResponse(
+    (r) => r.url().includes("rankedAnswers.hostView") && r.ok(),
+  );
+  await desk.getByRole("button", { name: /Pass \/ timeout/ }).click();
+  await refreshed;
+  await secondDesk
+    .getByLabel("Team answering")
+    .selectOption(game.gameTeams[0]!.id);
+  await secondDesk.getByRole("button", { name: "#2 Ornaments" }).click();
+  await expect(team1.getByTestId("display-team-score")).toHaveText("62");
+  await secondDesk.getByRole("button", { name: "Undo last action" }).click();
+  await expect(team1.getByTestId("display-team-score")).toHaveText("35");
+  await secondDesk
+    .getByLabel("Team answering")
+    .selectOption(game.gameTeams[0]!.id);
+  await secondDesk.getByRole("button", { name: "✕ Wrong: Team 1" }).click();
+  await expect.poll(() => displaySounds).toEqual(["/sounds/wrong-answer.mp3"]);
+
+  await secondContext.close();
   await hostContext.close();
   for (const page of [...players, display]) await page.context().close();
 });

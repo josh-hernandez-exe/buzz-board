@@ -54,10 +54,11 @@ export function RankedAnswersPanel({ gameId }: { gameId: string }) {
   const query = api.rankedAnswers.hostView.useQuery();
   const live = useLiveGameState();
   const modeKey = JSON.stringify(live.data?.mode ?? null);
-  // Another host acting changes the public board: refresh this view.
+  const buzzerWindow = live.data?.game.buzzerWindow;
+  // A pass can advance the host step and window without changing the public board.
   useEffect(() => {
     void utils.rankedAnswers.hostView.invalidate();
-  }, [modeKey, utils]);
+  }, [modeKey, buzzerWindow, utils]);
 
   if (query.error) return <ErrorNotice error={query.error} />;
   // Never another game's cached view (see SequentialQuizPanel).
@@ -1655,9 +1656,13 @@ function RankedBuzzerControls({
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span role="status">
-        {holder ? "Buzz claimed" : listening ? "Buzzer open" : "Buzzer closed"}
+        {holder
+          ? `Buzz claimed · buzzer ${listening ? "open" : "closed"}`
+          : listening
+            ? "Buzzer open"
+            : "Buzzer closed"}
       </span>
-      {!holder && (
+      {(listening || !holder) && (
         <Button
           variant="secondary"
           disabled={busy}

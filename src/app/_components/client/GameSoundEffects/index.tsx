@@ -8,7 +8,7 @@ import {
   usePublicLiveGameState,
 } from "@/app/_components/client/LiveGameState";
 import type { PublicGameModeView } from "@/utils/modes";
-import { modeSoundCues } from "@/utils/modeSounds";
+import { modeSoundCues, wrongBuzzCue } from "@/utils/modeSounds";
 import { playCue } from "@/utils/synthSounds";
 
 export interface GameSoundEffectsProps {
@@ -20,7 +20,13 @@ type TeamBuzzerStates = Array<{ id: string; buzzerState: BuzzerState }>;
 /** Sound cues for member pages (admin, player, member scoreboard). */
 export function GameSoundEffects({ gameTeamId }: GameSoundEffectsProps) {
   const { data } = useLiveGameState();
-  return <BuzzerSounds gameTeams={data?.gameTeams} gameTeamId={gameTeamId} />;
+  return (
+    <BuzzerSounds
+      gameTeams={data?.gameTeams}
+      mode={data?.mode ?? null}
+      gameTeamId={gameTeamId}
+    />
+  );
 }
 
 /**
@@ -31,7 +37,11 @@ export function PublicGameSoundEffects({ enabled }: { enabled: boolean }) {
   const { data } = usePublicLiveGameState();
   return (
     <>
-      <BuzzerSounds gameTeams={data?.gameTeams} muted={!enabled} />
+      <BuzzerSounds
+        gameTeams={data?.gameTeams}
+        mode={data?.mode ?? null}
+        muted={!enabled}
+      />
       <ModeSounds mode={data?.mode ?? null} enabled={enabled} />
     </>
   );
@@ -57,14 +67,17 @@ function ModeSounds({
 
 function BuzzerSounds({
   gameTeams,
+  mode,
   gameTeamId,
   muted = false,
 }: {
   gameTeams: TeamBuzzerStates | undefined;
+  mode: PublicGameModeView | null;
   gameTeamId?: string;
   muted?: boolean;
 }) {
   const previousGameTeamsRef = useRef<TeamBuzzerStates | undefined>(undefined);
+  const previousMode = useRef(mode);
 
   // Audio references
   const buzzInAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -112,6 +125,8 @@ function BuzzerSounds({
     if (!gameTeams) return;
 
     const previousGameTeams = previousGameTeamsRef.current;
+    const prevMode = previousMode.current;
+    previousMode.current = mode;
 
     // Update the ref for next comparison
     previousGameTeamsRef.current = gameTeams;
@@ -140,13 +155,25 @@ function BuzzerSounds({
 
       // Check for wrong answer (selected -> rejected)
       if (
-        previousTeam.buzzerState === BuzzerState.selected &&
-        currentTeam.buzzerState === BuzzerState.rejected
+        wrongBuzzCue(
+          prevMode,
+          mode,
+          currentTeam.id,
+          previousTeam.buzzerState === BuzzerState.selected &&
+            currentTeam.buzzerState === BuzzerState.rejected,
+        )
       ) {
         if (!muted) playWrongAnswerSound();
       }
     });
-  }, [gameTeams, gameTeamId, muted, playBuzzInSound, playWrongAnswerSound]);
+  }, [
+    gameTeams,
+    mode,
+    gameTeamId,
+    muted,
+    playBuzzInSound,
+    playWrongAnswerSound,
+  ]);
 
   // This component doesn't render anything visible
   return null;

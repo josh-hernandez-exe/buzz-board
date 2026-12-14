@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyGrid, initialGridState } from "@/utils/categoryGrid/engine";
 import { projectGrid } from "@/utils/categoryGrid/projection";
 import { sampleBank } from "@/utils/categoryGrid/sample";
-import { modeSoundCues } from "@/utils/modeSounds";
+import { modeSoundCues, wrongBuzzCue } from "@/utils/modeSounds";
 import { presetRules } from "@/utils/rankedAnswers/content";
 import { apply, initialState, type Action } from "@/utils/rankedAnswers/engine";
 import { projectPublic } from "@/utils/rankedAnswers/projection";
@@ -60,5 +60,29 @@ describe("mode sound cues", () => {
     step({ type: "closeClue" });
     step({ type: "openClue", cell: "cat1:1" });
     expect(step({ type: "revealAnswer" })).toEqual(["reveal"]);
+  });
+
+  it("only an actual board strike sounds wrong in a fair buzz cycle", () => {
+    const pack = { ...sampleContent(3), rules: presetRules("buzzRotation", 3) };
+    let state = initialState(["A", "B", "C"]);
+    function judge(action: Action, team: string, rejected: boolean) {
+      const before = projectPublic(pack, state, "running");
+      state = apply(pack, state, action)._unsafeUnwrap().state;
+      return wrongBuzzCue(
+        before,
+        projectPublic(pack, state, "running"),
+        team,
+        rejected,
+      );
+    }
+    judge({ type: "startBoard", boardId: "tree" }, "A", false);
+    expect(
+      judge({ type: "raceAnswer", team: "A", answerId: "a1" }, "A", true),
+    ).toBe(false);
+    expect(judge({ type: "passTurn", team: "B" }, "B", true)).toBe(false);
+    expect(
+      judge({ type: "raceAnswer", team: "C", answerId: null }, "C", false),
+    ).toBe(true);
+    expect(wrongBuzzCue(null, null, "A", true)).toBe(true);
   });
 });

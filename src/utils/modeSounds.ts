@@ -6,6 +6,25 @@ import type { PublicGameModeView } from "@/utils/modes";
 
 export type ModeCue = "reveal" | "correct" | "strike";
 
+/** In a ranked race, rejected means ineligible, not necessarily incorrect. */
+export function wrongBuzzCue(
+  prev: PublicGameModeView | null,
+  next: PublicGameModeView | null,
+  team: string,
+  rejected: boolean,
+) {
+  if (
+    next?.kind !== "rankedAnswers" ||
+    next.status !== "running" ||
+    (next.playStyle !== "buzzRace" && next.playStyle !== "buzzRotation")
+  )
+    return rejected;
+  const board = next.board;
+  if (!board || prev?.kind !== "rankedAnswers" || prev.board?.id !== board.id)
+    return false;
+  return (board.teamStrikes[team] ?? 0) > (prev.board.teamStrikes[team] ?? 0);
+}
+
 export function modeSoundCues(
   prev: PublicGameModeView | null,
   next: PublicGameModeView | null,
