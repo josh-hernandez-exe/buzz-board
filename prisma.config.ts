@@ -19,7 +19,7 @@ export default defineConfig({
   datasource: {
     // Not `env("DATABASE_URL")`: that throws when the variable is unset, and
     // `prisma generate` (run on install) must work without a database.
-    url: process.env.DATABASE_URL,
+    url: process.env.DEV_DATABASE_URL ?? process.env.DATABASE_URL,
     shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,
   },
 });

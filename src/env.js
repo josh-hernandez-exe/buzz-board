@@ -32,6 +32,7 @@ export const env = createEnv({
         ? z.string()
         : z.string().optional(),
     DATABASE_URL: z.string().url(),
+    DEV_DATABASE_URL: z.string().url().optional(),
     KV_URL: z.string().url(),
     NODE_ENV: z
       .enum(["development", "test", "production"])
@@ -68,6 +69,7 @@ export const env = createEnv({
     AUTH_DISCORD_CLIENT_SECRET: process.env.AUTH_DISCORD_CLIENT_SECRET,
     AUTH_GOOGLE_CLIENT_ID: process.env.AUTH_GOOGLE_CLIENT_ID,
     AUTH_GOOGLE_CLIENT_SECRET: process.env.AUTH_GOOGLE_CLIENT_SECRET,
+    DEV_DATABASE_URL: process.env.DEV_DATABASE_URL,
     KV_URL: process.env.KV_URL,
     DATABASE_URL: process.env.DATABASE_URL,
     NODE_ENV: process.env.NODE_ENV,
