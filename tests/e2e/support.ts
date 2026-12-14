@@ -1,13 +1,14 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "@/generated/prisma/client";
+import { pgAdapter } from "@/server/db/adapter";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 
 import { hashToken } from "../../src/server/utils/tokenHash.ts";
 import { testDatabaseUrl } from "../support/testEnv.ts";
 
 export const db = new PrismaClient({
-  datasources: { db: { url: testDatabaseUrl() } },
+  adapter: pgAdapter(testDatabaseUrl()),
 });
 
 /**

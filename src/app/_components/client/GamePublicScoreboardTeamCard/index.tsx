@@ -1,6 +1,6 @@
 "use client";
 
-import { BuzzerState } from "@prisma/client";
+import { BuzzerState } from "@/generated/prisma/enums";
 
 import { cn } from "@/app/_lib/utils";
 import { usePublicLiveGameState } from "@/app/_components/client/LiveGameState";

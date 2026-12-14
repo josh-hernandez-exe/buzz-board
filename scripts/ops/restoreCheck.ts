@@ -3,7 +3,8 @@
  * of every row's contents. Read-only. Used by ops:verify-restore and
  * ops:backup-rehearsal.
  */
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "@/generated/prisma/client";
+import { pgAdapter } from "@/server/db/adapter";
 
 export type TableFingerprint = { table: string; rows: number; hash: string };
 
@@ -24,7 +25,7 @@ export function describeDatabase(url: string): string {
 }
 
 export async function fingerprint(url: string): Promise<TableFingerprint[]> {
-  const db = new PrismaClient({ datasources: { db: { url } } });
+  const db = new PrismaClient({ adapter: pgAdapter(url) });
   try {
     // Every schema, not just `public` (a `?schema=` URL keeps the app's tables
     // elsewhere). pg_catalog, unlike information_schema, also lists tables

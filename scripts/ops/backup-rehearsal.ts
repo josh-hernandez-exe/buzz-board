@@ -21,7 +21,8 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "@/generated/prisma/client";
+import { pgAdapter } from "@/server/db/adapter";
 
 import { assertDisposableDatabase } from "../../tests/support/testEnv";
 
@@ -92,7 +93,7 @@ async function step<T>(name: string, fn: () => Promise<T> | T): Promise<T> {
   return value;
 }
 
-const admin = new PrismaClient({ datasources: { db: { url: sourceUrl } } });
+const admin = new PrismaClient({ adapter: pgAdapter(sourceUrl) });
 let restoreCreated = false;
 
 try {
@@ -174,7 +175,7 @@ try {
     ),
   );
   const restored = new PrismaClient({
-    datasources: { db: { url: restoreUrl } },
+    adapter: pgAdapter(restoreUrl),
   });
   const markerCheck = await step("markerCheck", async () => {
     const teams = await restored.gameTeam.findMany({

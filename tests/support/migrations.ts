@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "@/generated/prisma/client";
+import { pgAdapter } from "@/server/db/adapter";
 
 import { assertDisposableDatabase, testDatabaseUrl } from "./testEnv";
 
@@ -29,7 +30,7 @@ export function scratchDatabaseUrl(name: string): string {
 export async function freshScratchDatabase(name: string) {
   const url = scratchDatabaseUrl(name);
   const admin = new PrismaClient({
-    datasources: { db: { url: testDatabaseUrl() } },
+    adapter: pgAdapter(testDatabaseUrl()),
   });
   try {
     await admin.$executeRawUnsafe(
@@ -41,7 +42,7 @@ export async function freshScratchDatabase(name: string) {
   }
   return {
     url,
-    client: new PrismaClient({ datasources: { db: { url } } }),
+    client: new PrismaClient({ adapter: pgAdapter(url) }),
   };
 }
 
@@ -70,8 +71,6 @@ export function applyMigrationSql(
         "execute",
         "--file",
         path.join(MIGRATIONS_DIR, name, "migration.sql"),
-        "--url",
-        databaseUrl,
       ],
       databaseUrl,
     );

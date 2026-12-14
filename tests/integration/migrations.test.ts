@@ -3,7 +3,7 @@
  * uses its own scratch database on the disposable test server.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
 
 import {
   LEGACY,
@@ -41,6 +41,9 @@ describe("migrations", () => {
 
   it("match prisma/schema.prisma exactly (no drift)", async () => {
     await scratch("buzz_board_test_shadow");
+    process.env.SHADOW_DATABASE_URL = scratchDatabaseUrl(
+      "buzz_board_test_shadow",
+    );
 
     // --exit-code exits 2 (and execFileSync throws) when there is a diff.
     const output = prisma(
@@ -49,13 +52,11 @@ describe("migrations", () => {
         "diff",
         "--from-migrations",
         "prisma/migrations",
-        "--to-schema-datamodel",
+        "--to-schema",
         "prisma/schema.prisma",
-        "--shadow-database-url",
-        scratchDatabaseUrl("buzz_board_test_shadow"),
         "--exit-code",
       ],
-      scratchDatabaseUrl("buzz_board_test_shadow"),
+      scratchDatabaseUrl("buzz_board_test"),
     );
     expect(output).toMatch(/No difference detected/);
   });

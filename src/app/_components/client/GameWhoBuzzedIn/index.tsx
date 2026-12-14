@@ -1,6 +1,6 @@
 "use client";
 
-import { PlayerGrouping } from "@prisma/client";
+import { PlayerGrouping } from "@/generated/prisma/enums";
 
 import { GameUserAvatar } from "@/app/_components/client/GameUserAvatar";
 import { noBuzzerTurn } from "@/app/_components/client/PlayerStatus/buzzerStatus";

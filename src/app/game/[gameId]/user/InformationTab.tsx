@@ -1,6 +1,6 @@
 "use client";
 
-import { PlayerGrouping } from "@prisma/client";
+import { PlayerGrouping } from "@/generated/prisma/enums";
 
 import { GameUserInfoCard } from "@/app/_components/client/GameUserInfoCard";
 import { GameUserTeamInfoCard } from "@/app/_components/client/GameUserTeamInfoCard";

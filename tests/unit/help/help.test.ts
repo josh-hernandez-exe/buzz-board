@@ -155,6 +155,7 @@ describe("public Help has no game, session or database dependency", () => {
         "@/trpc/react",
         "next/headers",
         "@prisma/client",
+        "@/generated/prisma",
       ]) {
         expect(source).not.toContain(`"${forbidden}`);
       }

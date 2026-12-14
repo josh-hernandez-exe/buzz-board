@@ -54,6 +54,7 @@ These documents are part of the code. A change that alters how a subsystem works
 | An authorization rule, a credential (how it is stored, issued, hashed or expires), a cookie, a session, an invite or a role | [auth-and-identity.md](./auth-and-identity.md) or [staff-and-invites.md](./staff-and-invites.md), and [data-and-auth-flows.md](../data-and-auth-flows.md). Also [frontend.md](./frontend.md) for the browser side and [api-layer.md](./api-layer.md) for the context |
 | A tRPC router, procedure, error mapping or rate limit | [api-layer.md](./api-layer.md) |
 | Locking, idempotency or the transaction helpers | [game-transactions.md](./game-transactions.md) |
+| The Prisma version, the generator or `prisma.config.ts`, the driver adapter or connection pool (`src/server/db/adapter.ts`), or a `DATABASE_URL` parameter | [game-transactions.md](./game-transactions.md#the-connection-pool) and [database.md](../database.md#how-the-code-reaches-the-database), plus [load-scaling.md](../load-scaling.md) when a load run's numbers move |
 | A game status, create/duplicate/delete/finish/reopen, or cleanup | [game-lifecycle.md](./game-lifecycle.md) |
 | Joining, teams, captains, renaming, removal | [roster-and-teams.md](./roster-and-teams.md), plus [team-captains.md](../game-flow/team-captains.md) for captain behaviour |
 | Scores, undo/redo of scores, the audience scoreboard | [scores-and-scoreboard.md](./scores-and-scoreboard.md) |

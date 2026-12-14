@@ -4,7 +4,7 @@
  * to someone else. Captains only matter when the game is captains-only;
  * they are kept up to date regardless, so switching the rule on is instant.
  */
-import { PlayerGrouping } from "@prisma/client";
+import { PlayerGrouping } from "@/generated/prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
 import {

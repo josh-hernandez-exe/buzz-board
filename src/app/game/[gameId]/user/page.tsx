@@ -1,7 +1,7 @@
 import { MessagePage, PageShell, SiteHeader } from "@/app/_components/ui/page";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { PlayerGrouping } from "@prisma/client";
+import { PlayerGrouping } from "@/generated/prisma/enums";
 
 import { auth, gameAuth } from "@/server/auth";
 

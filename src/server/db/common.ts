@@ -1,4 +1,4 @@
-import type { Game } from "@prisma/client";
+import type { Game } from "@/generated/prisma/client";
 import { db } from "@/server/db";
 import type { Result } from "neverthrow";
 

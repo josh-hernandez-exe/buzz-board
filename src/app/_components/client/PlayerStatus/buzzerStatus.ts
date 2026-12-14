@@ -1,4 +1,8 @@
-import { BuzzerState, PlayerGrouping, GameStatus } from "@prisma/client";
+import {
+  BuzzerState,
+  PlayerGrouping,
+  GameStatus,
+} from "@/generated/prisma/enums";
 
 import type { PrivateGameState } from "@/types";
 

@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 
-import { BuzzerState, PlayerGrouping, GameStatus } from "@prisma/client";
+import {
+  BuzzerState,
+  PlayerGrouping,
+  GameStatus,
+} from "@/generated/prisma/enums";
 
 import { GamePublicScoreboardTeamCard } from "@/app/_components/client/GamePublicScoreboardTeamCard";
 import { PublicGameSoundEffects } from "@/app/_components/client/GameSoundEffects";

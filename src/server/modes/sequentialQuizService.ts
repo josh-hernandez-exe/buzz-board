@@ -7,7 +7,7 @@
  * slip in after the host locks). A team sees only its own answer; owners
  * and co-hosts see them all; moderators and other teams never do.
  */
-import { GameStatus } from "@prisma/client";
+import { GameStatus } from "@/generated/prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
 import { db } from "@/server/db";

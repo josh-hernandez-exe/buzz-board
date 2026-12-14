@@ -17,7 +17,8 @@ import { mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, totalmem } from "node:os";
 import { parseArgs } from "node:util";
 
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "@/generated/prisma/client";
+import { pgAdapter } from "@/server/db/adapter";
 
 import { assertDisposableDatabase } from "../../tests/support/testEnv";
 
@@ -174,7 +175,7 @@ if (!databaseUrl) {
   process.exit(2);
 }
 assertDisposableDatabase(databaseUrl);
-const db = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+const db = new PrismaClient({ adapter: pgAdapter(databaseUrl) });
 
 const runId = randomBytes(4).toString("hex");
 const random = seededRandom(seed);

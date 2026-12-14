@@ -1,6 +1,6 @@
 "use client";
 
-import { PlayerGrouping, GameStatus } from "@prisma/client";
+import { PlayerGrouping, GameStatus } from "@/generated/prisma/enums";
 import { useRouter } from "next/navigation";
 
 import { useLiveGameState } from "@/app/_components/client/LiveGameState";

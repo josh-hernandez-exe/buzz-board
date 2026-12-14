@@ -1,4 +1,4 @@
-import { PlayerGrouping } from "@prisma/client";
+import { PlayerGrouping } from "@/generated/prisma/enums";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DateTime } from "luxon";
 import Link from "next/link";

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { GameStatus, type Prisma } from "@prisma/client";
+import { GameStatus, type Prisma } from "@/generated/prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
 import {

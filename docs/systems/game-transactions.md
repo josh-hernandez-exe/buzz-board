@@ -6,9 +6,9 @@ How every change to a game is serialized, made safe to retry and announced: the 
 
 | | |
 | --- | --- |
-| **Code** | [src/server/db/](../../src/server/db/) ([index.ts](../../src/server/db/index.ts), [gameTransaction.ts](../../src/server/db/gameTransaction.ts), [common.ts](../../src/server/db/common.ts)). Receipts and version checks live in the services that use the lock: [scoreService.ts](../../src/server/scores/scoreService.ts), [gameKit.ts](../../src/server/modes/gameKit.ts), [rosterService.ts](../../src/server/roster/rosterService.ts), [buzzerService.ts](../../src/server/buzzer/buzzerService.ts), [chatService.ts](../../src/server/chat/chatService.ts), [gameService.ts](../../src/server/games/gameService.ts) |
+| **Code** | [src/server/db/](../../src/server/db/) ([index.ts](../../src/server/db/index.ts), [adapter.ts](../../src/server/db/adapter.ts), [gameTransaction.ts](../../src/server/db/gameTransaction.ts), [common.ts](../../src/server/db/common.ts)). Receipts and version checks live in the services that use the lock: [scoreService.ts](../../src/server/scores/scoreService.ts), [gameKit.ts](../../src/server/modes/gameKit.ts), [rosterService.ts](../../src/server/roster/rosterService.ts), [buzzerService.ts](../../src/server/buzzer/buzzerService.ts), [chatService.ts](../../src/server/chat/chatService.ts), [gameService.ts](../../src/server/games/gameService.ts) |
 | **Data** | [`GameOperation`](../database.md#gameoperation), [`ScoreEffect`](../database.md#scoreeffect), [`Game`](../database.md#game) (the locked row), plus the version columns on [`GameUser`](../database.md#gameuser), [`GameTeam`](../database.md#gameteam), [`GameMode`](../database.md#gamemode), [`TeamAnswer`](../database.md#teamanswer) and [`ChatChannel`](../database.md#chatchannel) |
-| **Tests** | [gameTransaction.test.ts](../../tests/integration/gameTransaction.test.ts), [scoreEffects.test.ts](../../tests/integration/scoreEffects.test.ts), [scoreboard.test.ts](../../tests/integration/scoreboard.test.ts), [buzzer.test.ts](../../tests/integration/buzzer.test.ts), [buzzerQueue.test.ts](../../tests/integration/buzzerQueue.test.ts), [teamRandomization.test.ts](../../tests/integration/teamRandomization.test.ts), [gameKit.test.ts](../../tests/integration/gameKit.test.ts), [rankedAnswers.test.ts](../../tests/integration/rankedAnswers.test.ts), [sequentialQuiz.test.ts](../../tests/integration/sequentialQuiz.test.ts), [chat.test.ts](../../tests/integration/chat.test.ts), [lifecycle.test.ts](../../tests/integration/lifecycle.test.ts), [staff.test.ts](../../tests/integration/staff.test.ts) |
+| **Tests** | [gameTransaction.test.ts](../../tests/integration/gameTransaction.test.ts), [transactionConnections.test.ts](../../tests/integration/transactionConnections.test.ts), [adapter.test.ts](../../tests/unit/server/db/adapter.test.ts), [scoreEffects.test.ts](../../tests/integration/scoreEffects.test.ts), [scoreboard.test.ts](../../tests/integration/scoreboard.test.ts), [buzzer.test.ts](../../tests/integration/buzzer.test.ts), [buzzerQueue.test.ts](../../tests/integration/buzzerQueue.test.ts), [teamRandomization.test.ts](../../tests/integration/teamRandomization.test.ts), [gameKit.test.ts](../../tests/integration/gameKit.test.ts), [rankedAnswers.test.ts](../../tests/integration/rankedAnswers.test.ts), [sequentialQuiz.test.ts](../../tests/integration/sequentialQuiz.test.ts), [chat.test.ts](../../tests/integration/chat.test.ts), [lifecycle.test.ts](../../tests/integration/lifecycle.test.ts), [staff.test.ts](../../tests/integration/staff.test.ts) |
 | **Related docs** | [api-layer.md](./api-layer.md), [scores-and-scoreboard.md](./scores-and-scoreboard.md), [buzzer.md](./buzzer.md), [chat.md](./chat.md), [game-kit.md](./game-kit.md), [roster-and-teams.md](./roster-and-teams.md), [game-lifecycle.md](./game-lifecycle.md), [live-updates.md](./live-updates.md), [load scaling](../load-scaling.md), [testing](../testing.md) |
 
 ## Overview
@@ -48,11 +48,29 @@ flowchart TD
   Back --> Emit["emitUpdatedGameState"]
 ```
 
-`src/server/db/` contains three small modules:
+`src/server/db/` contains four small modules:
 
-- [index.ts](../../src/server/db/index.ts) creates the one Prisma client (`db`): `new PrismaClient` logging `query`, `error` and `warn` in development and only `error` otherwise, stored on `globalThis.prisma` outside production so hot reloads reuse it. The connection string is `DATABASE_URL`; the pool is Prisma's default unless `connection_limit` is added to it ([load scaling](../load-scaling.md) measured that a larger pool made contention worse).
+- [index.ts](../../src/server/db/index.ts) creates the one Prisma client (`db`) from the generated client in `src/generated/prisma` ([database.md](../database.md#how-the-code-reaches-the-database)). It logs `query`, `error` and `warn` in development and only `error` otherwise, and is stored on `globalThis.prisma` outside production so hot reloads reuse it, and with it the one connection pool. It connects with `pgAdapter(DATABASE_URL)`.
+- [adapter.ts](../../src/server/db/adapter.ts) builds that driver adapter. Prisma 7 sends its SQL through the `pg` driver's pool inside the server process, so this module keeps Prisma 6's pool behaviour and URL parameters (below).
 - [gameTransaction.ts](../../src/server/db/gameTransaction.ts) has `withGameLock`, `isBusyError`, `lockChatGate`, `GameTx` and `GameTransactionError`.
 - [common.ts](../../src/server/db/common.ts) is the read side of live updates: `getPublicGameState`, `getPrivateGameState`, `answerProgress` and `GameNotFoundError`. These are plain unlocked reads used by the live feeds and the `currentGameState` queries; they never write.
+
+### The connection pool
+
+`pgAdapterConfig` reads the `DATABASE_URL`, removes the parameters `pg` does not understand and sets the pool:
+
+| Setting | Default | `DATABASE_URL` parameter |
+| --- | --- | --- |
+| Pool size | Physical CPU cores × 2 + 1, counted as Prisma 6 counted them (`physicalCores` reads `/proc/cpuinfo`), so each host gets the pool it had before: 5 on a 4-vCPU Codespace with 2 cores, 3 where one core is visible | `connection_limit` ([load scaling](../load-scaling.md) measured that a larger pool made contention worse) |
+| Wait for a pooled connection | 10 s, then pg's error `timeout exceeded when trying to connect`. The same limit applies to opening a new connection (Prisma 6 had a separate 5 s) | `pool_timeout` in seconds; `0` waits forever |
+| Idle connections | Closed after 300 s, so the pool survives the quiet time between buzzer windows | |
+| Schema | `public` | `schema` |
+| Prepared statements | Each statement with parameters is named after its SQL (`statementName`), so PostgreSQL parses and plans it once per connection | `pgbouncer=true` turns this off, for a pooler in transaction mode |
+| TLS | `sslmode=prefer`, `require` and `verify-ca` are passed as `verify-full`, which is what `pg` does with them anyway, without its warning on every start | `sslmode` |
+
+An invalid `connection_limit` or `pool_timeout` makes `pgAdapter` throw an error naming the parameter when `db` is first imported, so no query runs with a pool nobody asked for.
+
+Every pooled connection is a `SerialClient`, which runs one query at a time. Inside an interactive transaction Prisma 7 sometimes sends a query while the transaction's connection is still busy with another: the relations of an `include`, a `findUnique` beside other `tx` calls in one `Promise.all` (several services do this), and the `ROLLBACK` of a transaction that timed out ([prisma/orm#31409](https://github.com/prisma/orm/issues/31409)). `pg` 8 queues such a query itself but warns that `pg` 9 will refuse it; `SerialClient` queues it first, in the same order, so results are unchanged and nothing is logged. [transactionConnections.test.ts](../../tests/integration/transactionConnections.test.ts) checks that no connection ever has two queries in flight.
 
 ## `withGameLock`
 
@@ -74,6 +92,8 @@ withGameLock(gameId, work, { client, maxWait, timeout, lockTimeoutMs, lockFirst 
 | Anything else | Rethrown; the transaction rolls back |
 
 `isBusyError` is true for PostgreSQL codes `40001` (serialization failure), `40P01` (deadlock) and `55P03` (lock timeout), read from the Prisma error's `meta.code` or the message, for Prisma `P2034` (treated as `40001`), and for Prisma `P2028` (a transaction that could not start within `maxWait`, usually an exhausted pool). All of these mean nothing was saved.
+
+A transaction's `maxWait` must stay below the pool's wait (10 s). Then a transaction that can't get a connection fails first with `P2028`, which is busy, rather than with the pool's own `timeout exceeded when trying to connect`, which isn't. Every transaction in the app uses Prisma's default `maxWait` of 2 s, or 5 s in `withGameLock`. A single query outside a transaction that waits out the pool gets the pool's error and becomes an internal error, as Prisma 6's `P2024` did.
 
 `lockFirst: false` skips the lock statement for a caller whose first statement takes the row lock itself. The only user is first-buzz (`claimFirstBuzz`), which starts with a conditional `UPDATE "Game" SET "isBuzzerListening" = false WHERE ... AND "isBuzzerListening" ... RETURNING`. The first buzz closes the window and holds the lock for a few milliseconds; each concurrent buzz waits on that row, re-evaluates the `WHERE` after the first commits, matches nothing and answers straight away. Within one process, `claimsInFlight` additionally lets only one claim per game open a transaction, so a room full of waiting buzzes does not hold the connection pool (see [buzzer.md](./buzzer.md)).
 
@@ -302,7 +322,8 @@ sequenceDiagram
 - New write path on a game: run it in `withGameLock`, put the receipt check and version check before the writes, return domain errors before writing, and add a concurrent-retry test beside the existing ones in [tests/integration](../../tests/integration/).
 - New retryable operation: choose a receipt (`GameOperation` with a stable `action` and payload hash) or a feature-specific unique key; decide what a different actor or payload means (`requestIdReused`), and document it in the tables above.
 - New optimistic version: add the column in `prisma/schema.prisma` and a migration ([database.md](../database.md)), check it inside the lock, add the error to the service type and to `baseError` in [errors.ts](../../src/server/api/errors.ts) ([api-layer.md](./api-layer.md)).
-- Changing a timeout or the lock mode: update the table above, [load scaling](../load-scaling.md) if the measured behaviour changes, and `tests/integration/gameTransaction.test.ts`.
+- Changing a timeout or the lock mode: update the table above, [load scaling](../load-scaling.md) if the measured behaviour changes, and `tests/integration/gameTransaction.test.ts`. Keep every `maxWait` below the pool's wait so an exhausted pool still reads as `busy`.
+- Changing the pool, the driver adapter or a `DATABASE_URL` parameter ([adapter.ts](../../src/server/db/adapter.ts)): update [the connection pool](#the-connection-pool), its unit tests in [adapter.test.ts](../../tests/unit/server/db/adapter.test.ts), and rerun [transactionConnections.test.ts](../../tests/integration/transactionConnections.test.ts) and a [load run](../operations.md#load-runner) before and after.
 - New unlocked write: justify it in the table above, and check it cannot race another writer of the same row.
 - New `isBusyError` case or a retry policy: update the `busy` mapping and Help text ([help-system.md](./help-system.md)).
 - Emit changes: keep the call in the router after the service returns, never inside `work`.

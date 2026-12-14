@@ -2,7 +2,7 @@
  * T05: buzzer arbitration. PR01 characterized it; PR04 made the winner a
  * durable claim recorded in the same transaction that closes the window.
  */
-import { BuzzerState } from "@prisma/client";
+import { BuzzerState } from "@/generated/prisma/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { createGame, db, joinAsGuest } from "../support/integration";

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { PlayerGrouping, User } from "@prisma/client";
+import type { PlayerGrouping, User } from "@/generated/prisma/client";
 import type { Session } from "next-auth";
 import { vi } from "vitest";
 

@@ -5,7 +5,7 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { GameStatus } from "@prisma/client";
+import { GameStatus } from "@/generated/prisma/client";
 import { describe, expect, it } from "vitest";
 
 import { setCaptain } from "@/server/roster/captains";

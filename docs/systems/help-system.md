@@ -166,7 +166,7 @@ chatLimits.ts    CHAT_LIMITS
 
 ## Rules and invariants
 
-- Help code under `src/help`, `src/app/help`, `HelpMarkdown`, `FactPanels`, `HelpSearch`, `gameRules.ts`, `displayName.ts` and `scoreMath.ts` must not import `@/server/db`, `@/server/auth`, `@/trpc/server`, `@/trpc/react`, `next/headers` or `@prisma/client` (a test reads each file's source for those strings).
+- Help code under `src/help`, `src/app/help`, `HelpMarkdown`, `FactPanels`, `HelpSearch`, `gameRules.ts`, `displayName.ts` and `scoreMath.ts` must not import `@/server/db`, `@/server/auth`, `@/trpc/server`, `@/trpc/react`, `next/headers`, `@prisma/client` or anything under `@/generated/prisma` (a test reads each file's source for those strings).
 - `helpHref(id, anchor)` types `id` as `HelpArticleId`, so a missing article fails the type check; a missing anchor fails `help.test.ts`.
 - A limit is written once, in code. Don't type it into an article or a component.
 - Help renders trusted repository Markdown. It is not an input for user-written text.

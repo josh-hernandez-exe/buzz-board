@@ -1,5 +1,5 @@
 import { setCaptain } from "@/server/roster/captains";
-import { PlayerGrouping } from "@prisma/client";
+import { PlayerGrouping } from "@/generated/prisma/client";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 

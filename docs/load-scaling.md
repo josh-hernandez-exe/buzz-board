@@ -5,7 +5,7 @@ How Buzz Board behaves as one game grows from 10 to 100 to 1,000 players, measur
 - **Server:** one production build (`next start`) on Node, with PostgreSQL and Redis in Docker.
 - **Load generator:** the [load runner](./operations.md#load-runner), a single Bun process on the same machine.
 
-Every number below shares those 4 vCPUs between the server, the database and the generator, so read them for their shape, not as a promise for other hardware. Raw reports are written to `load-results/` (git-ignored). Compare any of them with:
+Every number below shares those 4 vCPUs between the server, the database and the generator, so read them for their shape, not as a promise for other hardware. Everything except [Prisma 7](#prisma-7) was measured with Prisma 6. Raw reports are written to `load-results/` (git-ignored). Compare any of them with:
 
 ```bash
 bun scripts/load/compare.ts load-results/<dir>/*.json
@@ -62,6 +62,47 @@ The errors at 1,000 are refusals ("the game is busy" or a transaction timeout), 
 
 After upgrading to Next.js 16.4, Auth.js beta.32, Prisma 6.19, tRPC 11.22 and zod 4, 10 and 100 users were measured again on the same machine with no regression: at 100 users buzz ack p50 / p95 was 168 / 257 ms, chat delivery 302 / 562 ms and server CPU 6.9 ms per request, with no errors.
 
+## Prisma 7
+
+Prisma 7 has no query engine. Prisma 6 handed each query to a Rust engine that wrote the SQL, talked to PostgreSQL and decoded the rows on threads of its own. Prisma 7 does that work in JavaScript on the server's main thread, through the `pg` driver ([how the code reaches the database](./database.md#how-the-code-reaches-the-database)).
+
+It was measured in December 2026 with `scale-100` on another 4-vCPU Codespace (AMD EPYC 7763: 2 physical cores with 2 threads each, 16 GB):
+- **Versions:** Prisma 6.19.3 against Prisma 7.10.1 on the same commit, run back to back.
+- **Pool:** the same size for both versions.
+- **Smaller hosts:** pinning the server with `--server-cpus 2-3` (both threads of one core) and `--server-cpus 1` stands in for 2-vCPU and 1-vCPU functions.
+
+Prisma 6 → Prisma 7, one server; at 1 vCPU, Prisma 7 ran twice:
+
+| | 4 vCPUs | 2 vCPUs (one core) | 1 vCPU |
+| --- | --- | --- | --- |
+| Pool, both versions | 5 | 5 | 3 |
+| Buzz ack p50 / p95 ms | 244 / 647 → 424 / 1,002 | 271 / 519 → 446 / 979 | 445 / 1,179 → 455 / 776 and 487 / 1,018 |
+| Chat send ack p50 / p95 ms | 17 / 385 → 72 / 595 | 27 / 422 → 74 / 614 | 93 / 736 → 45 / 515 and 92 / 719 |
+| Chat delivery p50 / p95 ms | 365 / 844 → 582 / 1,309 | 436 / 939 → 600 / 1,265 | 627 / 1,555 → 576 / 1,245 and 673 / 1,458 |
+| Probe in own process p50 / p95 ms | 9 / 107 → 32 / 331 | 8 / 129 → 53 / 351 | 45 / 218 → 33 / 356 and 76 / 421 |
+| Server main thread (cores) avg / peak | 0.41 / 0.55 → 0.58 / 0.92 | 0.40 / 0.58 → 0.61 / 0.84 | 0.32 / 0.48 → 0.51 / 0.70 and 0.58 / 0.83 |
+| Server CPU ms / request | 7.8 → 5.9 | 7.4 → 5.7 | 6.0 → 5.3 and 5.4 |
+| Server RSS peak | 588 → 835 MB | 583 → 799 MB | 571 → 777 and 784 MB |
+| Errors and data invariants | none, all hold | none, all hold | none, all hold |
+
+Other runs agreed:
+- **A second 4-vCPU pair, CPU-profiled,** gave buzz ack 220 / 419 → 380 / 860 ms.
+- **Pool size isn't the cause.** That Prisma 7 run and another at 416 / 1,042 ms used a 9-connection pool, and the 5-connection run above was no faster.
+- **Prisma 6 at 1 vCPU with its own 5 connections** gave 483 / 1,522 ms.
+
+**Where the time goes.** In the 4-vCPU profiles (`--server-profile`), the main thread was busy for 101 s with Prisma 6 and 126 s with Prisma 7 over the same ~4.6-minute run:
+- Prisma's own JavaScript costs about the same in both (21 s and 22.5 s).
+- The difference is the `pg` driver's JavaScript (~8.6 s: protocol and pool) and socket writes from the main thread (20 s against 8 s). Prisma 6's engine did that work on its own threads.
+- Both versions ran 8.7 database transactions per request.
+
+What it means:
+- **Burst latency is worse wherever the server has a second CPU thread.** Writes in a game queue for the game lock, so each transaction ahead in the queue, now waiting for a busier main thread, adds to the wait. Buzz p95 is 55–90% higher at 2 and 4 vCPUs, and chat delivery p95 35–55% higher.
+- **On one vCPU it's about even.** Prisma 6's engine threads then compete with the main thread for the same CPU, and Prisma 7's lower total CPU makes up for its busier main thread. p50s are about equal and buzz p95 is equal or better, but the probe's p95 is higher.
+- **It costs less CPU at every size:** 10–24% less server CPU per request, for the same database work. Where CPU time is billed, each request costs less.
+- **It uses 200–250 MB more memory** at peak.
+- **A second vCPU barely helps one Prisma 7 server** (buzz p95 979 ms at 2 vCPUs, 776–1,018 ms at 1), because its work is on the main thread. Prisma 6 gained from it (1,179 → 519 ms).
+- **Getting the latency back** uses the levers in [What limits what](#what-limits-what): more server processes or instances, each with its own main thread, and fewer statements inside the game lock.
+
 ## What limits what
 
 ### Up to ~100 users in one game: linear
@@ -110,7 +151,7 @@ Each of these was found by measuring at 1,000 users and has a test that fails wi
 | A **new viewer** gets the latest snapshot without a reload, and nobody else is re-sent the state | Otherwise joining cost grew with the number already in the room | [gameFeed.ts](../src/server/live/gameFeed.ts) |
 | The chat **"names changed" revision** changes only when something shown in existing headers changes: a rename, a move, a removal, a team name or a staff role | It used to hash every player, so every join made every viewer re-fetch every channel | [chatLive.ts](../src/server/chat/chatLive.ts) |
 | A chat fetch carries the view the viewer holds (revision and newest message) and gets **only the new messages** when nothing else changed | Every message used to make every viewer re-fetch the newest 50 messages (~16 KB), half of all traffic at 1,000 users. Now 93–97% of fetches there are answered with only new messages. Anything else (a forged revision, a removal, pin, clear or settings change, a name change, an `ops:cleanup` erasure, a reconnect) still gets the full view, and a response older than the view already held is ignored, so a slow fetch can't bring back removed text. | [chatChannelMerge.ts](../src/utils/chatChannelMerge.ts) |
-| **First-buzz claims** for a game are coalesced in each server process: one claim runs, the others wait without a database connection and are answered from what was saved | Each buzz used to open a transaction and hold one of the ~9 pooled connections while queueing for the game lock, starving chat, scoring and joins. 60 simultaneous buzzes now take at most 3 transactions, still with exactly one winner. Queued buzzing still records every buzz. | [buzzerService.ts](../src/server/buzzer/buzzerService.ts), [buzzer.test.ts](../tests/integration/buzzer.test.ts) |
+| **First-buzz claims** for a game are coalesced in each server process: one claim runs, the others wait without a database connection and are answered from what was saved | Each buzz used to open a transaction and hold one of the few pooled connections (5 by default on a 4-vCPU host with 2 cores) while queueing for the game lock, starving chat, scoring and joins. 60 simultaneous buzzes now take at most 3 transactions, still with exactly one winner. Queued buzzing still records every buzz. | [buzzerService.ts](../src/server/buzzer/buzzerService.ts), [buzzer.test.ts](../tests/integration/buzzer.test.ts) |
 | An overloaded chat send that can't get a connection in time answers "Chat is very busy right now. Try again in a moment." | Nothing was saved, so a retry with the same request ID is safe, and it isn't reported as an internal error | [chat.test.ts](../tests/integration/chat.test.ts) |
 | The page shares **one member game-state stream** across components | Browsers have a small per-host HTTP/1.1 connection budget; a stream per component could leave none for actions such as starting the buzzer | [connections.spec.ts](../tests/spike/connections.spec.ts) |
 
@@ -122,3 +163,4 @@ Each of these was found by measuring at 1,000 users and has a test that fails wi
   - With two processes, 1,000 players with chat completes, and the **4-vCPU machine** (shared with the database and the generator) is the limit.
   - The slow times there are CPU, not design: see [CPU or architecture?](#cpu-or-architecture).
 - **Sizing a hosted deployment:** give the server at least 2 vCPUs, or run 2 small instances, then re-run `scale-100` and a soak on that host (see the [operations runbook](./operations.md#load-runner)).
+- **Prisma 7** uses 10–24% less CPU per request but adds burst latency when the server has more than one CPU thread, and is about even on one. With Prisma 7, add instances rather than vCPUs per instance: see [Prisma 7](#prisma-7).

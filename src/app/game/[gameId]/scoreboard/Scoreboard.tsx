@@ -1,6 +1,6 @@
 "use client";
 
-import { BuzzerState, PlayerGrouping } from "@prisma/client";
+import { BuzzerState, PlayerGrouping } from "@/generated/prisma/enums";
 
 import { GameSoundEffects } from "@/app/_components/client/GameSoundEffects";
 import { LiveFinalStandings } from "@/app/_components/client/FinalStandings";

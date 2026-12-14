@@ -1,4 +1,4 @@
-import type { Game, GameAdmin, GameUser } from "@prisma/client";
+import type { Game, GameAdmin, GameUser } from "@/generated/prisma/client";
 import { cookies } from "next/headers";
 
 import { db } from "@/server/db";

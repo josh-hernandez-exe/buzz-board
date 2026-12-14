@@ -13,7 +13,8 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "@/generated/prisma/client";
+import { pgAdapter } from "@/server/db/adapter";
 import { createClient } from "redis";
 
 import { hashToken } from "../../src/server/utils/tokenHash";
@@ -28,7 +29,7 @@ const PORTS = [3201, 3202] as const;
 const databaseUrl = testDatabaseUrl();
 assertDisposableDatabase(databaseUrl);
 
-const db = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+const db = new PrismaClient({ adapter: pgAdapter(databaseUrl) });
 const redis = createClient({ url: testKvUrl() });
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

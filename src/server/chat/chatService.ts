@@ -6,7 +6,7 @@ import {
   Prisma,
   type ChatChannel,
   type ChatMessage,
-} from "@prisma/client";
+} from "@/generated/prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
 import { db } from "@/server/db";

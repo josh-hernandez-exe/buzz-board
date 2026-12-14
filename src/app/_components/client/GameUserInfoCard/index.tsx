@@ -2,7 +2,7 @@
 
 import { env } from "@/env";
 
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/browser";
 
 import { Panel } from "@/app/_components/ui/page";
 

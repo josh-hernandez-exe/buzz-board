@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import { PlayerGrouping, GameStatus } from "@prisma/client";
+import { PlayerGrouping, GameStatus } from "@/generated/prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
 import { db } from "@/server/db";

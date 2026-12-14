@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useCallback } from "react";
-import { BuzzerState } from "@prisma/client";
+import { BuzzerState } from "@/generated/prisma/enums";
 
 import {
   useLiveGameState,

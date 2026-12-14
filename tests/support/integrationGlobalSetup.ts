@@ -40,21 +40,10 @@ export default async function setup() {
   }
 
   try {
-    execFileSync(
-      "bunx",
-      [
-        "prisma",
-        "migrate",
-        "reset",
-        "--force",
-        "--skip-seed",
-        "--skip-generate",
-      ],
-      {
-        env: { ...process.env, DATABASE_URL: databaseUrl },
-        stdio: "pipe",
-      },
-    );
+    execFileSync("bunx", ["prisma", "migrate", "reset", "--force"], {
+      env: { ...process.env, DATABASE_URL: databaseUrl },
+      stdio: "pipe",
+    });
   } catch (error) {
     // Only an unreachable server means the services are down; anything else
     // (for example a failing migration) is reported with Prisma's output.

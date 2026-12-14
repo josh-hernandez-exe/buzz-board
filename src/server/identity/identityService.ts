@@ -1,4 +1,8 @@
-import { PlayerGrouping, InvitePurpose, type GameUser } from "@prisma/client";
+import {
+  PlayerGrouping,
+  InvitePurpose,
+  type GameUser,
+} from "@/generated/prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
 import { db } from "@/server/db";

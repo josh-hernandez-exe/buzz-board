@@ -1,4 +1,4 @@
-import type { GameUser, User } from "@prisma/client";
+import type { GameUser, User } from "@/generated/prisma/browser";
 
 import type { ColumnDef } from "@tanstack/react-table";
 

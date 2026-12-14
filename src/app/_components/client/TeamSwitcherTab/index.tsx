@@ -1,7 +1,7 @@
 "use client";
 
-import { PlayerGrouping } from "@prisma/client";
-import type { Game, GameTeam } from "@prisma/client";
+import { PlayerGrouping } from "@/generated/prisma/enums";
+import type { Game, GameTeam } from "@/generated/prisma/browser";
 
 import { GameTeamSelection } from "@/app/_components/client/GameTeamSelection";
 

@@ -2,7 +2,7 @@
  * T07 (PR09): chat storage, privacy, moderation, guards and retention,
  * through the real routers against PostgreSQL and Redis.
  */
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { mergeChannelView, sinceFor } from "@/utils/chatChannelMerge";
 import { randomUUID } from "node:crypto";
 

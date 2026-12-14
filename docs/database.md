@@ -9,6 +9,7 @@ Related: [subsystem documents](./systems/README.md) (how each part of the code u
 ## Contents
 
 - [Where data lives](#where-data-lives)
+- [How the code reaches the database](#how-the-code-reaches-the-database)
 - [Relationships](#relationships)
 - [Conventions](#conventions)
 - [Tables](#tables)
@@ -68,6 +69,26 @@ flowchart LR
   Game --> Talk
   Game --> Modes
 ```
+
+## How the code reaches the database
+
+```mermaid
+flowchart LR
+  Schema["prisma/schema.prisma"] -->|"bun db:generate (also on install)"| Gen["src/generated/prisma (git-ignored)"]
+  Gen --> Db["db in src/server/db/index.ts"]
+  Db -->|"pgAdapter(DATABASE_URL)"| Pool["pg pool, in the server process"]
+  Pool --> PG[("PostgreSQL")]
+  Config["prisma.config.ts"] -->|"DATABASE_URL"| CLI["prisma CLI: migrate, studio"]
+  CLI --> PG
+```
+
+- **Prisma 7, pinned.** `prisma`, `@prisma/client` and `@prisma/adapter-pg` are pinned to the same exact version in [package.json](../package.json). Upgrade them together, then rerun the unit and integration tests and a [load run](./operations.md#load-runner): the [game transactions](./systems/game-transactions.md#the-connection-pool) checklist lists what depends on them. [prisma.config.ts](../prisma.config.ts) hides the CLI's "update available" notice.
+- **Generated client.** The `prisma-client` generator writes TypeScript to `src/generated/prisma`. The folder is git-ignored and rewritten by `bun db:generate`. `bun install`, `bun db:migrate` and `bun db:push` run it too, through `postinstall` and `post*` scripts in [package.json](../package.json), because Prisma 7's `migrate dev` and `db push` no longer generate the client. ESLint and Prettier skip the folder.
+  - Server code imports `@/generated/prisma/client` (`PrismaClient`, `Prisma`, model types).
+  - Code that can reach the browser imports `@/generated/prisma/enums` for enum values and `@/generated/prisma/browser` for model types: the full client pulls in Node-only code.
+- **No engine.** Prisma 7 has no query engine binary or process: it turns each query into SQL inside the server process and runs it on the `pg` driver's connection pool. The pool's size and timeouts, and the `DATABASE_URL` parameters it reads (`connection_limit`, `pool_timeout`, `schema`, `pgbouncer`, `sslmode`), are in [game transactions](./systems/game-transactions.md#the-connection-pool). [Load scaling](./load-scaling.md#prisma-7) has the measured effect on CPU and latency.
+- **The CLI's settings** are in [prisma.config.ts](../prisma.config.ts): the schema and migrations paths, `DATABASE_URL`, and an optional `SHADOW_DATABASE_URL` for `migrate dev`. It reads `.env` itself as Prisma 6 did, expanding `${VAR}` references; variables already set in the environment (CI, `bun --env-file=...`) win. It reads only `.env`, never `.env.local` or `.env.production`, so production migrations still need `bun --env-file=.env.production`. The schema's `datasource` names only the provider.
+- **Raw SQL.** A `$queryRaw` result can't contain a `void` column (Prisma 7 refuses to decode it), so statements run only for their effect, such as `SELECT pg_advisory_xact_lock(...)` or `set_config`, use `$executeRaw`.
 
 ## Relationships
 

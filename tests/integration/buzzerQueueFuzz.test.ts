@@ -4,7 +4,7 @@
  * buzz, and the queue's rules are checked after every step. A failure
  * prints the seed and the steps so far.
  */
-import type { BuzzQueueStatus } from "@prisma/client";
+import type { BuzzQueueStatus } from "@/generated/prisma/client";
 import { describe, expect, it } from "vitest";
 
 import { createGame, db, joinAsGuest } from "../support/integration";

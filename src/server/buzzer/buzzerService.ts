@@ -6,7 +6,7 @@ import {
   GameStatus,
   Prisma,
   type PrismaClient,
-} from "@prisma/client";
+} from "@/generated/prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
 import { db as defaultDb } from "@/server/db";

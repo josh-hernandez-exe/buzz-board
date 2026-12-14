@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { BuzzerMode, PlayerGrouping } from "@prisma/client";
+import { BuzzerMode, PlayerGrouping } from "@/generated/prisma/enums";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/app/_components/ui/button";

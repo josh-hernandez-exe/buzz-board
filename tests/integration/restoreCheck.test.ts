@@ -3,7 +3,8 @@
  * it covers every schema, not only `public`, never passes having compared
  * nothing, and doesn't depend on the server's locale or session defaults.
  */
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient } from "@/generated/prisma/client";
+import { pgAdapter } from "@/server/db/adapter";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -46,7 +47,7 @@ async function scratchDatabase(
   const url = new URL(testDatabaseUrl());
   url.pathname = `/${name}`;
   const scratch = new PrismaClient({
-    datasources: { db: { url: url.toString() } },
+    adapter: pgAdapter(url.toString()),
   });
   try {
     await scratch.$executeRawUnsafe(

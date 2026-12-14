@@ -2,7 +2,7 @@
  * Queued buzzing and buzzer history (docs/game-flow/buzzer-queue-and-history.md),
  * through the real routers against PostgreSQL.
  */
-import { BuzzerState } from "@prisma/client";
+import { BuzzerState } from "@/generated/prisma/client";
 import { describe, expect, it } from "vitest";
 
 import { createGame, db, joinAsGuest } from "../support/integration";

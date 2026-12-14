@@ -115,7 +115,7 @@ Details: [devLoginGate.ts](./src/server/auth/devLoginGate.ts). Automated tests s
 
 ### Getting Started
 1. Clone the repository.
-2. Install dependencies with `bun install`
+2. Install dependencies with `bun install`. This also generates the Prisma client into `src/generated/prisma` (git-ignored). `bun db:migrate` and `bun db:push` regenerate it; after editing `prisma/schema.prisma` without them, run `bun db:generate`.
 3. Create an `.env` file based on `.env.example` and configure your environment variables.
    - Set up authentication credentials for providers like Google and Discord. Refer to the [NextAuth.js documentation](https://next-auth.js.org/getting-started/introduction) for details.
    - Add the required URLs to the whitelist in your authentication provider settings. Refer to the [Auth Docs](https://next-auth.js.org/getting-started/introduction) for more information.

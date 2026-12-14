@@ -1,4 +1,4 @@
-import type { Game } from "@prisma/client";
+import type { Game } from "@/generated/prisma/client";
 import { TRPCError } from "@trpc/server";
 import { err, ok, type Result } from "neverthrow";
 

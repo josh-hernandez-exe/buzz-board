@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { BuzzerState, type GameTeam } from "@prisma/client";
+import { BuzzerState } from "@/generated/prisma/enums";
+import type { GameTeam } from "@/generated/prisma/browser";
 
 import {
   type RowSelectionState,

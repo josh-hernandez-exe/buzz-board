@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { JoinQrCode, joinUrl } from "@/app/_components/client/JoinQrCode";
 
-import { PlayerGrouping, GameStatus, TeamAssignment } from "@prisma/client";
+import {
+  PlayerGrouping,
+  GameStatus,
+  TeamAssignment,
+} from "@/generated/prisma/enums";
 import { useRouter } from "next/navigation";
 
 import { Panel } from "@/app/_components/ui/page";

@@ -24,7 +24,7 @@ import {
   TeamAssignment,
   type Game,
   type GameUser,
-} from "@prisma/client";
+} from "@/generated/prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
 import { checkCredential } from "@/server/auth/gameCredential";

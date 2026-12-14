@@ -1,4 +1,4 @@
-import { GameStatus } from "@prisma/client";
+import { GameStatus } from "@/generated/prisma/client";
 
 import { db } from "@/server/db";
 

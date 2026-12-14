@@ -1,4 +1,5 @@
-import { type GameTeam, BuzzerState } from "@prisma/client";
+import { BuzzerState } from "@/generated/prisma/enums";
+import type { GameTeam } from "@/generated/prisma/browser";
 
 import type { ColumnDef } from "@tanstack/react-table";
 

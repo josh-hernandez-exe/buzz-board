@@ -3,7 +3,7 @@ import {
   StaffRole,
   type GameAdmin,
   type GameInvite,
-} from "@prisma/client";
+} from "@/generated/prisma/client";
 import { err, ok, type Result } from "neverthrow";
 
 import { db } from "@/server/db";

@@ -1,4 +1,4 @@
-import type { Game, GameUser } from "@prisma/client";
+import type { Game, GameUser } from "@/generated/prisma/client";
 
 import { db } from "@/server/db";
 import { hashToken } from "@/server/utils/tokenHash";

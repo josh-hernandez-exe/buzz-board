@@ -1,7 +1,7 @@
 import { gridRulesSchema } from "@/utils/categoryGrid/content";
 import { rulesSchema } from "@/utils/rankedAnswers/content";
 import { TRPCError } from "@trpc/server";
-import { BuzzerMode, PlayerGrouping } from "@prisma/client";
+import { BuzzerMode, PlayerGrouping } from "@/generated/prisma/client";
 import { z } from "zod";
 
 import { toTRPCError } from "@/server/api/errors";

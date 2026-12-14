@@ -1,7 +1,11 @@
 import { setCaptain, setCaptainsOnly } from "@/server/roster/captains";
 import { randomUUID } from "node:crypto";
 
-import { BuzzerMode, PlayerGrouping, TeamAssignment } from "@prisma/client";
+import {
+  BuzzerMode,
+  PlayerGrouping,
+  TeamAssignment,
+} from "@/generated/prisma/client";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 

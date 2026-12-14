@@ -1,7 +1,12 @@
-import type { BuzzQueueStatus } from "@prisma/client";
+import type {
+  BuzzQueueStatus,
+  Prisma,
+  Game,
+  GameTeam,
+  GameUser,
+  User,
+} from "@/generated/prisma/browser";
 import type { PublicGameModeView } from "@/utils/modes";
-import type { Prisma } from "@prisma/client";
-import type { Game, GameTeam, GameUser, User } from "@prisma/client";
 
 export type GameSettings = {
   freezeTeams?: boolean;

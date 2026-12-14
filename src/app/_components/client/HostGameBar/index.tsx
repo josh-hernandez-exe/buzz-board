@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { GameStatus } from "@prisma/client";
+import { GameStatus } from "@/generated/prisma/enums";
 
 import { joinUrl } from "@/app/_components/client/JoinQrCode";
 import { useLiveGameState } from "@/app/_components/client/LiveGameState";
