@@ -88,6 +88,9 @@ const historyInput = z
   .object({ requestId: requestIdSchema })
   .optional()
   .or(z.undefined());
+const windowInput = z
+  .object({ expectedWindow: z.number().int().nonnegative().optional() })
+  .optional();
 
 function normalizeScoreChange(input: z.infer<typeof scoreChangeInput>) {
   if ("changes" in input && typeof input.requestId === "string") {
@@ -222,18 +225,22 @@ export const gameAdminRouter = createTRPCRouter({
 
       await emitUpdatedGameState({ gameId });
     }),
-  startBuzzer: protectedGameAdminProcedure.mutation(async ({ ctx }) =>
-    gameControl(ctx.gameSession.id, openBuzzer),
-  ),
-  pauseBuzzer: protectedGameAdminProcedure.mutation(async ({ ctx }) =>
-    gameControl(ctx.gameSession.id, pauseBuzzer),
-  ),
+  startBuzzer: protectedGameAdminProcedure
+    .input(windowInput)
+    .mutation(({ ctx, input }) =>
+      gameControl(ctx.gameSession.id, (id) =>
+        openBuzzer(id, input?.expectedWindow),
+      ),
+    ),
+  pauseBuzzer: protectedGameAdminProcedure
+    .input(windowInput)
+    .mutation(({ ctx, input }) =>
+      gameControl(ctx.gameSession.id, (id) =>
+        pauseBuzzer(id, input?.expectedWindow),
+      ),
+    ),
   resetBuzzer: protectedGameAdminProcedure
-    .input(
-      z
-        .object({ expectedWindow: z.number().int().nonnegative().optional() })
-        .optional(),
-    )
+    .input(windowInput)
     .mutation(({ ctx, input }) =>
       gameControl(ctx.gameSession.id, (gameId) =>
         resetBuzzer(gameId, input?.expectedWindow),

@@ -55,7 +55,7 @@ async function room(
 
 describe("Ranked Answers phone arbitration", () => {
   it.each(["first", "queue"] as const)(
-    "%s: a delayed reset cannot discard a newer claim",
+    "%s: delayed open, close and reset controls cannot affect a newer claim",
     async (mode) => {
       const { players, act, ra, buzzer, live } = await room(
         "buzzRotation",
@@ -69,6 +69,12 @@ describe("Ranked Answers phone arbitration", () => {
       await b.buzz();
       const current = await live();
       const before = await ra.hostView();
+      await expect(
+        buzzer.startBuzzer({ expectedWindow: oldWindow }),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      await expect(
+        buzzer.pauseBuzzer({ expectedWindow: oldWindow }),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
       await expect(
         buzzer.resetBuzzer({ expectedWindow: oldWindow }),
       ).rejects.toMatchObject({ code: "CONFLICT" });

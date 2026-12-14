@@ -60,6 +60,10 @@ export function GameAdminInfo({
   );
   const { data } = useLiveGameState();
   const state = data ?? initialGameState;
+  const rankedPlay =
+    state.mode?.kind === "rankedAnswers" && state.mode.status === "running";
+  if (rankedPlay && Object.values(MODE_TAB).includes(activeTab))
+    setActiveTab("play");
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -68,36 +72,50 @@ export function GameAdminInfo({
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="flex h-auto w-full flex-wrap justify-start">
           {runsGame && <TabsTrigger value="play">Play</TabsTrigger>}
-          {showRanked && (
+          {showRanked && !rankedPlay && (
             <TabsTrigger value="ranked-answers">Ranked Answers</TabsTrigger>
           )}
-          {showGrid && (
+          {showGrid && !rankedPlay && (
             <TabsTrigger value="category-grid">Category Grid</TabsTrigger>
           )}
-          {showQuiz && <TabsTrigger value="quiz">Quiz</TabsTrigger>}
+          {showQuiz && !rankedPlay && (
+            <TabsTrigger value="quiz">Quiz</TabsTrigger>
+          )}
           <TabsTrigger value="players">Players</TabsTrigger>
           <TabsTrigger value="chat">Chat</TabsTrigger>
           <TabsTrigger value="room">Room</TabsTrigger>
         </TabsList>
         {runsGame && (
           <TabsContent value="play">
-            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              <BuzzerPanel />
-              <ScoresPanel />
-            </div>
+            {rankedPlay ? (
+              <>
+                <RankedAnswersPanel gameId={state.game.id} />
+                <details className="mt-4">
+                  <summary className="cursor-pointer font-semibold">
+                    Manual score tools
+                  </summary>
+                  <ScoresPanel />
+                </details>
+              </>
+            ) : (
+              <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <BuzzerPanel />
+                <ScoresPanel />
+              </div>
+            )}
           </TabsContent>
         )}
-        {showRanked && (
+        {showRanked && !rankedPlay && (
           <TabsContent value="ranked-answers">
             <RankedAnswersPanel gameId={initialGameState.game.id} />
           </TabsContent>
         )}
-        {showGrid && (
+        {showGrid && !rankedPlay && (
           <TabsContent value="category-grid">
             <CategoryGridPanel gameId={initialGameState.game.id} />
           </TabsContent>
         )}
-        {showQuiz && (
+        {showQuiz && !rankedPlay && (
           <TabsContent value="quiz">
             <SequentialQuizPanel gameId={initialGameState.game.id} />
           </TabsContent>

@@ -59,7 +59,7 @@ Under **Fine-tune the rules**, only the rules that matter for your style are sho
 
 ## Running a board
 
-Choose **Show this board** to put the next board on every screen. Then follow the buttons on the host desk; they change with each step:
+Starting Ranked Answers takes you from setup to **Play**. Choose **Show this board** to put it on every screen. In fixed turns and buzz races, pick the actual speaker if required, then tap a hidden row **on the board** to reveal and score it once. The current turn is beside the board on a wide screen and above it on a phone. You don't need a separate buzzer tab. **Close buzzer** stops listening without judging anyone; **Buzz tools → Reset buzz — no guess** discards a claim. Use **More board actions** for early closure, void or handoff. Other board styles keep their own phase controls:
 
 - **Face-off:** pick who buzzed first (Buzzer style) and what each team said, then **Record face-off**. If nobody finds an answer, record it and run the face-off again.
 - **Playing:** press the answer the team gave, or **Strike**.
@@ -83,7 +83,7 @@ Players see the board above their buzzer, and the audience display shows it in l
 
 Two hosts can run a board together. If you both press something at the same moment, only the first counts, and the other screen updates so you can check before trying again.
 
-You can also change scores by hand on the **Play** tab at any time. The scoreboard's **Undo score** only reaches changes made since Ranked Answers last changed the scores, so it can never take points away from the board. Use **Undo last action** for those.
+You can also change scores by hand under **Manual score tools** on **Play**. Its **Undo score** only reaches changes made since Ranked Answers last changed the scores, so it can never take points away from the board. Use **Undo last action** for those.
 
 ## How do I go back to the buzzer?
 

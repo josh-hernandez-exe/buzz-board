@@ -371,8 +371,11 @@ async function hostAction(
  * late buzzes join the back of the queue. Opening in the lobby starts the
  * game.
  */
-export function openBuzzer(gameId: string) {
+export function openBuzzer(gameId: string, expectedWindow?: number) {
   return hostAction(gameId, async (tx, game, rankedTeams) => {
+    if (expectedWindow !== undefined && expectedWindow !== game.buzzerWindow) {
+      return err({ kind: "buzzWindowChanged" as const });
+    }
     if (game.status === GameStatus.finished) {
       return err({ kind: "gameFinished" as const });
     }
@@ -423,8 +426,11 @@ export function openBuzzer(gameId: string) {
 }
 
 /** Stops new buzzes. In queue mode the queue stays to work through. */
-export function pauseBuzzer(gameId: string) {
+export function pauseBuzzer(gameId: string, expectedWindow?: number) {
   return hostAction(gameId, async (tx, game) => {
+    if (expectedWindow !== undefined && expectedWindow !== game.buzzerWindow) {
+      return err({ kind: "buzzWindowChanged" as const });
+    }
     if (!game.isBuzzerListening) return ok(null);
     await tx.game.update({
       where: { id: gameId },
@@ -437,10 +443,13 @@ export function pauseBuzzer(gameId: string) {
 /** Next question: clears every team's state and the queue, buzzer closed. */
 export function resetBuzzer(gameId: string, expectedWindow?: number) {
   return hostAction(gameId, async (tx, game, rankedTeams) => {
+    if (
+      (rankedTeams !== null || expectedWindow !== undefined) &&
+      expectedWindow !== game.buzzerWindow
+    ) {
+      return err({ kind: "buzzWindowChanged" as const });
+    }
     if (rankedTeams !== null) {
-      if (expectedWindow !== game.buzzerWindow) {
-        return err({ kind: "buzzWindowChanged" as const });
-      }
       await replaceRankedWindow(tx, gameId, rankedTeams, false);
       return ok({ label: "Reset Ranked Answers buzzer" });
     }

@@ -151,13 +151,13 @@ How the hook is used:
 
 | Tab | Shown when | Panels |
 | --- | --- | --- |
-| Play | Role has `runGame` | `BuzzerPanel` and `ScoresPanel`, side by side from 1024 px |
-| Ranked Answers, Category Grid, or Quiz | Role has `runGame` and the game has no mode or that mode kind | `RankedAnswersPanel`, `CategoryGridPanel`, `SequentialQuizPanel` |
+| Play | Role has `runGame` | While Ranked Answers runs: board, live turn and compact team scores, with manual scores under a disclosure. Otherwise `BuzzerPanel` and `ScoresPanel`. |
+| Ranked Answers, Category Grid, or Quiz | Role has `runGame` and the game has no mode or that mode kind; hidden during live Ranked play | `RankedAnswersPanel`, `CategoryGridPanel`, `SequentialQuizPanel` |
 | Players | Always | `RosterPanel` |
 | Chat | Always | `ChatPanel as="staff"` |
 | Room | Always | `HostRoomPanel`, `HelpersPanel`, `GameBasicInfoCard` (QR and code hidden) |
 
-The opening tab is the mode tab when a mode exists and has not ended, otherwise Play; a moderator (no `runGame`) starts on Players.
+The opening tab is Play for live Ranked Answers and basic games, otherwise the unfinished mode's tab. A moderator (no `runGame`) starts on Players. A host in Ranked setup moves to Play when it starts; someone using Chat or Players stays there. Only staff get actionable hidden rows; players and the audience share the read-only board.
 
 Procedures called by each panel (`gameAdmin.*` unless stated; all through the browser client in [react.tsx](../../src/trpc/react.tsx)):
 

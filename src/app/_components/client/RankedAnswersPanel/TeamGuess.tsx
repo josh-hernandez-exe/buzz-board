@@ -4,6 +4,9 @@ import { useState, type ReactNode } from "react";
 
 import { useLiveGameState } from "@/app/_components/client/LiveGameState";
 import { Button } from "@/app/_components/ui/button";
+import { HotkeyHint } from "@/app/_components/client/HotkeyHint";
+import type { HostRowAction } from "@/app/_components/client/RankedAnswersBoard";
+import { useHotkeys } from "@/utils/useHotkeys";
 import type { BoardState } from "@/utils/rankedAnswers/engine";
 
 /** Repeating a speaker by override starts a fresh rotation among the willing players. */
@@ -18,6 +21,26 @@ function usedThisRotation(history: string[], members: Set<string>) {
   return used;
 }
 
+export function TurnDesk({
+  board,
+  children,
+}: {
+  board: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <section
+        aria-label="Current turn"
+        className="bg-surface-sunken flex min-w-0 flex-col gap-3 rounded-lg p-3 lg:col-start-2 lg:row-start-1"
+      >
+        {children}
+      </section>
+      <div className="min-w-0 lg:col-start-1 lg:row-start-1">{board}</div>
+    </div>
+  );
+}
+
 export function TeamGuess({
   team,
   board,
@@ -27,7 +50,10 @@ export function TeamGuess({
   shown,
   onJudge,
   onPass,
-  renderAnswers,
+  renderBoard,
+  hidden,
+  wrongLabel,
+  children,
 }: {
   team: string;
   board: BoardState;
@@ -37,10 +63,10 @@ export function TeamGuess({
   shown: { id: string; text: string }[];
   onJudge: (id: string | null, speakerId?: string) => void;
   onPass: () => void;
-  renderAnswers: (
-    judge: (id: string | null) => void,
-    disabled: boolean,
-  ) => ReactNode;
+  renderBoard: (action?: HostRowAction) => ReactNode;
+  hidden: { id: string; rank: number }[];
+  wrongLabel: string;
+  children: ReactNode;
 }) {
   const live = useLiveGameState().data;
   const floor = live?.gameTeams.find((t) => t.id === team);
@@ -62,8 +88,28 @@ export function TeamGuess({
   const current = eligible.some((p) => p.id === selected) ? selected : "";
   const needsSpeaker = rotate && !override && !current;
   const judge = (id: string | null) => onJudge(id, current || undefined);
+  const blocked = disabled || needsSpeaker;
+  const shortcuts = useHotkeys(
+    {
+      ...Object.fromEntries(
+        hidden.map((a) => [String(a.rank % 10), () => judge(a.id)]),
+      ),
+      x: () => judge(null),
+    },
+    !blocked,
+  );
   return (
-    <div className="flex flex-col gap-3">
+    <TurnDesk
+      board={renderBoard({
+        pick: (rank) => {
+          const answer = hidden.find((a) => a.rank === rank);
+          if (answer) judge(answer.id);
+        },
+        disabled: blocked,
+        shortcuts,
+      })}
+    >
+      {children}
       <fieldset className="border-border flex flex-col gap-2 rounded-lg border p-3 text-sm">
         <legend className="px-1 font-semibold">
           On the floor: {floor?.name ?? "Team"}
@@ -127,7 +173,23 @@ export function TeamGuess({
           </label>
         )}
       </fieldset>
-      {renderAnswers(judge, disabled || needsSpeaker)}
+      <p className="text-sm">
+        {needsSpeaker
+          ? "Choose the speaker, then tap their answer on the board."
+          : "Tap a hidden row on the board to score the answer."}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="destructive"
+          disabled={blocked}
+          onClick={() => judge(null)}
+        >
+          {wrongLabel}
+        </Button>
+        <Button variant="outline" disabled={disabled} onClick={onPass}>
+          Pass / timeout — no points or strike
+        </Button>
+      </div>
       {shown.length > 0 && (
         <details>
           <summary className="cursor-pointer text-sm">
@@ -147,14 +209,15 @@ export function TeamGuess({
           </div>
         </details>
       )}
-      <Button
-        className="self-start"
-        variant="outline"
-        disabled={disabled}
-        onClick={onPass}
-      >
-        Pass / timeout — no points or strike
-      </Button>
-    </div>
+      <HotkeyHint
+        parts={[
+          [
+            hidden.some((a) => a.rank === 10) ? "1–9, 0 for #10" : "1–9",
+            "answer",
+          ],
+          ["X", "miss"],
+        ]}
+      />
+    </TurnDesk>
   );
 }

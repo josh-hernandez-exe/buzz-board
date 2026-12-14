@@ -15,6 +15,34 @@ import { useHotkeys } from "@/utils/useHotkeys";
 type Queue = PrivateGameState["buzzQueue"];
 type Entry = Queue[number];
 
+export function BuzzingModeSelect({
+  mode,
+  disabled,
+  onChange,
+}: {
+  mode: PrivateGameState["game"]["buzzerMode"];
+  disabled: boolean;
+  onChange: (mode: PrivateGameState["game"]["buzzerMode"]) => void;
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      Buzzing
+      <select
+        aria-label="Buzzing mode"
+        className="field px-2 py-1 text-sm"
+        value={mode}
+        disabled={disabled}
+        onChange={(e) =>
+          onChange(e.target.value === "queue" ? "queue" : "first")
+        }
+      >
+        <option value="first">First buzz wins</option>
+        <option value="queue">Queue: everyone lines up</option>
+      </select>
+    </label>
+  );
+}
+
 const STATUS_LABEL: Record<Entry["status"], string> = {
   answering: "Answering",
   waiting: "Waiting",
@@ -147,28 +175,11 @@ export function BuzzerPanel() {
       title="Buzzer"
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-sm">
-            Buzzing
-            <select
-              aria-label="Buzzing mode"
-              className="field px-2 py-1 text-sm"
-              value={game.buzzerMode}
-              disabled={busy || finished || game.isBuzzerListening}
-              title={
-                game.isBuzzerListening
-                  ? "Close the buzzer to change how buzzing works."
-                  : undefined
-              }
-              onChange={(e) =>
-                setMode.mutate({
-                  mode: e.target.value === "queue" ? "queue" : "first",
-                })
-              }
-            >
-              <option value="first">First buzz wins</option>
-              <option value="queue">Queue: everyone lines up</option>
-            </select>
-          </label>
+          <BuzzingModeSelect
+            mode={game.buzzerMode}
+            disabled={busy || finished || game.isBuzzerListening}
+            onChange={(mode) => setMode.mutate({ mode })}
+          />
           <StatusPill
             tone={game.isBuzzerListening ? "success" : "neutral"}
             data-testid="buzzer-open-state"

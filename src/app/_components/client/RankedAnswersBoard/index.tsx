@@ -8,6 +8,11 @@ import type {
 } from "@/utils/rankedAnswers/projection";
 
 type TeamNames = Record<string, string>;
+export type HostRowAction = {
+  pick: (rank: number) => void;
+  disabled: boolean;
+  shortcuts: boolean;
+};
 
 const list = (ids: string[], names: TeamNames) =>
   ids.map((id) => names[id] ?? "a team").join(" and ");
@@ -80,12 +85,14 @@ export function RankedAnswersBoard({
   view,
   names,
   hostAnswers,
+  rowAction,
   size = "normal",
   scores,
 }: {
   view: PublicModeView;
   names: TeamNames;
   hostAnswers?: { text: string; points: number }[];
+  rowAction?: HostRowAction;
   size?: "normal" | "large";
   /** Team scores, to announce who reached the target score. */
   scores?: Record<string, number>;
@@ -175,7 +182,7 @@ export function RankedAnswersBoard({
                   key={row.rank}
                   data-testid="ranked-row"
                   data-shown={shown}
-                  className={`flex items-center justify-between gap-2 rounded-md border-2 px-3 ${
+                  className={`relative flex items-center justify-between gap-2 rounded-md border-2 px-3 ${
                     large ? "py-3 text-2xl" : "py-2"
                   } ${
                     shown
@@ -189,6 +196,20 @@ export function RankedAnswersBoard({
                     <span className="bg-stage flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold">
                       {row.rank}
                     </span>
+                    {!shown && host && rowAction && (
+                      <button
+                        type="button"
+                        className="enabled:hover:ring-stage-highlight focus-visible:ring-stage-highlight absolute inset-0 rounded-sm focus-visible:ring-2 enabled:cursor-pointer enabled:hover:ring-2 disabled:cursor-not-allowed"
+                        aria-label={`#${row.rank} ${host.text}`}
+                        aria-keyshortcuts={
+                          rowAction.shortcuts && !rowAction.disabled
+                            ? String(row.rank % 10)
+                            : undefined
+                        }
+                        disabled={rowAction.disabled}
+                        onClick={() => rowAction.pick(row.rank)}
+                      />
+                    )}
                     {shown ? (
                       <span>{row.text}</span>
                     ) : host ? (

@@ -235,7 +235,7 @@ sequenceDiagram
 | Detailed rules | [ranked-answers-mode.md](../game-flow/ranked-answers-mode.md) | [category-grid-mode.md](../game-flow/category-grid-mode.md) | [sequential-quiz-mode.md](../game-flow/sequential-quiz-mode.md) |
 
 Where the modes appear in the app:
-- **Host desk:** [GameAdminInfo.tsx](../../src/app/game/[gameId]/admin/GameAdminInfo.tsx) shows only the tab of the game's mode (all three while there is none, and only to staff who may run the game), and the admin page opens on that tab until the mode has ended. The tabs are Ranked Answers, Category Grid and Quiz.
+- **Host desk:** [GameAdminInfo.tsx](../../src/app/game/[gameId]/admin/GameAdminInfo.tsx) offers the selected mode's setup (all three while none is chosen) only to staff who may run the game. A running Ranked Answers session uses **Play** instead of separate board and buzzer tabs; ending it restores basic Play. Category Grid and Quiz keep their own mode tabs.
 - **Player page:** mounts `LiveRankedAnswersBoard`, `LiveCategoryGrid` and `LiveSequentialQuiz`.
 - **Audience display:** [PublicScoreboard.tsx](../../src/app/game/[gameId]/scoreboard/public/PublicScoreboard.tsx) renders the boards with `size="large"` only while a mode is `running`, and `ModeEndedNotice` once it has ended.
 - **After handoff:** [ModeEndedNotice](../../src/app/_components/client/ModeEndedNotice/index.tsx) tells players and the audience the mode has ended and basic controls are in use.

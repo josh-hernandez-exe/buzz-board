@@ -7,8 +7,12 @@ import {
   isDraftConflict,
 } from "@/app/_components/client/DraftConflict";
 import { ErrorNotice } from "@/app/_components/client/ErrorNotice";
+import { BuzzingModeSelect } from "@/app/_components/client/BuzzerPanel";
 import { useLiveGameState } from "@/app/_components/client/LiveGameState";
-import { RankedAnswersBoard } from "@/app/_components/client/RankedAnswersBoard";
+import {
+  RankedAnswersBoard,
+  type HostRowAction,
+} from "@/app/_components/client/RankedAnswersBoard";
 import { RankedRulesEditor } from "@/app/_components/client/RankedRulesEditor";
 import { Button } from "@/app/_components/ui/button";
 import { Notice } from "@/app/_components/ui/page";
@@ -34,7 +38,7 @@ import {
   eligibleBuzzTeams,
   stealersOf,
 } from "@/utils/rankedAnswers/engine";
-import { TeamGuess } from "./TeamGuess";
+import { TeamGuess, TurnDesk } from "./TeamGuess";
 import { sampleContent } from "@/utils/rankedAnswers/sample";
 
 type HostView = RouterOutputs["rankedAnswers"]["hostView"];
@@ -65,18 +69,20 @@ export function RankedAnswersPanel({ gameId }: { gameId: string }) {
       aria-label="Ranked Answers"
       className="bg-surface border-border flex w-full flex-col gap-4 rounded-xl border p-4 shadow-sm"
     >
-      <p className="text-muted-foreground text-sm">
-        <strong>Ranked Answers</strong>: teams guess the answers on a board,
-        family-feud style. Points go straight onto the scoreboard.{" "}
-        <a
-          className="underline"
-          href={helpHref("ranked-answers")}
-          target="_blank"
-          rel="noopener"
-        >
-          How it works
-        </a>
-      </p>
+      {view.status !== "running" && (
+        <p className="text-muted-foreground text-sm">
+          <strong>Ranked Answers</strong>: teams guess the answers on a board,
+          family-feud style. Points go straight onto the scoreboard.{" "}
+          <a
+            className="underline"
+            href={helpHref("ranked-answers")}
+            target="_blank"
+            rel="noopener"
+          >
+            How it works
+          </a>
+        </p>
+      )}
       {view.otherMode ? (
         <OtherModeNotice mode={view.otherMode} />
       ) : view.status === "none" || view.status === "draft" ? (
@@ -637,6 +643,7 @@ function Preflight({
 
 function Controls({ view }: { view: HostView }) {
   const utils = api.useUtils();
+  const teams = useLiveGameState().data?.gameTeams;
   const content = view.content!;
   const state = view.state!;
   const board = state.board;
@@ -676,12 +683,13 @@ function Controls({ view }: { view: HostView }) {
         .filter((a) => !board!.revealed.some((r) => r.rank === a.rank))
     : [];
 
-  return (
-    <div className="flex flex-col gap-4">
-      {view.view && (
+  const renderBoard = (rowAction?: HostRowAction) =>
+    view.view && (
+      <>
         <RankedAnswersBoard
           view={view.view}
           names={names}
+          rowAction={rowAction}
           hostAnswers={
             boardContent && board
               ? boardContent.answers.map((a, i) => ({
@@ -694,16 +702,54 @@ function Controls({ view }: { view: HostView }) {
               : undefined
           }
         />
+        {hidden.some((a) => a.aliases.length) && board?.phase !== "closed" && (
+          <details className="text-muted-foreground mt-2 text-sm">
+            <summary className="cursor-pointer">
+              Also accept (host only)
+            </summary>
+            {hidden
+              .filter((a) => a.aliases.length > 0)
+              .map((a) => `${a.text} (${a.aliases.join(", ")})`)
+              .join("; ")}
+          </details>
+        )}
+      </>
+    );
+  const turnDesk =
+    running &&
+    !state.finished &&
+    (board?.phase === "race" || board?.phase === "turns");
+  return (
+    <div className="flex flex-col gap-4">
+      {running && (
+        <div className="bg-surface sticky top-0 z-10 flex min-w-0 items-center justify-between gap-2 border-b py-1 text-sm lg:static">
+          <div
+            role="group"
+            aria-label="Team scores"
+            className="flex min-w-0 gap-3 overflow-x-auto"
+          >
+            {teams?.map((t) => (
+              <span className="shrink-0" key={t.id}>
+                {t.name}: <strong>{t.score}</strong>
+              </span>
+            ))}
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={!view.canUndo || busy}
+            onClick={() =>
+              undo.mutate({
+                expectedStep: view.step,
+                requestId: newRequestId(),
+              })
+            }
+          >
+            Undo last action
+          </Button>
+        </div>
       )}
-      {boardContent && board && board.phase !== "closed" && (
-        <p className="text-muted-foreground text-xs">
-          Answers in <em>italics</em> are hidden from players. Also accept:{" "}
-          {hidden
-            .filter((a) => a.aliases.length > 0)
-            .map((a) => `${a.text} (${a.aliases.join(", ")})`)
-            .join("; ") || "none"}
-        </p>
-      )}
+      {!turnDesk && renderBoard()}
 
       {running && !state.finished && (
         <div data-testid="ranked-controls" className="flex flex-col gap-3">
@@ -731,6 +777,7 @@ function Controls({ view }: { view: HostView }) {
               view={view}
               names={names}
               hidden={hidden}
+              renderBoard={renderBoard}
               disabled={busy}
               send={send}
             />
@@ -745,51 +792,58 @@ function Controls({ view }: { view: HostView }) {
 
       {running && (
         <div className="border-border flex flex-wrap gap-2 border-t pt-3">
-          <Button
-            variant="secondary"
-            disabled={!view.canUndo || busy}
-            onClick={() =>
-              undo.mutate({
-                expectedStep: view.step,
-                requestId: newRequestId(),
-              })
-            }
-          >
-            Undo last action
-          </Button>
-          {board && !board.voided && (
-            <Button
-              variant="ghost"
-              className="text-destructive"
-              disabled={busy}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "Void this board? Every point it gave or took is taken back. Answers already shown stay shown, and the board can't be played again (use a spare board instead).",
-                  )
-                ) {
-                  send({ type: "voidBoard" });
-                }
-              }}
-            >
-              Void this board
-            </Button>
-          )}
-          <Button
-            variant="destructive"
-            disabled={end.isPending}
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Stop Ranked Answers and use basic controls? Scores, players and chat stay. You can't come back to this board game in this room.",
-                )
-              ) {
-                end.mutate();
-              }
-            }}
-          >
-            Use basic controls
-          </Button>
+          <details className="text-sm">
+            <summary className="cursor-pointer py-2">
+              More board actions
+            </summary>
+            <div className="flex flex-wrap gap-2">
+              {board && board.phase !== "closed" && (
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm("Close this board now?"))
+                      send({ type: "closeBoard" });
+                  }}
+                >
+                  Close board
+                </Button>
+              )}
+              {board && !board.voided && (
+                <Button
+                  variant="ghost"
+                  className="text-destructive"
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Void this board? Every point it gave or took is taken back. Answers already shown stay shown, and the board can't be played again (use a spare board instead).",
+                      )
+                    ) {
+                      send({ type: "voidBoard" });
+                    }
+                  }}
+                >
+                  Void this board
+                </Button>
+              )}
+              <Button
+                variant="destructive"
+                disabled={end.isPending}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Stop Ranked Answers and use basic controls? Scores, players and chat stay. You can't come back to this board game in this room.",
+                    )
+                  ) {
+                    end.mutate();
+                  }
+                }}
+              >
+                Use basic controls
+              </Button>
+            </div>
+          </details>
         </div>
       )}
       {running && (
@@ -1014,12 +1068,14 @@ function PhaseControls({
   view,
   names,
   hidden,
+  renderBoard,
   disabled,
   send,
 }: {
   view: HostView;
   names: Record<string, string>;
   hidden: Hidden;
+  renderBoard: (action?: HostRowAction) => React.ReactNode;
   disabled: boolean;
   send: (
     action: Parameters<
@@ -1075,19 +1131,6 @@ function PhaseControls({
     />
   );
 
-  const closeButton = (
-    <Button
-      variant="secondary"
-      disabled={disabled}
-      onClick={() => {
-        if (window.confirm("Close this board now?"))
-          send({ type: "closeBoard" });
-      }}
-    >
-      Close board
-    </Button>
-  );
-
   switch (board.phase) {
     case "faceOff": {
       const teams = board.faceOffTeams;
@@ -1102,20 +1145,23 @@ function PhaseControls({
             Face-off: {teams.map((t) => name(t)).join(" vs ")}
           </p>
           {rules.faceOffMethod === "buzzer" && (
-            <fieldset className="flex flex-wrap gap-3 text-sm">
-              <legend>Who buzzed first?</legend>
-              {teams.map((t) => (
-                <label key={t} className="flex items-center gap-1">
-                  <input
-                    type="radio"
-                    name="buzzed-first"
-                    checked={first === t}
-                    onChange={() => setFirst(t)}
-                  />
-                  {name(t)}
-                </label>
-              ))}
-            </fieldset>
+            <>
+              <RankedBuzzerControls disabled={disabled} holder={!!holder} />
+              <fieldset className="flex flex-wrap gap-3 text-sm">
+                <legend>Who buzzed first?</legend>
+                {teams.map((t) => (
+                  <label key={t} className="flex items-center gap-1">
+                    <input
+                      type="radio"
+                      name="buzzed-first"
+                      checked={first === t}
+                      onChange={() => setFirst(t)}
+                    />
+                    {name(t)}
+                  </label>
+                ))}
+              </fieldset>
+            </>
           )}
           <div className="flex flex-wrap gap-3">
             {teams.map((t) => (
@@ -1143,7 +1189,6 @@ function PhaseControls({
             >
               Record face-off
             </Button>
-            {closeButton}
           </div>
         </div>
       );
@@ -1183,7 +1228,6 @@ function PhaseControls({
             (answerId) => send({ type: "answer", answerId }),
             "✕ Strike",
           )}
-          {closeButton}
         </div>
       );
     case "steal": {
@@ -1227,7 +1271,7 @@ function PhaseControls({
     }
     case "turns": {
       const team = currentTurnTeam(board)!;
-      return (
+      const turnSummary = (
         <div className="flex flex-col gap-2">
           <p className="font-semibold">
             {name(team)}&apos;s turn (
@@ -1244,24 +1288,27 @@ function PhaseControls({
               strikes. A miss ends this turn.
             </p>
           )}
-          <TeamGuess
-            key={`${team}:${view.step}`}
-            team={team}
-            board={board}
-            buzzedBy={holder === team ? (claim?.gameUserId ?? null) : null}
-            rotate={opts.rotateSpeakers}
-            disabled={disabled}
-            shown={shown}
-            onJudge={(answerId, speakerId) =>
-              send({ type: "answer", answerId, speakerId })
-            }
-            onPass={() => send({ type: "passTurn", team })}
-            renderAnswers={(judge, blocked) =>
-              answerButtons(judge, "✕ Wrong: next team", blocked)
-            }
-          />
-          {closeButton}
         </div>
+      );
+      return (
+        <TeamGuess
+          key={`${team}:${view.step}`}
+          team={team}
+          board={board}
+          buzzedBy={holder === team ? (claim?.gameUserId ?? null) : null}
+          rotate={opts.rotateSpeakers}
+          disabled={disabled}
+          shown={shown}
+          onJudge={(answerId, speakerId) =>
+            send({ type: "answer", answerId, speakerId })
+          }
+          onPass={() => send({ type: "passTurn", team })}
+          renderBoard={renderBoard}
+          hidden={hidden}
+          wrongLabel="✕ Wrong: next team"
+        >
+          {turnSummary}
+        </TeamGuess>
       );
     }
     case "allPlay": {
@@ -1298,7 +1345,6 @@ function PhaseControls({
             >
               Reveal round
             </Button>
-            {closeButton}
           </div>
         </div>
       );
@@ -1312,7 +1358,6 @@ function PhaseControls({
           disabled={disabled}
           penalty={opts.missPenalty}
           send={send}
-          closeButton={closeButton}
         />
       );
     case "race":
@@ -1326,9 +1371,9 @@ function PhaseControls({
           shown={shown}
           rules={opts}
           disabled={disabled}
-          answerButtons={answerButtons}
+          renderBoard={renderBoard}
+          hidden={hidden}
           send={send}
-          closeButton={closeButton}
         />
       );
     default:
@@ -1347,7 +1392,6 @@ function OpenControls({
   disabled,
   penalty,
   send,
-  closeButton,
 }: {
   board: NonNullable<HostView["state"]>["board"] & object;
   names: Record<string, string>;
@@ -1360,7 +1404,6 @@ function OpenControls({
     >[0]["action"],
     onDone?: () => void,
   ) => void;
-  closeButton: React.ReactNode;
 }) {
   const [who, setWho] = useState<string[]>([]);
   const playing = board.teams.filter((t) => t in names);
@@ -1436,7 +1479,6 @@ function OpenControls({
           ✕ Wrong: {names[who[0]!]} loses {penalty}
         </Button>
       )}
-      {closeButton}
     </div>
   );
 }
@@ -1453,9 +1495,9 @@ function RaceControls({
   shown,
   rules,
   disabled,
-  answerButtons,
+  renderBoard,
+  hidden,
   send,
-  closeButton,
 }: {
   board: NonNullable<HostView["state"]>["board"] & object;
   names: Record<string, string>;
@@ -1464,24 +1506,16 @@ function RaceControls({
   shown: { id: string; text: string }[];
   rules: ResolvedRules;
   disabled: boolean;
-  answerButtons: (
-    onPick: (answerId: string | null) => void,
-    wrongLabel: string,
-    blocked?: boolean,
-  ) => React.ReactNode;
+  renderBoard: (action?: HostRowAction) => React.ReactNode;
+  hidden: Hidden;
   send: (
     action: Parameters<
       ReturnType<typeof api.rankedAnswers.act.useMutation>["mutate"]
     >[0]["action"],
     onDone?: () => void,
   ) => void;
-  closeButton: React.ReactNode;
 }) {
   const live = useLiveGameState().data;
-  const utils = api.useUtils();
-  const refresh = () => utils.gameAdmin.buzzer.history.invalidate();
-  const open = api.gameAdmin.startBuzzer.useMutation({ onSuccess: refresh });
-  const reset = api.gameAdmin.resetBuzzer.useMutation({ onSuccess: refresh });
   const [chosen, setChosen] = useState<string | null>(null);
   const locked = board.lockedOut ?? [];
   const eligible = eligibleBuzzTeams(board);
@@ -1490,7 +1524,7 @@ function RaceControls({
   const team = floor ?? (chosen && eligible.includes(chosen) ? chosen : null);
   const name = (id: string) => names[id] ?? "Team";
 
-  return (
+  const turnSummary = (
     <div className="flex flex-col gap-2">
       <p className="font-semibold">
         {rules.playStyle === "buzzRotation"
@@ -1528,72 +1562,10 @@ function RaceControls({
             </option>
           ))}
         </select>
-        {live &&
-          !floor &&
-          eligible.length > 0 &&
-          !live.game.isBuzzerListening && (
-            <Button
-              variant="secondary"
-              disabled={disabled || open.isPending}
-              onClick={() => open.mutate()}
-            >
-              Open buzzer
-            </Button>
-          )}
-        {live &&
-          !board.control &&
-          (!!holder || live.game.isBuzzerListening) && (
-            <Button
-              variant="outline"
-              disabled={disabled || reset.isPending}
-              onClick={() =>
-                reset.mutate({ expectedWindow: live.game.buzzerWindow })
-              }
-            >
-              Reset buzz — no guess
-            </Button>
-          )}
+        {!board.control && eligible.length > 0 && (
+          <RankedBuzzerControls disabled={disabled} holder={!!holder} />
+        )}
       </div>
-      {team ? (
-        <TeamGuess
-          key={team}
-          team={team}
-          board={board}
-          buzzedBy={
-            board.control
-              ? (board.streakBuzzedBy ?? null)
-              : holder === team
-                ? buzzedBy
-                : null
-          }
-          rotate={rules.rotateSpeakers}
-          disabled={disabled}
-          shown={shown}
-          onJudge={(answerId, speakerId) =>
-            send({
-              type: "raceAnswer",
-              team,
-              answerId,
-              speakerId,
-              expectedWindow: live?.game.buzzerWindow,
-            })
-          }
-          onPass={() =>
-            send({
-              type: "passTurn",
-              team,
-              expectedWindow: live?.game.buzzerWindow,
-            })
-          }
-          renderAnswers={(judge, blocked) =>
-            answerButtons(judge, `✕ Wrong: ${name(team)}`, blocked)
-          }
-        />
-      ) : (
-        <p className="text-muted-foreground text-sm">
-          Open the buzzer, or choose the team that answered.
-        </p>
-      )}
       {team && (
         <p className="text-muted-foreground text-sm">
           A wrong or duplicate guess ends the turn
@@ -1609,8 +1581,127 @@ function RaceControls({
             ` Board strikes: ${board.teamStrikes?.[team] ?? 0} of ${rules.playStyle === "buzzRotation" ? rules.teamStrikeLimit : rules.strikes}.`}
         </p>
       )}
-      <ErrorNotice error={open.error ?? reset.error} />
-      {closeButton}
+    </div>
+  );
+  return team ? (
+    <TeamGuess
+      key={team}
+      team={team}
+      board={board}
+      buzzedBy={
+        board.control
+          ? (board.streakBuzzedBy ?? null)
+          : holder === team
+            ? buzzedBy
+            : null
+      }
+      rotate={rules.rotateSpeakers}
+      disabled={disabled}
+      shown={shown}
+      onJudge={(answerId, speakerId) =>
+        send({
+          type: "raceAnswer",
+          team,
+          answerId,
+          speakerId,
+          expectedWindow: live?.game.buzzerWindow,
+        })
+      }
+      onPass={() =>
+        send({
+          type: "passTurn",
+          team,
+          expectedWindow: live?.game.buzzerWindow,
+        })
+      }
+      renderBoard={renderBoard}
+      hidden={hidden}
+      wrongLabel={`✕ Wrong: ${name(team)}`}
+    >
+      {turnSummary}
+    </TeamGuess>
+  ) : (
+    <TurnDesk board={renderBoard()}>
+      {turnSummary}
+      <p className="text-muted-foreground text-sm">
+        Wait for a buzz, or choose a team for a spoken or text answer.
+      </p>
+    </TurnDesk>
+  );
+}
+
+function RankedBuzzerControls({
+  disabled,
+  holder,
+}: {
+  disabled: boolean;
+  holder: boolean;
+}) {
+  const live = useLiveGameState().data;
+  const open = api.gameAdmin.startBuzzer.useMutation();
+  const pause = api.gameAdmin.pauseBuzzer.useMutation();
+  const reset = api.gameAdmin.resetBuzzer.useMutation();
+  const setMode = api.gameAdmin.buzzer.setMode.useMutation();
+  if (!live) return null;
+  const listening = live.game.isBuzzerListening;
+  const busy =
+    disabled ||
+    open.isPending ||
+    pause.isPending ||
+    reset.isPending ||
+    setMode.isPending;
+  const windowInput = { expectedWindow: live.game.buzzerWindow };
+  const queue = live.buzzQueue.filter((entry) => entry.status === "waiting");
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span role="status">
+        {holder ? "Buzz claimed" : listening ? "Buzzer open" : "Buzzer closed"}
+      </span>
+      {!holder && (
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() =>
+            listening ? pause.mutate(windowInput) : open.mutate(windowInput)
+          }
+        >
+          {listening ? "Close buzzer" : "Open buzzer"}
+        </Button>
+      )}
+      <details>
+        <summary className="cursor-pointer">Buzz tools</summary>
+        <BuzzingModeSelect
+          mode={live.game.buzzerMode}
+          disabled={
+            busy || holder || listening || live.game.status === "finished"
+          }
+          onChange={(mode) => setMode.mutate({ mode })}
+        />
+        {queue.length > 0 && (
+          <p>
+            Waiting this buzz:{" "}
+            {queue
+              .map(
+                (entry) =>
+                  live.gameTeams.find((t) => t.id === entry.gameTeamId)?.name ??
+                  "A removed team",
+              )
+              .join(", ")}
+          </p>
+        )}
+        {holder && (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => reset.mutate(windowInput)}
+          >
+            Reset buzz — no guess
+          </Button>
+        )}
+      </details>
+      <ErrorNotice
+        error={open.error ?? pause.error ?? reset.error ?? setMode.error}
+      />
     </div>
   );
 }

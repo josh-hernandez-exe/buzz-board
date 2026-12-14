@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 
+import pg from "pg";
 import { createClient } from "redis";
 
 import {
@@ -39,11 +40,30 @@ export default async function setup() {
     }
   }
 
+  // A fresh disposable database needs migrations, not a destructive reset.
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  let empty: boolean;
   try {
-    execFileSync("bunx", ["prisma", "migrate", "reset", "--force"], {
-      env: { ...process.env, DATABASE_URL: databaseUrl },
-      stdio: "pipe",
-    });
+    const result = await client.query<{ empty: boolean }>(
+      `SELECT NOT EXISTS (
+         SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+       ) AS empty`,
+    );
+    empty = result.rows[0]!.empty;
+  } finally {
+    await client.end();
+  }
+  try {
+    execFileSync(
+      "bunx",
+      ["prisma", "migrate", ...(empty ? ["deploy"] : ["reset", "--force"])],
+      {
+        env: { ...process.env, DATABASE_URL: databaseUrl },
+        stdio: "pipe",
+      },
+    );
   } catch (error) {
     // Only an unreachable server means the services are down; anything else
     // (for example a failing migration) is reported with Prisma's output.
@@ -52,7 +72,7 @@ export default async function setup() {
     throw new Error(
       output.includes("P1001")
         ? `Test PostgreSQL is not reachable at ${databaseUrl}. Run \`bun test:services:up\` first.`
-        : `Resetting the test database with the checked-in migrations failed:\n${output}`,
+        : `Preparing the test database with the checked-in migrations failed:\n${output}`,
       { cause: error },
     );
   }

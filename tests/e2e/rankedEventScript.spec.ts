@@ -215,6 +215,7 @@ test("the event script on the host desk: turns, judging and scores", async ({
   await shot(player, "04-player-after-eight-turns");
 
   // Close, reveal the rest for 0, and move on: scores stay, Team B starts.
+  await desk.getByText("More board actions", { exact: true }).click();
   await desk.getByRole("button", { name: "Close board" }).click();
   await desk
     .getByRole("button", { name: "Reveal remaining answers (0 points)" })

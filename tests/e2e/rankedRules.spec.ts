@@ -78,12 +78,29 @@ test("rules chosen at creation: a buzz race with queued buzzing", async ({
   );
 
   // Race for the first answer: Ana buzzes, the desk pre-selects her team.
-  await desk.getByRole("button", { name: "Open buzzer" }).click();
+  const play = desk.getByRole("tabpanel", { name: "Play", exact: true });
+  await expect(play.getByTestId("ranked-board")).toBeVisible();
+  await expect(desk.getByRole("tab", { name: "Ranked Answers" })).toHaveCount(
+    0,
+  );
+  await expect(play.getByRole("button", { name: "Next question" })).toHaveCount(
+    0,
+  );
+  await play.getByRole("button", { name: "Open buzzer" }).click();
+  await play.getByRole("button", { name: "Close buzzer" }).click();
+  await expect(
+    ana.getByRole("button", { name: "Buzz", exact: true }),
+  ).toBeDisabled();
+  await play.getByRole("button", { name: "Open buzzer" }).click();
   await ana.getByRole("button", { name: "Buzz", exact: true }).click();
   await expect(desk.getByLabel("Team answering")).toHaveValue(
     game.gameTeams[0]!.id,
   );
-  await desk.getByRole("button", { name: "#1 Lights" }).click();
+  await play
+    .getByTestId("ranked-board")
+    .getByRole("button", { name: "#1 Lights" })
+    .click();
+  await expect(play.getByRole("button", { name: "#1 Lights" })).toHaveCount(0);
   await expect(display.getByTestId("ranked-board")).toContainText("Lights");
   const team1 = display
     .getByTestId("display-team")
@@ -124,6 +141,7 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
   browser,
 }) => {
   const gameName = `Speaker rehearsal ${Date.now()}`;
+  await desk.setViewportSize({ width: 390, height: 844 });
   acceptDialogs(desk);
   await desk.goto("/dev-login");
   await desk
@@ -195,8 +213,17 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
     await expect(desk.getByText(/Buzzed by Bo\./)).toBeVisible();
     await expect(roster).toContainText("Ana");
     await expect(roster).toContainText("captain");
+    const firstRow = desk
+      .getByTestId("ranked-board")
+      .getByRole("button", { name: "#1 Lights" });
+    await expect(firstRow).toBeDisabled();
+    expect(
+      await desk.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
     await speaker.selectOption({ label: "Ana" });
-    await desk.getByRole("button", { name: "#1 Lights" }).click();
+    await firstRow.click();
     await expect(roster.getByText(/^Ana/)).toContainText("answered this board");
     await expect(desk.getByText(/Buzzed by Bo\./)).toBeVisible();
     await expect(speaker.getByRole("option", { name: "Ana" })).toHaveCount(0);
@@ -216,7 +243,9 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
     await desk.getByRole("button", { name: "Undo last action" }).click();
     await expect(speaker).toBeVisible();
     await desk.reload();
-    await desk.getByRole("tab", { name: "Ranked Answers" }).click();
+    await expect(
+      desk.getByRole("tab", { name: "Play", exact: true }),
+    ).toHaveAttribute("aria-selected", "true");
     await expect(roster.getByText(/^Bo/)).toContainText("answered this board");
     await desk.getByRole("button", { name: /Pass \/ timeout/ }).click();
     await desk.getByLabel("Team answering").selectOption({ label: "Team 1" });
@@ -225,6 +254,13 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
       "Team 1",
     );
     await expect(points).toHaveText("62");
+    await desk.getByText("More board actions", { exact: true }).click();
+    await desk.getByRole("button", { name: "Use basic controls" }).click();
+    await expect(
+      desk
+        .getByRole("tabpanel", { name: "Play", exact: true })
+        .getByRole("button", { name: "Next question" }),
+    ).toBeVisible();
   } finally {
     for (const p of [...phones, display]) await p.context().close();
   }

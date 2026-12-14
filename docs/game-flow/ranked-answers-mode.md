@@ -8,7 +8,7 @@ It runs on [Game Kit](../systems/game-kit.md). One `GameMode` row per game store
 
 ## How a game plays
 
-The host runs the game from the **Ranked Answers** tab and judges every answer: teams say it aloud or post it in team chat, and the host taps the matching row. Players see the board above their buzzer, and the audience display shows it in large print; hidden rows carry no text until revealed. Only owners and co-hosts (`runGame`) can run it.
+Owners and co-hosts (`runGame`) prepare boards on **Ranked Answers**. Starting the mode takes that tab's host to **Play**. A fixed turn or buzz race puts the current team's roster and speaker beside the board (above it on a phone). Tap a hidden row to judge and score once; a revealed row is read-only. Use the separate duplicate ruling for a repeat. Open or close a race, call a team, pass and undo without switching tabs. **More board actions** holds early closure, void and handoff. Players and the anonymous display get the read-only board, never the host's hidden rows or speaker checklist.
 
 ```mermaid
 flowchart LR

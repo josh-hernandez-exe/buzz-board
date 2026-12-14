@@ -323,6 +323,8 @@ From the comments in `buzzerService.ts` and [load-scaling](../load-scaling.md):
 
 ## Client side
 
+During live Ranked Answers, **Play** uses the board's controls instead of mounting the basic buzzer and its competing shortcuts. A real buzz selects the floor team. Closing stops new claims without discarding the holder; technical reset discards the buzz without judging it. The desk sends its observed window for open, close and reset, checked under the game lock. A stale action cannot operate on a newer window. Older basic clients may still open and close without a window.
+
 - **`BuzzerPanel`** (host desk, Play tab): open or close, next question, mode select (disabled while open or finished), queue list with Correct, Wrong, Skip and Remove, `AwardPoints` (calls `addScore`), undo and redo buttons that name the action they reverse, and the last 10 actions. Hotkeys come from [useHotkeys](../../src/utils/useHotkeys.ts): O open or close, N next question, and in queue mode C, W, S for the answering entry. They are ignored while typing, with a modifier, in a dialog or on key repeat. `HotkeyHint` lets the host switch single-key shortcuts off per browser (`localStorage`, for WCAG 2.1.4).
 - **`GameBuzzerTab`** (player): one Buzz button that calls `gameUser.buzzIn` with `newRequestId()`. Its label comes from `buzzerStatus` and `noBuzzerTurn` in `buzzerStatus.ts`, which also covers turn-based mode boards that do not use the buzzer.
 - **`GameWhoBuzzedIn`**: shows the winner (first mode) or the queue panel, calling out the viewer's own team.

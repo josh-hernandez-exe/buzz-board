@@ -41,7 +41,7 @@ Owners and co-hosts can opt in to [projecting new Everyone chat on the audience 
 
 Owners and co-hosts can [randomly assign all current participants to balanced teams](./src/help/articles/teams-and-names.md#can-hosts-randomly-assign-teams), with confirmation and an optional player-switching lock applied atomically.
 
-[Ranked Answers](./src/help/articles/ranked-answers.md) hosts can run fixed turns or fair buzzer cycles, set board strikes and rotate speakers without leaving the answer controls.
+[Ranked Answers](./src/help/articles/ranked-answers.md) hosts prepare boards in Ranked Answers, then run them on **Play**. For fixed turns and buzz races, the current team, speaker, live buzzer, answer rows and undo are on one screen.
 
 ### How it works
 

@@ -62,6 +62,10 @@ bun run test:services:down
 
 Override the service URLs with `TEST_DATABASE_URL` and `TEST_KV_URL`. Integration and browser runs **reset the test database**, so [testEnv.ts](../tests/support/testEnv.ts) refuses any database that is not on localhost or whose name does not contain `test`, and integration runs refuse a Redis that is not on localhost. Never point these at a development or production database or Redis.
 
+On an empty disposable database the runner applies the normal migration chain with `migrate deploy`; on a populated disposable database it uses the guarded reset. To avoid a reset, provision a separate empty test database for each suite. Do not run browser and integration suites against the same database simultaneously.
+
+[CodeQL](../.github/workflows/codeql.yml) analyzes JavaScript and TypeScript on pull requests to `development` and `production`, and on pushes to those branches. A green build does not replace the required code-scanning result.
+
 ## How the integration tests reach the app
 
 [integration.ts](../tests/support/integration.ts) calls the real `appRouter` with the real `gameAuth` scoping. Only `next/headers` is stubbed, because there is no Next request scope; callers authenticate with the same `x-buzz-board-*` headers the browser client sends, plus an explicit NextAuth session for hosts. `requestCaller` resolves a new context on every call, like a separate HTTP request.
