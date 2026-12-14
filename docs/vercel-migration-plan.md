@@ -49,6 +49,8 @@ The Git target is **`development`**. That branch name does not identify a Vercel
 
 **There is no automatic hosted migration in this repository.** [CI](../.github/workflows/ci.yml) resets and migrates disposable test databases only. `postinstall` generates Prisma Client; `build` compiles the application and checks that development login is excluded. Neither applies hosted migrations. A green CI/build or successful merge therefore does not prove the development database is ready.
 
+The [Vercel Git configuration](../vercel.json) holds automatic deployments for the combined event-release feature branch only. This lets PR checks and CodeQL run without serving a new build on an unverified hosted database. It neither revokes older preview URLs nor changes `development` or `production` triggers. After verifying isolation, backup and migration, deploy the reviewed commit to a protected preview and exercise it before promotion.
+
 For this first release, use an operator-controlled migration gate, not a migration in every preview build:
 
 1. **Before opening the PR or pushing release commits**, check whether Vercel automatically builds feature-branch previews. Ensure they have isolated database/Redis settings and cannot serve the candidate against an unmigrated shared database. Before merging, also pause the `development` branch's automatic deployment/alias update using the project's deployment controls. If the PR is already open, inspect any deployment it triggered and keep it out of use until this gate passes. Do not assume production-domain controls also pause Preview aliases.
