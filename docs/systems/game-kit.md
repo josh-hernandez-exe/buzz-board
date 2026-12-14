@@ -22,7 +22,7 @@ The runner owns everything that must be identical for every mode: the lock, retr
 What Game Kit deliberately does not do:
 - It has no database table per mode. Content, state and history are JSON on the single `GameMode` row.
 - It does not reopen or switch a mode. A started mode ends once, and a different mode means [duplicating the game](./game-lifecycle.md).
-- It does not run the buzzer. The buzzer is separate; Category Grid's "Also update the buzzer" mirrors steps onto it from the browser, after the mode action succeeded and not in the same transaction.
+- Most modes do not run the buzzer: Category Grid's "Also update the buzzer" mirrors steps from the browser after the action succeeds. Ranked Answers' two buzz-race styles are the exception: the same locked action that changes the board also changes the [physical buzzer window](./buzzer.md#ranked-answers-owns-the-floor-during-a-race).
 
 ## Architecture
 
@@ -76,6 +76,9 @@ flowchart TD
 | `apply(content, state, action)` | Pure: `Result<{ state, scores }, RuleError>`. `scores` are deltas by team ID. |
 | `undo(current, previous)` | The state to restore. Must never hide anything people have seen. |
 | `enrich?` | Adds server-side facts to the action before `apply` (Sequential Quiz adds which teams answered, for `resolveRemaining`). |
+| `validateAction?`, `sync?` | Ranked Answers checks the held buzz and any named speaker's active team membership under the game lock, and settles the physical race in the same transaction as the board, receipt and score. Undo also resets the race so stale claims cannot be promoted. |
+| `validateAction?` | Read-only checks under the lock after engine validation, **before** any writes (Ranked Answers checks the actual floor holder and speaker membership). |
+| `sync?` | Runs after a successful start, action or undo, before commit (Ranked Answers races retire stale phone claims and queues and set new eligibility). Never called on a replay or stale step. |
 | `ignoresStep?` | Exempts an action from the stale-step check because it carries its own conflict check (Sequential Quiz `grade`). |
 | `ruleError` | Wraps the mode's rule error as `modeRule`, `gridRule` or `quizRule`. |
 

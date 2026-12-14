@@ -36,6 +36,7 @@ This decides the shape of a board. Every other option hangs off it.
 | **Round robin** | 2–12 | One answer per team per turn, rotating; starting team rotates per board | Yes |
 | **Pass-along** | 2–12 | A team keeps answering until it misses, then the next team takes over | Yes |
 | **Buzz race** | 2–50 | Every answer is a buzzer race: first to buzz answers; a hit scores, a miss locks the team out | Yes |
+| **Buzzer round robin** (`buzzRotation`) | 2–50 | Each fresh race is among teams that haven't played or passed this cycle. A strikeout lasts for the whole board. | Yes |
 | **All-play** | 2–50 | Every team answers privately at once each round; reveal together | Yes |
 | Bracket tournament | 4–16 | Pairs play classic matches, winners advance | No: needs a bracket screen and seeding; head-to-head pairs plus the scoreboard covers a casual version |
 | Fast money / bonus round | 1–2 players | One player answers five boards against a clock; a second player can't repeat answers; reach a target | No: it needs per-player timed input, which is a typed-answers feature. See [typed answers exploration](./typed-answers-exploration.md) |
@@ -62,8 +63,11 @@ This decides the shape of a board. Every other option hangs off it.
 
 | Option | Values | Notes |
 | --- | --- | --- |
-| **Answers or turns per team** (`turnCycles`) | 1–4 | Round robin: answers per team. Pass-along: turns per team (a turn ends at a miss) |
-| **A full round with no new answer** (`endOnEmptyCycle`) | keep going (default), closes the board | Round robin only: once every team has had a turn without finding anything new (repeats, misses and passes count), the board closes |
+| **Answers or turns per team** (`turnCycles`) | 1–4 | Fixed rotation cycle limit. If strikes leave a sole survivor, it may continue beyond that limit. The optional empty-cycle stop still applies. |
+| **Possession** (`possession`) | `oneGuess`, `streak` | Independent of whether teams take turns in fixed order or race for the floor. Pass-along defaults to a streak; one streak consumes one turn. |
+| **Team strike limit** (`teamStrikeLimit`) | `null`, or 1–5 | Below the limit a miss yields the turn. At the limit the whole team sits out until a new board. Passing gives up the turn without a strike or penalty. |
+| **Rotate speakers** (`rotateSpeakers`) | off by default | The host selects who spoke; a buzz is not a speaking turn. The board keeps a private judged-speaker history restored by undo. The host can skip, repeat or omit a speaker without changing captains. |
+| **A full round with no new answer** (`endOnEmptyCycle`) | keep going (default), closes the board | A completed cycle with no new row closes the board when enabled. |
 
 ## 5. Buzz race
 
@@ -71,13 +75,9 @@ This decides the shape of a board. Every other option hangs off it.
 | --- | --- | --- |
 | **After a wrong answer** (`raceLockout`) | `untilNextFind`, `afterStrikes` (uses **Strikes** as misses per team per board), `none` | If every team is locked out "until the next find", everyone gets another go; if everyone has struck out, the board closes |
 
-The race uses the real buzzer. In queue mode the buzz queue *is* the race order, so the host desk can mark the buzzer at the same time ("Also update the buzzer", on by default). The buzzer is updated only after the board action succeeds, and only for the team that holds the buzz. The host's browser makes those buzzer calls separately from the board action, so a failed call leaves the buzzer unchanged and the host fixes it with the buzzer's own controls:
-- **Right answer:** the queue entry is marked Correct, which closes the buzzer. In first-buzz mode the buzzer moves to **Next question**.
-- **Wrong, and the rules sit the team out:** the entry is marked Wrong and the next in line answers. In first-buzz mode the buzzer reopens for the other teams.
-- **Wrong, but the rules don't sit the team out:** the entry is skipped, so the team may buzz again. In first-buzz mode the buzzer starts a fresh question and reopens.
-- **Everyone is out:** the buzzer moves to **Next question**, so every team can race again.
+The host judges once: the score, board and physical buzzer change in the same game transaction. Phone eligibility is checked on the server for first-buzz and queue, not merely in the host's picker. A fresh race never promotes a stale buzz from the previous window. A right answer in plain Buzz race leaves the buzzer closed until the host chooses **Open buzzer**. A board strikeout still applies after reopening, another team's find, reconnecting or starting a new cycle. The board closes when everybody strikes out.
 
-**Open buzzer** after a correct answer starts a fresh question, so every team can race for the next row.
+For a four-team event, try **Buzzer round robin**, one board strike, direct 10-to-1 rank points and no miss penalty. C can win, then A, B can pass by host call, then D can win. Order is determined anew each cycle; a team that didn't buzz hasn't used its turn. Speaker rotation and the choice to keep the floor on hits are independent.
 
 ## 6. All-play and open answering
 

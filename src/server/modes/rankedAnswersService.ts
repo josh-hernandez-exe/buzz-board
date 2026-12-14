@@ -5,6 +5,12 @@
  */
 import { err, ok } from "neverthrow";
 
+import { getBuzzWinner } from "@/server/buzzer/buzzerService";
+import {
+  isRankedRace,
+  rankedPhoneTeams,
+  replaceRankedWindow,
+} from "@/server/buzzer/rankedWindow";
 import {
   actInModeSession,
   discardModeDraft,
@@ -25,6 +31,7 @@ import {
 } from "@/utils/rankedAnswers/content";
 import {
   apply,
+  currentTurnTeam,
   initialState,
   undoTo,
   type Action,
@@ -68,6 +75,74 @@ export const rankedAnswersModule: ModeModule<
   withTeams: (state, action, teams) =>
     action.type === "startBoard" ? { ...state, teams } : state,
   apply,
+  validateAction: async (tx, gameId, state, action) => {
+    const b = state.board;
+    if (!b) return ok(undefined);
+    if (
+      b.phase === "race" &&
+      (action.type === "raceAnswer" || action.type === "passTurn")
+    ) {
+      const holder =
+        b.control ??
+        (await getBuzzWinner(gameId, tx, rankedPhoneTeams(state)))?.gameTeamId;
+      if (holder && holder !== action.team) {
+        return err({ kind: "rankedFloorChanged" });
+      }
+    }
+    if (
+      (action.type === "raceAnswer" || action.type === "answer") &&
+      action.speakerId !== undefined
+    ) {
+      const team =
+        action.type === "raceAnswer"
+          ? action.team
+          : (currentTurnTeam(b) ?? b.control);
+      if (
+        !team ||
+        !(await tx.gameUser.findFirst({
+          where: {
+            id: action.speakerId,
+            gameId,
+            gameTeamId: team,
+            removedAt: null,
+          },
+          select: { id: true },
+        }))
+      ) {
+        return err({ kind: "rankedSpeakerNotOnTeam" });
+      }
+    }
+    return ok(undefined);
+  },
+  sync: async (tx, gameId, content, previous, next, change) => {
+    if (!isRankedRace(content.rules.playStyle)) return;
+    // A repeat is a miss even when the host supplied a non-null answer ID.
+    const hit =
+      (next.board?.revealed.length ?? 0) >
+      (previous?.board?.revealed.length ?? 0);
+    const action = typeof change === "string" ? null : change;
+    const judgment =
+      action?.type === "raceAnswer"
+        ? {
+            team: action.team,
+            verdict: hit ? ("correct" as const) : ("wrong" as const),
+          }
+        : action?.type === "passTurn"
+          ? { team: action.team, verdict: "skipped" as const }
+          : undefined;
+    const open =
+      change === "undo" ||
+      content.rules.playStyle === "buzzRotation" ||
+      (action?.type === "raceAnswer" && !hit) ||
+      action?.type === "passTurn";
+    await replaceRankedWindow(
+      tx,
+      gameId,
+      rankedPhoneTeams(next),
+      open,
+      judgment,
+    );
+  },
   undo: undoTo,
   ruleError: (error) => ({ kind: "modeRule", error }),
 };

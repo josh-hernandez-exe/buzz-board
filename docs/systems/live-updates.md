@@ -138,18 +138,18 @@ The host's own screen updates through the same stream as everyone else's, not fr
 
 - **One read, shared.** A notification triggers `refresh`. Reads for a game never overlap: a change that arrives during a read sets `dirty` and causes exactly one more read afterwards, so snapshots reach every stream in commit order.
 - **Newest only.** Each stream holds at most one pending snapshot, so a slow client costs bounded memory and skips intermediate states. This is safe because every message is a complete state.
-- **New viewer.** A new subscriber receives the last snapshot (`latest`) without a reload, or joins the read in progress. Reloading would re-send the state to everybody already connected, so joining would cost every viewer a message (see [load-scaling.md](../load-scaling.md#why-per-user-cost-stays-flat)). Only a game with nothing loaded triggers a read.
+- **New viewer.** A new subscriber normally receives the last snapshot (`latest`) without a reload, or joins the read in progress (see [load-scaling.md](../load-scaling.md#why-per-user-cost-stays-flat)). The exception is a public snapshot with active chat projection: `revalidateCached` requests a fresh read rather than replaying potentially removed text.
 - **Options.** `topics` (what triggers a reload; chat uses the game topic and the chat topic), `coalesceMs` (wait before reading so a burst costs one read), `refreshEveryMs` (a timer that reloads while anyone is subscribed), `isTerminal` (errors that end all streams).
 - **Load errors.** A stream that never received state gets the error. A terminal error (`GameNotFoundError`) ends every stream: `endWhenGameDeleted` turns it into `NOT_FOUND` "This game was deleted by its host." Any other error is logged and the old state stays.
 
 | Feed | Loader | Coalescing | Periodic re-check |
 | --- | --- | --- | --- |
 | `privateGameState` | `getPrivateGameState` | none | none |
-| `publicGameState` | `getPublicGameState` | none | none |
+| `publicGameState` | `getPublicGameState` | none | every 5 s only while projecting Everyone chat |
 | `whoBuzzedIn` | `getWhoBuzzedIn` | none | none (and no terminal error handling) |
 | `chat` | `loadChatSummary` | 100 ms | every 5 s |
 
-The game-state feeds read as soon as a notification arrives, so a buzz is visible after one read. They also have no timer, so a notification lost between processes is repaired only by the next change, a bus resubscribe or a client reconnect (see [Without Redis](#without-redis)).
+The game-state feeds read as soon as a notification arrives, so a buzz is visible after one read. The public feed also listens to `projected-chat:<gameId>` (never the private chat topic). Outside active projection, a missed state notification is repaired on the next change, bus resubscribe or client reconnect (see [Without Redis](#without-redis)).
 
 ## What each viewer sees
 
@@ -158,7 +158,7 @@ There is **no per-role projection of the game state**. Each stream's snapshot co
 | Snapshot | Loader | Audience | Contains | Never contains |
 | --- | --- | --- | --- | --- |
 | Member state | `getPrivateGameState` | Every player and staff member of the game, the same snapshot | Game settings, join code, status, `chatEnabled`, `captainsOnly`, teams with scores, captain and buzzer state, every non-removed player (name, number, team, rename flags, `nameVersion`, avatar URL), buzz winner and queue, the mode's public view | Chat text, tokens, account names, hidden mode content (`publicGameModeView` strips it; a quiz only says which teams answered) |
-| Audience state | `getPublicGameState` | Anyone with the game ID | Game name, status, join code only while joining is open and the game isn't finished, teams with player counts and scores, queue without player IDs, the mode's public view | Player names |
+| Audience state | `getPublicGameState` | Anyone with the game ID | Game name, status, join code only while joining is open and the game isn't finished, teams with player counts and scores, queue without player IDs, the mode's public view, and [opt-in projected Everyone bodies](./chat.md#audience-projection) | Chat authors, private channels or chat metadata |
 | Chat pulse | `loadChatSummary`, then `projectChatPulse` per viewer | Player or staff | Per viewer: readable channel keys and revisions, `enabled`, `readOnly`, `muted`, `rosterRevision` | Message text |
 
 Per stream, on top of the shared snapshot ([gameGeneral.ts](../../src/server/api/routers/gameGeneral.ts)):

@@ -217,7 +217,7 @@ Related counters that are not write guards: `ChatChannel.revision` and `modified
 - The notification goes over Redis. A slow or failed publish must never be reported as a failed save, and it must not hold a pooled connection or the game row lock while it waits.
 - The message carries no data, only the game id. Feeds reload state from PostgreSQL, so a lost or duplicated message is harmless.
 
-`GameChangeBus.notify` delivers to this process's listeners directly and catches publish errors (logging a warning), so it never throws. The game-state feeds have no timer: if a notification is lost, viewers catch up on the next change or when their stream reconnects; the chat feed also re-checks every 5 seconds ([live-updates.md](./live-updates.md)). Whether to emit is the router's call: replays and `changed: false` results usually skip it, `gameControl` publishes only when something changed, `scoreCommand` publishes after every success, and the three mode routers always publish.
+`GameChangeBus.notify` delivers to this process's listeners directly and catches publish errors (logging a warning), so it never throws. If a notification is lost, viewers catch up on the next change or when their stream reconnects; the chat feed and public snapshots with active chat projection also re-check every 5 seconds ([live-updates.md](./live-updates.md)). Whether to emit is the router's call: replays and `changed: false` results usually skip it, `gameControl` publishes only when something changed, `scoreCommand` publishes after every success, and the three mode routers always publish.
 
 ## Flows
 

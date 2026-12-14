@@ -6,6 +6,8 @@ export const CHAT_LIMITS = {
   initialMessages: 50,
   /** Most recent messages that can be scrolled back to in one channel. */
   recentWindow: 200,
+  /** The audience sees only the latest few Everyone messages. */
+  projectedMessages: 4,
   /** Default and maximum size of the staff "all recent channels" view. */
   mergedDefault: 100,
   mergedMax: 200,

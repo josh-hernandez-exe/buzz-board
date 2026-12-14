@@ -4,6 +4,7 @@
  * stays private; the host removes a message and mutes a player.
  */
 import { expect, test, type Page } from "@playwright/test";
+import { sampleContent } from "@/utils/rankedAnswers/sample";
 
 import {
   createGameForHost,
@@ -139,4 +140,147 @@ test("players chat live, team chat stays private, and the host moderates", async
 
   for (const p of players) await p.context.close();
   await hostContext.close();
+});
+
+test("public projection shows only new Everyone text alongside the board, QR and scores", async ({
+  browser,
+  baseURL,
+}) => {
+  const hostContext = await browser.newContext();
+  const playerContext = await browser.newContext();
+  const displayContext = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+  });
+  try {
+    const host = await signInAsNewHost(hostContext, baseURL!);
+    const game = await createGameForHost(host.id, {
+      name: `Projection ${Date.now()}`,
+    });
+    await db.gameMode.create({
+      data: {
+        gameId: game.id,
+        kind: "rankedAnswers",
+        status: "draft",
+        draft: sampleContent(2),
+        draftRevision: 1,
+      },
+    });
+    const player = await playerContext.newPage();
+    await joinFromLink(player, {
+      code: game.code,
+      gameId: game.id,
+      nickname: "Nova",
+    });
+    const desk = await hostContext.newPage();
+    desk.on("dialog", (dialog) => void dialog.accept());
+    await desk.goto(`/game/${game.id}/admin`);
+    await desk.getByRole("tab", { name: "Ranked Answers" }).click();
+    await desk.getByRole("button", { name: "Start Ranked Answers" }).click();
+    await desk
+      .getByLabel("Next board")
+      .selectOption({ label: "Things people hang on a holiday tree" });
+    await desk.getByRole("button", { name: "Show this board" }).click();
+    const display = await displayContext.newPage();
+    const streams = trackStreams(display);
+    await display.goto(`/game/${game.id}/scoreboard/public`);
+    const panel = display.getByRole("complementary", {
+      name: "Projected Everyone chat",
+    });
+    await expect(display.getByTestId("ranked-prompt")).toBeVisible();
+    const projection = desk.getByLabel(
+      "Project Everyone chat on the audience display",
+    );
+    const chat = desk.getByLabel("Chat for this game");
+    await openChat(desk);
+    await expect(projection).not.toBeChecked();
+    await chat.check();
+    await openChat(player);
+    const everyone = player.getByRole("tab", { name: "Everyone" });
+    const team = player.getByRole("tab", { name: /^Team:/ });
+    const warning = player.getByText(
+      "Everyone messages appear on the public audience display.",
+      { exact: false },
+    );
+    await expect(warning).toHaveCount(0);
+    await say(player, "Everyone before projection");
+    await team.click();
+    await say(player, "Team before projection");
+    await expect(panel).toHaveCount(0);
+    await projection.check();
+    await expect(panel).toContainText(
+      "New Everyone messages will appear here.",
+    );
+    await expect(warning).toHaveCount(0);
+    await everyone.click();
+    await expect(warning).toBeVisible();
+    const long = "Fresh message: " + "extraordinary".repeat(115);
+    await say(player, long);
+    await team.click();
+    await say(player, "Team during projection");
+    const rendered = panel.getByRole("listitem");
+    await expect(rendered).toHaveText(long);
+    expect(
+      await rendered.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    for (const privateText of [
+      "Everyone before projection",
+      "Team before projection",
+      "Team during projection",
+      "Nova",
+      "fairy lights",
+    ]) {
+      await expect(
+        display.getByText(privateText, { exact: false }),
+      ).toHaveCount(0);
+    }
+    const board = display.getByTestId("ranked-board");
+    const [main, side] = await Promise.all([
+      board.boundingBox(),
+      panel.boundingBox(),
+    ]);
+    expect(main!.x + main!.width).toBeLessThanOrEqual(side!.x);
+    await expect(
+      display.getByRole("img", {
+        name: `QR code to join with code ${game.code}`,
+      }),
+    ).toBeVisible();
+    await expect(display.getByRole("region", { name: "Teams" })).toContainText(
+      "Team 1",
+    );
+    await expect.poll(() => streams.open()).toEqual(["public.gameState"]);
+    await messages(desk)
+      .filter({ hasText: "Fresh message:" })
+      .getByRole("button", { name: "Remove message from Nova" })
+      .click();
+    await expect(rendered).toHaveCount(0);
+    await say(desk, "To be cleared");
+    await expect(rendered).toHaveText("To be cleared");
+    await desk.getByRole("button", { name: "Clear history…" }).click();
+    await desk
+      .getByRole("button", { name: "Clear history", exact: true })
+      .click();
+    await expect(rendered).toHaveCount(0);
+    await say(desk, "Last projected message");
+    await expect(rendered).toHaveText("Last projected message");
+    await projection.uncheck();
+    await expect(panel).toHaveCount(0);
+    await projection.check();
+    await expect(panel).toContainText(
+      "New Everyone messages will appear here.",
+    );
+    await say(desk, "After restarting projection");
+    await expect(rendered).toHaveText("After restarting projection");
+    await chat.uncheck();
+    await expect(panel).toHaveCount(0);
+    await chat.check();
+    await expect(panel).toContainText(
+      "New Everyone messages will appear here.",
+    );
+  } finally {
+    await Promise.all([
+      hostContext.close(),
+      playerContext.close(),
+      displayContext.close(),
+    ]);
+  }
 });

@@ -130,6 +130,8 @@ model Game {
   teamAssignment    TeamAssignment @default(auto)
   /// Chat is off unless a host turns it on.
   chatEnabled       Boolean        @default(false)
+  /// Null: audience projection off. Otherwise only later Everyone messages may be projected.
+  chatProjectionAfterSequence Int?
   /// Team games: only each team's captain can buzz and save answers.
   captainsOnly      Boolean        @default(false)
   /// Client-supplied ID that makes a retried "create game" return the same game.

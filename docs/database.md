@@ -277,6 +277,10 @@ erDiagram
 
 ```mermaid
 erDiagram
+  Game {
+    boolean chatEnabled
+    int chatProjectionAfterSequence "nullable Everyone cutoff"
+  }
   ChatChannel {
     string id PK
     string key "game or team:id"
@@ -379,7 +383,7 @@ Unique constraints are how the database itself enforces the rules. Each is the "
 | `BuzzClaim(gameId, requestId)`, `BuzzQueueEntry(gameId, requestId)` | A retried buzz is applied once |
 | `BuzzQueueEntry(gameId, window, position)` | Queue positions are unique per question |
 | `ChatChannel(gameId, key)` | One game channel, and one channel per team |
-| `ChatMessage(channelId, sequence)` | Messages in a channel are strictly ordered |
+| `ChatMessage(channelId, sequence)` | Messages in a channel are strictly ordered; the Everyone projection and clear-history cutoffs use this order, not wall-clock time |
 | `ChatMessage(gameId, actorKey, requestId)` | A retried chat send returns the same message |
 | `ChatMute(gameId, actorKey)` | One mute row per person per game |
 | `GameMode.gameId` | One game mode per game |
@@ -481,6 +485,7 @@ One game (a quiz night, a classroom round). The row the game lock is taken on; a
 | `buzzerWindowHigh` | `Int` | Highest window ever used; new windows are numbered above it so undo never reuses a number |
 | `buzzerMode` | `BuzzerMode` | `first` (default) or `queue` |
 | `chatEnabled` | `Boolean` | Chat is off until a host turns it on |
+| `chatProjectionAfterSequence` | `Int?` | Null (default): no public chat. Otherwise the last Everyone sequence excluded when projection was enabled, or when chat was last disabled. Independent of `chatEnabled`; both gates must be open |
 | `captainsOnly` | `Boolean` | Team games only: only each team's captain may buzz and save answers |
 | `creationRequestId` | `String(64)?` | Client-supplied ID that makes a retried create return the same game; unique per creator |
 | `settings` | `Json` | See [JSON columns](#json-columns) |
@@ -941,6 +946,7 @@ Migrations are applied in folder-name order. `0_init` is the baseline: exactly w
 | `20261027010000_chat_modified_revision` | `ChatChannel.modifiedRevision` | Set to `revision`, so the first fetch after the upgrade is always a full one | [chat](./systems/chat.md) |
 | `20261028010000_foreign_key_indexes` | Indexes on `Account.userId`, `ChatChannel.gameTeamId`, `GameAdmin.gameId`, `GameUser.gameId` / `gameTeamId` / `userId`, `ScoreboardState.gameId` / `scoreboardId`, `Session.userId` | None | This page |
 | `20261213010000_hashed_credentials` | Renames `GameUser.token` to `tokenHash` (and its unique index); `Session.sessionToken` now holds a hash | Every existing value is replaced by its SHA-256 in the same migration, so credentials already in browsers keep working. **Irreversible**: the original values are gone, and code from before it cannot use the upgraded database (it reads `GameUser.token`, which no longer exists). The only fallback is restoring the pre-release backup, see the [Vercel migration plan](./vercel-migration-plan.md#the-credential-migration-cannot-be-rolled-back) | [auth and identity](./systems/auth-and-identity.md), [roster and teams](./systems/roster-and-teams.md) |
+| `20261214010000_chat_projection` | Adds nullable `Game.chatProjectionAfterSequence` | Null in every existing game: no old chat becomes public | [chat](./systems/chat.md) |
 
 ### Adding a migration
 

@@ -1,6 +1,6 @@
 # Ranked Answers mode
 
-Ranked Answers is a family-feud style game mode with six play styles, nine presets and configurable face-offs, passing, banking, steals, shared answers, race lockouts, miss penalties and a target score. Every style supports at least two teams; **Classic feud** supports 2–8. Hosts choose rules when creating the game or edit them before starting ([the rule space](./ranked-answers-rules.md)). How to use it is in the [Ranked Answers Help article](../../src/help/articles/ranked-answers.md).
+Ranked Answers is a family-feud style game mode with configurable turn selection, possession, board strikes, speaker rotation, face-offs, scoring and steals. Every style supports at least two teams; **Classic feud** supports 2–8. Hosts choose rules when creating the game or edit them before starting ([the rule space](./ranked-answers-rules.md)). How to use it is in the [Ranked Answers Help article](../../src/help/articles/ranked-answers.md).
 
 System docs: [Game Kit](../systems/game-kit.md) (runner, undo, handoff), [Scores and scoreboard](../systems/scores-and-scoreboard.md), [Buzzer](../systems/buzzer.md) (the buzz race), [Live updates](../systems/live-updates.md), [Database](../database.md#gamemode).
 
@@ -70,7 +70,7 @@ flowchart TD
     E -->|"Yes"| X["Board closed"]
 ```
 
-**Buzz race:** every row is a buzzer race, and the host desk can mirror each result on the game's buzzer.
+**Buzz race:** every guess is a new race. The board judgment also settles the phone buzzer. A hit does not reopen it: the host starts the next race. **Buzzer round robin** instead reopens to teams that still owe a turn this cycle, unless a streak keeps the floor. Both support host calls, technical buzz resets and passes. Speaker selection and the participation checklist are on the host desk, not the public display.
 
 ```mermaid
 flowchart TD
@@ -110,7 +110,7 @@ Mistakes: **Undo last action** takes back the last step and its points (a shown 
 | Part                  | Where                                                                                                                                  | Notes                                                                                                                                                                           |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Content and preflight | [content.ts](../../src/utils/rankedAnswers/content.ts)                                                                                    | Zod schema shared by server and editor. Drafts may be unfinished; preflight lists what blocks starting and what's worth knowing.                                                |
-| Engine                | [engine.ts](../../src/utils/rankedAnswers/engine.ts)                                                                                      | Pure reducer: (state, host action) → (state, points). All six styles, buzzer or secret face-offs, practice and spare boards, tie-breaks between chosen teams, undo.            |
+| Engine                | [engine.ts](../../src/utils/rankedAnswers/engine.ts)                                                                                      | Pure reducer: (state, host action) → (state, points). Handles team turns, buzzer or secret face-offs, practice and spare boards, tie-breaks and undo. |
 | Public projection     | [projection.ts](../../src/utils/rankedAnswers/projection.ts)                                                                              | What players and the display get: hidden rows carry no text and no points.                                                                                                      |
 | Service and API       | [rankedAnswersService.ts](../../src/server/modes/rankedAnswersService.ts), [rankedAnswers.ts](../../src/server/api/routers/rankedAnswers.ts) | Owner and co-host only (`runGame`). Each action runs under the game lock and awards points through the shared score writer in the same transaction.                             |
 | Host desk             | [RankedAnswersPanel](../../src/app/_components/client/RankedAnswersPanel/index.tsx)                                                       | Editor (rules, boards, per-answer points, multipliers, sample boards, JSON import/export, live preflight), then step-by-step controls with the hidden answers shown in italics. |

@@ -56,7 +56,10 @@ export function GameBuzzerTab({ gameUserId }: { gameUserId: string }) {
       <Button
         onClick={() => {
           buzzIn.reset();
-          buzzIn.mutate({ requestId: newRequestId() });
+          buzzIn.mutate({
+            requestId: newRequestId(),
+            expectedWindow: live.data?.game.buzzerWindow,
+          });
         }}
         disabled={disabled}
         aria-describedby="buzzer-status"

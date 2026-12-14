@@ -408,7 +408,7 @@ describe("rules chosen at game creation", () => {
         answerId: main.answers[0]!.id,
       }),
     ).rejects.toMatchObject({
-      message: "That team is sitting out until another answer is found.",
+      message: "That team isn't eligible for this turn.",
     });
     await act(ra, {
       type: "raceAnswer",
@@ -532,7 +532,12 @@ describe("score history and handoff (W23)", () => {
     const content = sampleContent(2);
     content.rules = presetRules("buzzRace", 2);
     await ra.saveDraft({ draft: content, expectedRevision: 0 });
+    const guest = await joinAsGuest(created.game.code);
+    await guest.player.gameUser.changeTeams({
+      gameTeamId: created.gameTeams[0]!.id,
+    });
     await ra.start();
+    await act(ra, { type: "startBoard", boardId: "tree" });
     await created.admin.gameAdmin.startBuzzer();
     const [a] = created.gameTeams.map((t) => t.id);
     await created.admin.gameAdmin.addScore({

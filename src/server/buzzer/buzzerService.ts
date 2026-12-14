@@ -10,6 +10,12 @@ import {
 import { err, ok, type Result } from "neverthrow";
 
 import { db as defaultDb } from "@/server/db";
+import {
+  currentRankedPhoneTeams,
+  hasBuzzParticipant,
+  newWindow,
+  replaceRankedWindow,
+} from "@/server/buzzer/rankedWindow";
 import { mayActForTeam } from "@/server/roster/captains";
 import {
   withGameLock,
@@ -39,7 +45,9 @@ export type BuzzError =
   | { kind: "notListening" }
   | { kind: "gameFinished" }
   | { kind: "teamRejected" }
+  | { kind: "rankedTeamIneligible" }
   | { kind: "requestIdReused" }
+  | { kind: "buzzWindowChanged" }
   /** Captains-only game: someone else buzzes for this team. */
   | { kind: "captainOnly"; captain: string };
 
@@ -55,6 +63,8 @@ export type BuzzerControlError =
   | { kind: "queueEntryNotFound" }
   | { kind: "queueEntryNotActive" }
   | { kind: "buzzerOpenModeChange" }
+  | { kind: "rankedBoardControlsBuzzer" }
+  | { kind: "noRankedBuzzers" }
   | { kind: "nothingToUndoBuzzer" }
   | { kind: "nothingToRedoBuzzer" };
 
@@ -312,6 +322,7 @@ async function hostAction(
   work: (
     tx: GameTx,
     game: GameRow,
+    rankedTeams: string[] | null,
   ) => Promise<Result<{ label: string } | null, BuzzerControlError>>,
 ): Promise<Result<Changed, BuzzerControlError>> {
   const outcome = await withGameLock(gameId, async (tx) => {
@@ -324,10 +335,14 @@ async function hostAction(
         buzzerMode: true,
       },
     });
-    const before = await takeSnapshot(tx, gameId);
-    const done = await work(tx, game);
+    const rankedTeams = await currentRankedPhoneTeams(tx, gameId);
+    const before = rankedTeams === null ? await takeSnapshot(tx, gameId) : null;
+    const done = await work(tx, game, rankedTeams);
     if (done.isErr()) return err<Changed, BuzzerControlError>(done.error);
     if (!done.value) return ok<Changed, BuzzerControlError>({ changed: false });
+    // The ranked board owns undo; a technical snapshot could resurrect a
+    // holder the board has already released.
+    if (!before) return ok<Changed, BuzzerControlError>({ changed: true });
     const { past } = await readHistory(tx, gameId);
     await writeHistory(
       tx,
@@ -347,15 +362,6 @@ async function hostAction(
   return outcome.isErr() ? err(outcome.error) : outcome.value;
 }
 
-/** Starts a new question with a window number never used before. */
-async function newWindow(tx: GameTx, gameId: string) {
-  await tx.$executeRaw`
-    UPDATE "Game"
-    SET "buzzerWindowHigh" = GREATEST("buzzerWindowHigh", "buzzerWindow") + 1,
-        "buzzerWindow" = GREATEST("buzzerWindowHigh", "buzzerWindow") + 1
-    WHERE id = ${gameId}`;
-}
-
 // ------------------------------------------------------------- host actions
 
 /**
@@ -365,9 +371,20 @@ async function newWindow(tx: GameTx, gameId: string) {
  * game.
  */
 export function openBuzzer(gameId: string) {
-  return hostAction(gameId, async (tx, game) => {
+  return hostAction(gameId, async (tx, game, rankedTeams) => {
     if (game.status === GameStatus.finished) {
       return err({ kind: "gameFinished" as const });
+    }
+    if (rankedTeams !== null) {
+      if (!(await hasBuzzParticipant(tx, gameId, rankedTeams))) {
+        return err({ kind: "noRankedBuzzers" as const });
+      }
+      if (game.isBuzzerListening) return ok(null);
+      if (await getBuzzWinner(gameId, tx, rankedTeams)) {
+        return err({ kind: "rankedBoardControlsBuzzer" as const });
+      }
+      await replaceRankedWindow(tx, gameId, rankedTeams, true);
+      return ok({ label: "Open Ranked Answers buzzer" });
     }
     if (game.isBuzzerListening) return ok(null);
     let label = "Open buzzer";
@@ -418,7 +435,11 @@ export function pauseBuzzer(gameId: string) {
 
 /** Next question: clears every team's state and the queue, buzzer closed. */
 export function resetBuzzer(gameId: string) {
-  return hostAction(gameId, async (tx) => {
+  return hostAction(gameId, async (tx, _game, rankedTeams) => {
+    if (rankedTeams !== null) {
+      await replaceRankedWindow(tx, gameId, rankedTeams, false);
+      return ok({ label: "Reset Ranked Answers buzzer" });
+    }
     await tx.gameTeam.updateMany({
       where: { gameId },
       data: { buzzerState: BuzzerState.available },
@@ -434,16 +455,26 @@ export function resetBuzzer(gameId: string) {
 
 /** Switches between first-buzz and queue mode. Only while closed. */
 export function setBuzzerMode(gameId: string, mode: BuzzerMode) {
-  return hostAction(gameId, async (tx, game) => {
+  return hostAction(gameId, async (tx, game, rankedTeams) => {
     if (game.buzzerMode === mode) return ok(null);
+    if (
+      rankedTeams !== null &&
+      (await getBuzzWinner(gameId, tx, rankedTeams))
+    ) {
+      return err({ kind: "rankedBoardControlsBuzzer" as const });
+    }
     if (game.isBuzzerListening) {
       return err({ kind: "buzzerOpenModeChange" as const });
     }
-    await tx.gameTeam.updateMany({
-      where: { gameId },
-      data: { buzzerState: BuzzerState.available },
-    });
-    await newWindow(tx, gameId);
+    if (rankedTeams !== null) {
+      await replaceRankedWindow(tx, gameId, rankedTeams, false);
+    } else {
+      await tx.gameTeam.updateMany({
+        where: { gameId },
+        data: { buzzerState: BuzzerState.available },
+      });
+      await newWindow(tx, gameId);
+    }
     await tx.game.update({ where: { id: gameId }, data: { buzzerMode: mode } });
     return ok({
       label:
@@ -521,7 +552,10 @@ export function judgeQueueEntry(
   entryId: string,
   verdict: QueueVerdict,
 ) {
-  return hostAction(gameId, async (tx, game) => {
+  return hostAction(gameId, async (tx, game, rankedTeams) => {
+    if (rankedTeams !== null) {
+      return err({ kind: "rankedBoardControlsBuzzer" as const });
+    }
     const entry = await tx.buzzQueueEntry.findFirst({
       where: { id: entryId, gameId, window: game.buzzerWindow },
     });
@@ -591,6 +625,11 @@ async function moveInHistory(
   direction: "undo" | "redo",
 ): Promise<Result<Changed, BuzzerControlError>> {
   const outcome = await withGameLock(gameId, async (tx) => {
+    if ((await currentRankedPhoneTeams(tx, gameId)) !== null) {
+      return err<Changed, BuzzerControlError>({
+        kind: "rankedBoardControlsBuzzer",
+      });
+    }
     const { past, future } = await readHistory(tx, gameId);
     const from = direction === "undo" ? past : future;
     const entry = from.at(-1);
@@ -642,10 +681,12 @@ export async function buzzIn({
   gameId,
   gameUserId,
   requestId,
+  expectedWindow,
 }: {
   gameId: string;
   gameUserId: string;
   requestId?: string;
+  expectedWindow?: number;
 }): Promise<Result<BuzzOutcome, BuzzError>> {
   // Within this process, one first-buzz claim per game at a time: the rest
   // wait for it without holding a database connection, then are answered
@@ -662,13 +703,18 @@ export async function buzzIn({
     });
     if (settled) return settled;
     if (mode === BuzzerMode.queue) {
-      return queueBuzzIn({ gameId, gameUserId, requestId });
+      return queueBuzzIn({ gameId, gameUserId, requestId, expectedWindow });
     }
     const inFlight = claimsInFlight.get(gameId);
     if (!inFlight) break;
     await inFlight.catch(() => undefined);
   }
-  const attempt = claimFirstBuzz({ gameId, gameUserId, requestId });
+  const attempt = claimFirstBuzz({
+    gameId,
+    gameUserId,
+    requestId,
+    expectedWindow,
+  });
   claimsInFlight.set(gameId, attempt);
   try {
     return await attempt;
@@ -685,13 +731,15 @@ async function claimFirstBuzz({
   gameId,
   gameUserId,
   requestId,
+  expectedWindow,
 }: {
   gameId: string;
   gameUserId: string;
   requestId?: string;
+  expectedWindow?: number;
 }): Promise<Result<BuzzOutcome, BuzzError>> {
   const gameUser = await defaultDb.gameUser.findFirst({
-    where: { id: gameUserId, gameId },
+    where: { id: gameUserId, gameId, removedAt: null },
     select: {
       gameTeamId: true,
       gameTeam: { select: { captainId: true } },
@@ -702,7 +750,6 @@ async function claimFirstBuzz({
   if (!gameUser.gameTeamId || !gameUser.gameTeam) {
     return err({ kind: "notOnTeam" });
   }
-  const gameTeamId = gameUser.gameTeamId;
   const rules = gameUser.game;
   // Checked before the claim, so a teammate's buzz never closes the window.
   if (!mayActForTeam(rules, gameUser.gameTeam, gameUserId)) {
@@ -728,14 +775,31 @@ async function claimFirstBuzz({
           AND "buzzerMode" = 'first'::"BuzzerMode"
         RETURNING "buzzerWindow", "captainsOnly", format AS "playerGrouping"`;
       if (closed.length === 0) return null;
+      if (
+        expectedWindow !== undefined &&
+        closed[0]!.buzzerWindow !== expectedWindow
+      ) {
+        throw new BuzzRejected({ kind: "buzzWindowChanged" });
+      }
 
       // Re-read under the lock: the host may have reopened the buzzer (which
       // rejects the previous winner's team) since the checks above.
-      const team = await tx.gameTeam.findFirst({
-        where: { id: gameTeamId, gameId },
-        select: { buzzerState: true, captainId: true },
+      const current = await tx.gameUser.findFirst({
+        where: { id: gameUserId, gameId, removedAt: null },
+        select: {
+          gameTeam: {
+            select: { id: true, buzzerState: true, captainId: true },
+          },
+        },
       });
+      if (!current) throw new BuzzRejected({ kind: "participantNotFound" });
+      const team = current.gameTeam;
       if (!team) throw new BuzzRejected({ kind: "notOnTeam" });
+      const gameTeamId = team.id;
+      const eligible = await currentRankedPhoneTeams(tx, gameId);
+      if (eligible !== null && !eligible.includes(gameTeamId)) {
+        throw new BuzzRejected({ kind: "rankedTeamIneligible" });
+      }
       // The captain or the rule may have changed since the check above:
       // decide with what the lock holds.
       if (!mayActForTeam(closed[0]!, team, gameUserId)) {
@@ -785,10 +849,12 @@ async function queueBuzzIn({
   gameId,
   gameUserId,
   requestId,
+  expectedWindow,
 }: {
   gameId: string;
   gameUserId: string;
   requestId?: string;
+  expectedWindow?: number;
 }): Promise<Result<BuzzOutcome, BuzzError>> {
   const outcome = await withGameLock(
     gameId,
@@ -816,7 +882,7 @@ async function queueBuzzIn({
           },
         }),
         tx.gameUser.findFirst({
-          where: { id: gameUserId, gameId },
+          where: { id: gameUserId, gameId, removedAt: null },
           select: {
             gameTeamId: true,
             gameTeam: { select: { buzzerState: true, captainId: true } },
@@ -827,6 +893,10 @@ async function queueBuzzIn({
       if (!gameUser.gameTeamId || !gameUser.gameTeam) {
         return err({ kind: "notOnTeam" });
       }
+      const eligible = await currentRankedPhoneTeams(tx, gameId);
+      if (eligible !== null && !eligible.includes(gameUser.gameTeamId)) {
+        return err({ kind: "rankedTeamIneligible" });
+      }
       if (gameUser.gameTeam.buzzerState === BuzzerState.rejected) {
         return err({ kind: "teamRejected" });
       }
@@ -834,6 +904,9 @@ async function queueBuzzIn({
         return err(await captainOnly(tx, gameUser.gameTeam.captainId));
       }
       const window = game.buzzerWindow;
+      if (expectedWindow !== undefined && window !== expectedWindow) {
+        return err({ kind: "buzzWindowChanged" });
+      }
       const active = await tx.buzzQueueEntry.findFirst({
         where: {
           gameId,
@@ -941,9 +1014,9 @@ async function settledOutcome({
     }
   }
   const gameUser = await defaultDb.gameUser.findFirst({
-    where: { id: gameUserId, gameId },
+    where: { id: gameUserId, gameId, removedAt: null },
     select: {
-      gameTeam: { select: { buzzerState: true } },
+      gameTeam: { select: { id: true, buzzerState: true } },
       game: {
         select: { status: true, isBuzzerListening: true, buzzerMode: true },
       },
@@ -958,6 +1031,10 @@ async function settledOutcome({
     return { settled: err({ kind: "teamRejected" }), mode };
   }
   if (gameUser.gameTeam.buzzerState === BuzzerState.selected) {
+    const eligible = await currentRankedPhoneTeams(defaultDb, gameId);
+    if (eligible !== null && !eligible.includes(gameUser.gameTeam.id)) {
+      return { settled: err({ kind: "rankedTeamIneligible" }), mode };
+    }
     return { settled: ok({ accepted: true, replayed: true }), mode };
   }
   if (gameUser.game.status === GameStatus.finished) {
@@ -978,6 +1055,8 @@ async function settledOutcome({
 export async function getBuzzWinner(
   gameId: string,
   client: PrismaClient | GameTx = defaultDb,
+  /** While judging, only an eligible *active* claim holds the ranked floor. */
+  eligible?: string[],
 ): Promise<BuzzWinner | null> {
   const game = await client.game.findUnique({
     where: { id: gameId },
@@ -990,7 +1069,10 @@ export async function getBuzzWinner(
       where: {
         gameId,
         window: game.buzzerWindow,
-        status: { in: [BuzzQueueStatus.answering, BuzzQueueStatus.correct] },
+        status: eligible
+          ? BuzzQueueStatus.answering
+          : { in: [BuzzQueueStatus.answering, BuzzQueueStatus.correct] },
+        ...(eligible ? { gameTeamId: { in: eligible } } : {}),
       },
       orderBy: { position: "asc" },
     });
@@ -1003,11 +1085,17 @@ export async function getBuzzWinner(
     where: { gameId_window: { gameId, window: game.buzzerWindow } },
   });
   if (current) {
-    return { gameUserId: current.gameUserId, gameTeamId: current.gameTeamId };
+    return !eligible || eligible.includes(current.gameTeamId)
+      ? { gameUserId: current.gameUserId, gameTeamId: current.gameTeamId }
+      : null;
   }
 
   const legacySelected = await client.gameTeam.findFirst({
-    where: { gameId, buzzerState: BuzzerState.selected },
+    where: {
+      gameId,
+      buzzerState: BuzzerState.selected,
+      ...(eligible ? { id: { in: eligible } } : {}),
+    },
     select: { id: true },
   });
   return legacySelected

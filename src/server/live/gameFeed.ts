@@ -20,7 +20,7 @@ type GameEntry<T> = {
   latest?: T;
 };
 
-export type GameFeedOptions = {
+export type GameFeedOptions<T> = {
   /**
    * Bus topics that trigger a reload; defaults to the game itself. For
    * example chat reloads on chat changes and on roster changes.
@@ -33,6 +33,8 @@ export type GameFeedOptions = {
    * notification was lost (for example while Redis was down).
    */
   refreshEveryMs?: number;
+  /** Recheck sensitive snapshots on join and on the timer, rather than replaying them. */
+  revalidateCached?: (value: T) => boolean;
   /** Load errors that end every subscription (for example a deleted game). */
   isTerminal?: (error: Error) => boolean;
 };
@@ -56,7 +58,7 @@ export class GameFeed<T> {
     private readonly name: string,
     private readonly bus: () => GameChangeBus,
     private readonly load: (gameId: string) => Promise<Result<T, Error>>,
-    private readonly options: GameFeedOptions = {},
+    private readonly options: GameFeedOptions<T> = {},
   ) {}
 
   /** Yields the current state, then every later change, until `signal` aborts. */
@@ -89,7 +91,10 @@ export class GameFeed<T> {
       // will reach this subscriber too; any later change triggers a reload.
       if (entry.reading) {
         // The read in progress delivers to every sink, this one included.
-      } else if (entry.latest !== undefined) {
+      } else if (
+        entry.latest !== undefined &&
+        !this.options.revalidateCached?.(entry.latest)
+      ) {
         sink.pending = { value: entry.latest };
       } else {
         void this.refresh(gameId, entry);
@@ -128,10 +133,15 @@ export class GameFeed<T> {
         this.bus().listen(topic, () => void this.refresh(gameId, created)),
       );
       const timer = this.options.refreshEveryMs
-        ? setInterval(
-            () => void this.refresh(gameId, created),
-            this.options.refreshEveryMs,
-          )
+        ? setInterval(() => {
+            if (
+              !this.options.revalidateCached ||
+              (created.latest !== undefined &&
+                this.options.revalidateCached(created.latest))
+            ) {
+              void this.refresh(gameId, created);
+            }
+          }, this.options.refreshEveryMs)
         : undefined;
       timer?.unref?.();
       created.unlisten = () => {

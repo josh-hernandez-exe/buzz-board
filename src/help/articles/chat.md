@@ -6,15 +6,18 @@ Chat is off in new games. On the host desk, open the **Chat** tab and turn on **
 
 ## Who can see my messages?
 
-- **Everyone** is seen by every player and organizer in the game.
+- **Everyone** is seen by every player and organizer. If the host or a co-host turns on **Project Everyone chat on the audience display**, anyone with that display link can also read **new** Everyone messages. Look for the warning above the message box before sending.
 - **Your team's channel** is seen by your current team and the organizers. If you move to another team, you see that team's channel instead, including its earlier messages, and you no longer see your old team's.
 - Organizers (owner, co-hosts and moderators) post as **Organizer** with their role, never with their account name.
 
 Chat is for this game only. Don't post private details such as recovery links, passwords or addresses.
 
+Projection is off by default and separate from **Chat for this game**. The display is read-only and shows only the latest four eligible texts, not authors or team messages. Turning either setting off hides projected text on open displays. Turning it back on starts fresh; earlier messages do not reappear. Removing a message or clearing Everyone history also removes that text from the display.
+
 ## Why can't I send a message?
 
 - **Chat is turned off for this game.** Ask your host to turn it on.
+- **Everyone chat is now on the public audience display.** Projection changed as you sent. Your draft was not posted. Read the warning, review the text and only send again if you want it shown.
 - **You're muted.** An organizer muted you for 10 minutes, or until they unmute you sooner. You can still buzz and play.
 - **Only organizers can post here right now.** The channel is in staff-only mode, for example while answers are being collected.
 - **Slow mode is on.** Wait a few seconds between messages.

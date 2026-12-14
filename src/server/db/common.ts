@@ -1,5 +1,6 @@
 import type { Game } from "@/generated/prisma/client";
 import { db } from "@/server/db";
+import { readProjectedChat } from "@/server/chat/projectedChat";
 import type { Result } from "neverthrow";
 
 import { parseScoreMap } from "@/server/scores/scoreMath";
@@ -34,6 +35,8 @@ export async function getPublicGameState({
       status: true,
       code: true,
       joiningOpen: true,
+      chatEnabled: true,
+      chatProjectionAfterSequence: true,
       gameMode: {
         select: {
           kind: true,
@@ -78,6 +81,10 @@ export async function getPublicGameState({
   const scoreboardState = parseScoreMap(game.scoreboard?.currentState?.state);
 
   const data: PublicGameState = {
+    projectedChat:
+      game.chatEnabled && game.chatProjectionAfterSequence !== null
+        ? await readProjectedChat(gameId)
+        : null,
     game: {
       id: game.id,
       name: game.name,
@@ -117,6 +124,7 @@ export async function getPrivateGameState({ gameId }: { gameId: Game["id"] }) {
   const game = await db.game.findUnique({
     select: {
       id: true,
+      buzzerWindow: true,
       name: true,
       playerGrouping: true,
       code: true,
@@ -209,6 +217,7 @@ export async function getPrivateGameState({ gameId }: { gameId: Game["id"] }) {
     ),
     game: {
       id: game.id,
+      buzzerWindow: game.buzzerWindow,
       name: game.name,
       code: game.code,
       playerGrouping: game.playerGrouping,

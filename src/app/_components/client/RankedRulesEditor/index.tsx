@@ -37,6 +37,8 @@ export function matchPreset(rules: Rules): PresetId | null {
         "scoring",
         "sharedAnswers",
         "raceLockout",
+        "possession",
+        "rotateSpeakers",
       ] as const
     ).every((k) => !shown[k] || r[k] === current[k]);
     if (same) return preset.id;
@@ -348,16 +350,59 @@ export function RankedRulesEditor({
             )}
             {show.turnCycles && (
               <NumberField
-                label={
-                  rules.playStyle === "passAlong"
-                    ? "Turns per team per board"
-                    : "Answers per team per board"
-                }
+                label="Turns per team per board"
                 value={rules.turnCycles}
                 min={1}
                 max={4}
                 onChange={(turnCycles) => set({ turnCycles })}
               />
+            )}
+            {show.possession && (
+              <Choice
+                label="Team possession"
+                value={r.possession}
+                options={[
+                  ["oneGuess", "One guess per turn"],
+                  ["streak", "Keep the floor on a correct answer"],
+                ]}
+                onChange={(possession) => set({ possession })}
+              />
+            )}
+            {show.teamStrikeLimit && (
+              <label className="flex flex-col gap-1">
+                Misses before sitting out the board
+                <select
+                  className={field}
+                  value={r.teamStrikeLimit ?? ""}
+                  onChange={(e) =>
+                    set({
+                      teamStrikeLimit: e.target.value
+                        ? Number(e.target.value)
+                        : null,
+                    })
+                  }
+                >
+                  <option value="">No board elimination</option>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-muted-foreground text-xs">
+                  Try 1 miss for four or more teams, or 3 for two.
+                </span>
+              </label>
+            )}
+            {show.rotateSpeakers && (
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={r.rotateSpeakers}
+                  onChange={(e) => set({ rotateSpeakers: e.target.checked })}
+                />
+                Rotate speakers within each team
+              </label>
             )}
             {show.endOnEmptyCycle && (
               <Choice

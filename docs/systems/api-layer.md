@@ -171,6 +171,7 @@ Helpers at the top of [gameAdmin.ts](../../src/server/api/routers/gameAdmin.ts):
 | `live` (subscription) | `chatProcedure` | `liveFeeds.chat` with `projectChatPulse`; re-checks membership and drops identical pulses |
 | `send` | `chatProcedure` | `sendMessage` (`requestId` required, chat rate limit); `emitChatChanged` unless replayed |
 | `setEnabled` | `runGame` | `setChatEnabled` |
+| `setProjection` | `runGame` | `setChatProjection` sets a fresh Everyone cutoff; the anonymous public game-state loader projects bodies only |
 | `moderation.recent`, `mutes` | `moderateChat` | `mergedRecent`, `listMutes` |
 | `moderation.remove`, `mute`, `unmute`, `setPolicy`, `pin`, `clear` | `moderateChat` | `removeMessage`, `muteActor`, `unmuteActor`, `setChannelPolicy`, `pinMessage`, `clearHistory`; each announces with `emitChatChanged` |
 

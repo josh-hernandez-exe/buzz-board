@@ -240,6 +240,7 @@ export const gameUserRouter = createTRPCRouter({
     .input(
       z
         .object({
+          expectedWindow: z.number().int().nonnegative().optional(),
           requestId: z
             .string()
             .min(8)
@@ -255,6 +256,7 @@ export const gameUserRouter = createTRPCRouter({
         gameId: gameUser.gameId,
         gameUserId: gameUser.id,
         requestId: input?.requestId,
+        expectedWindow: input?.expectedWindow,
       });
       if (result.isErr()) {
         throw toTRPCError(result.error);

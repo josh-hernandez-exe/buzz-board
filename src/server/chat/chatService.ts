@@ -36,6 +36,7 @@ import {
 export type ChatError =
   | GameTransactionError
   | { kind: "chatDisabled" }
+  | { kind: "projectionNoticeRequired" }
   | { kind: "chatClosed" }
   | { kind: "channelNotFound" }
   | { kind: "channelStaffOnly" }
@@ -283,6 +284,7 @@ async function viewsOf(
 
 export type SendResult = {
   message: ChatMessageView;
+  affectsProjection: boolean;
   /** True when this request ID was already accepted. */
   replayed: boolean;
 };
@@ -298,6 +300,7 @@ export async function sendMessage({
   channelKey,
   body: rawBody,
   requestId,
+  projectionNoticeShown = false,
   now = new Date(),
 }: {
   gameId: string;
@@ -305,6 +308,7 @@ export async function sendMessage({
   channelKey: string;
   body: string;
   requestId: string;
+  projectionNoticeShown?: boolean;
   now?: Date;
 }): Promise<Result<SendResult, ChatError>> {
   const normalized = normalizeChatBody(rawBody);
@@ -333,7 +337,7 @@ export async function sendMessage({
       return err({ kind: "requestIdReused" });
     }
     const [message] = await viewsOf(gameId, [existing], actor, now);
-    return ok({ message: message!, replayed: true });
+    return ok({ message: message!, replayed: true, affectsProjection: false });
   };
 
   const earlier = await replay();
@@ -359,16 +363,36 @@ export async function sendMessage({
 
   try {
     const result = await db.$transaction(
-      async (tx): Promise<Result<ChatMessage, ChatError>> => {
+      async (
+        tx,
+      ): Promise<
+        Result<{ message: ChatMessage; affectsProjection: boolean }, ChatError>
+      > => {
         // Shared chat lock: sends don't block each other (or buzzes and
         // scores), but a mute, finish or channel-policy change can't
         // interleave with the checks below.
         await lockChatGate(tx, gameId, "shared");
-        const [game] = await tx.$queryRaw<
-          { status: GameStatus; chatEnabled: boolean }[]
-        >`SELECT status, "chatEnabled" FROM "Game" WHERE id = ${gameId}`;
+        const game = await tx.game.findUnique({
+          where: { id: gameId },
+          select: {
+            status: true,
+            chatEnabled: true,
+            chatProjectionAfterSequence: true,
+          },
+        });
         if (!game) return err({ kind: "gameNotFound", gameId });
         if (!game.chatEnabled) return err({ kind: "chatDisabled" });
+        const affectsProjection =
+          channelKey === GAME_CHANNEL_KEY &&
+          game.chatProjectionAfterSequence !== null;
+        // A toggle may have raced a send from a composer still showing private chat.
+        if (
+          actor.kind === "player" &&
+          affectsProjection &&
+          !projectionNoticeShown
+        ) {
+          return err({ kind: "projectionNoticeRequired" });
+        }
         if (game.status === GameStatus.finished && actor.kind === "player") {
           return err({ kind: "chatClosed" });
         }
@@ -418,18 +442,22 @@ export async function sendMessage({
             createdAt: now,
           },
         });
-        return ok(message);
+        return ok({ message, affectsProjection });
       },
     );
     if (result.isErr()) return err(result.error);
     const [message] = await viewsOf(
       gameId,
-      [result.value],
+      [result.value.message],
       actor,
       now,
       channelKey,
     );
-    return ok({ message: message!, replayed: false });
+    return ok({
+      message: message!,
+      replayed: false,
+      affectsProjection: result.value.affectsProjection,
+    });
   } catch (error) {
     // A concurrent retry of the same request won the race.
     if (isUniqueViolation(error)) {
@@ -611,7 +639,11 @@ export async function chatStatus({
   const [game, mute, keys] = await Promise.all([
     db.game.findUniqueOrThrow({
       where: { id: gameId },
-      select: { chatEnabled: true, status: true },
+      select: {
+        chatEnabled: true,
+        chatProjectionAfterSequence: true,
+        status: true,
+      },
     }),
     activeMute(db, gameId, actorKey(actor), now),
     channelKeysFor(gameId, actor),
@@ -627,6 +659,7 @@ export async function chatStatus({
   });
   return {
     enabled: game.chatEnabled,
+    projectionEnabled: game.chatProjectionAfterSequence !== null,
     readOnly: game.status === GameStatus.finished && actor.kind === "player",
     muted: mute ? { until: mute.until } : null,
     channels: await Promise.all(
@@ -686,7 +719,7 @@ async function bumpChannel(
 }
 
 type StaffActor = Extract<ChatActor, { kind: "staff" }>;
-type Changed = { changed: boolean };
+type Changed = { changed: boolean; affectsProjection?: boolean };
 
 /** Removes a message's text for everyone. It cannot be restored. */
 export async function removeMessage({
@@ -708,7 +741,12 @@ export async function removeMessage({
       async (tx): Promise<Result<Changed, ChatError>> => {
         const message = await tx.chatMessage.findFirst({
           where: { id: messageId, gameId },
-          include: { channel: true },
+          include: {
+            channel: true,
+            game: {
+              select: { chatEnabled: true, chatProjectionAfterSequence: true },
+            },
+          },
         });
         if (!message) return err({ kind: "messageNotFound" });
         if (message.removedAt) return ok({ changed: false });
@@ -733,7 +771,14 @@ export async function removeMessage({
           channel: message.channel.key,
           ...(reason ? { reason } : {}),
         });
-        return ok({ changed: true });
+        return ok({
+          changed: true,
+          affectsProjection:
+            message.channel.key === GAME_CHANNEL_KEY &&
+            message.game.chatEnabled &&
+            message.game.chatProjectionAfterSequence !== null &&
+            message.sequence > message.game.chatProjectionAfterSequence,
+        });
       },
     ),
   );
@@ -986,13 +1031,52 @@ export async function clearHistory({
         await logModeration(tx, gameId, staff.userId, "chat.clear", {
           channel: channel.key,
         });
-        return ok({ changed: true });
+        return ok({
+          changed: true,
+          affectsProjection:
+            channel.key === GAME_CHANNEL_KEY &&
+            !!(await tx.game.findFirst({
+              where: {
+                id: gameId,
+                chatEnabled: true,
+                chatProjectionAfterSequence: { not: null },
+              },
+              select: { id: true },
+            })),
+        });
       },
     ),
   );
 }
 
-/** Turns chat on or off for the whole game. */
+async function everyoneSequence(tx: GameTx, gameId: string) {
+  const channel = await tx.chatChannel.findUnique({
+    where: { gameId_key: { gameId, key: GAME_CHANNEL_KEY } },
+    select: { lastSequence: true },
+  });
+  return channel?.lastSequence ?? 0;
+}
+
+/** Set the audience cutoff while no send (including a first-ever send) can commit. */
+export async function setChatProjection(gameId: string, enabled: boolean) {
+  return withGameLock(gameId, async (tx) => {
+    await lockChatGate(tx, gameId, "exclusive");
+    const updated = await tx.game.updateMany({
+      where: {
+        id: gameId,
+        chatProjectionAfterSequence: enabled ? null : { not: null },
+      },
+      data: {
+        chatProjectionAfterSequence: enabled
+          ? await everyoneSequence(tx, gameId)
+          : null,
+      },
+    });
+    return { changed: updated.count > 0 };
+  });
+}
+
+/** Turns chat on or off without changing the separate projection preference. */
 export async function setChatEnabled(gameId: string, enabled: boolean) {
   return flatten(
     await withGameLock(
@@ -1003,6 +1087,14 @@ export async function setChatEnabled(gameId: string, enabled: boolean) {
           where: { id: gameId, chatEnabled: !enabled },
           data: { chatEnabled: enabled },
         });
+        if (count && !enabled) {
+          await tx.game.updateMany({
+            where: { id: gameId, chatProjectionAfterSequence: { not: null } },
+            data: {
+              chatProjectionAfterSequence: await everyoneSequence(tx, gameId),
+            },
+          });
+        }
         return ok({ changed: count > 0 });
       },
     ),

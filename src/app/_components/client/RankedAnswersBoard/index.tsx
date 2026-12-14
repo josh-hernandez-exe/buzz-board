@@ -41,6 +41,11 @@ export function boardStatus(board: PublicBoard, names: TeamNames): string {
     case "open":
       return "Shout it out! Any team can answer";
     case "race": {
+      if (board.control)
+        return `${name(board.control)} keeps the floor. No new buzz needed.`;
+      if (board.cycleUsed.length) {
+        return `Cycle ${board.cycle}: ${list(board.eligibleBuzzTeams, names)} can buzz.`;
+      }
       const out = board.lockedOut.length;
       return out > 0
         ? `Buzz in to answer! Sitting out: ${list(board.lockedOut, names)}`
@@ -52,6 +57,8 @@ export function boardStatus(board: PublicBoard, names: TeamNames): string {
         return `${list(board.bankWinners, names)} ${board.bankWinners.length === 1 ? "takes" : "take"} the bank: ${board.bank} points`;
       }
       if (board.endedBy === "cleared") return "Board cleared!";
+      if (board.endedBy === "allOut")
+        return "Board over: every team struck out";
       if (board.endedBy === "emptyCycle") {
         return "Board over: a full round found nothing new";
       }

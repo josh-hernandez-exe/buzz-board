@@ -3,9 +3,17 @@
  * have no text and no points, so nothing about an unrevealed answer leaves
  * the server. Pure; the host's full view is a separate staff-only query.
  */
-import { type Content, LIMITS, pointsFor, resolveRules } from "./content";
+import {
+  type Content,
+  isRotationStyle,
+  LIMITS,
+  pointsFor,
+  resolveRules,
+} from "./content";
 import {
   currentTurnTeam,
+  eligibleBuzzTeams,
+  rotationProgress,
   stealersOf,
   type EngineState,
   type BoardState,
@@ -50,8 +58,13 @@ export type PublicBoard = {
   stealTakesBank: boolean;
   /** Pass-along: a team keeps the turn while it finds answers. */
   keepTurnOnHit: boolean;
-  /** Buzz race: teams sitting out right now. */
+  /** Teams sitting out due to misses, distinct from teams that used this cycle's turn. */
   lockedOut: string[];
+  eligibleBuzzTeams: string[];
+  cycle: number;
+  cycleUsed: string[];
+  teamStrikes: Record<string, number>;
+  teamStrikeLimit: number | null;
   /** Face-off styles: rows build a bank, or score at once. */
   usesBank: boolean;
   /** The host voided the board: no points from it count. */
@@ -94,7 +107,11 @@ export function projectPublic(
         return {
           rank: i + 1,
           text: shown ? a.text : null,
-          points: shown ? (scoring ? pointsFor(rules, board, i + 1) : 0) : null,
+          points: shown
+            ? scoring && !shown.leftover
+              ? pointsFor(rules, board, i + 1)
+              : 0
+            : null,
           teams: shown?.teams ?? [],
           leftover: shown?.leftover ?? false,
         };
@@ -117,8 +134,17 @@ export function projectPublic(
       stealers: b.phase === "steal" ? stealersOf(rules, b) : [],
       stealTakesBank:
         opts.scoring === "bank" && opts.stealReward === "bankPlusRow",
-      keepTurnOnHit: rules.playStyle === "passAlong",
+      keepTurnOnHit:
+        isRotationStyle(rules.playStyle) && opts.possession === "streak",
       lockedOut: b.lockedOut ?? [],
+      eligibleBuzzTeams: eligibleBuzzTeams(b),
+      ...rotationProgress(b),
+      teamStrikes: b.teamStrikes ?? {},
+      teamStrikeLimit: isRotationStyle(rules.playStyle)
+        ? opts.teamStrikeLimit
+        : rules.playStyle === "buzzRace" && opts.raceLockout === "afterStrikes"
+          ? opts.strikes
+          : null,
       usesBank: opts.scoring === "bank",
       voided: b.voided ?? false,
       endedBy: b.endedBy ?? null,

@@ -40,6 +40,11 @@ export async function* endWhenGameDeleted<T>(
 
 /** Bus topic for chat changes, separate so chat never reloads game state. */
 export const chatTopic = (gameId: string) => `chat:${gameId}`;
+const projectionTopic = (gameId: string) => `projected-chat:${gameId}`;
+
+export async function emitProjectionChanged(gameId: string) {
+  await gameChangeBus().notify(projectionTopic(gameId));
+}
 
 /**
  * Chat change signals. Reloads on chat changes and on game changes (names,
@@ -65,7 +70,12 @@ export const liveFeeds = {
     "public game state",
     gameChangeBus,
     (gameId) => getPublicGameState({ gameId }),
-    { isTerminal: gameGone },
+    {
+      topics: (gameId) => [gameId, projectionTopic(gameId)],
+      isTerminal: gameGone,
+      refreshEveryMs: 5_000,
+      revalidateCached: (state) => state.projectedChat !== null,
+    },
   ),
   privateGameState: new GameFeed<PrivateGameState>(
     "private game state",

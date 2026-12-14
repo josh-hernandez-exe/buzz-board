@@ -1,7 +1,7 @@
 /**
  * The event's rehearsal script on the real host desk: four teams take
  * turns (round robin, 11 - rank points), the host presses the answer the
- * team gave or "Wrong / pass", and the player page and the display follow.
+ * team gave or records a miss, and the player page and the display follow.
  * Set SCREENSHOT_DIR to save a screenshot after each stage.
  */
 import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
@@ -149,7 +149,7 @@ test("the event script on the host desk: turns, judging and scores", async ({
         .getByText(`${team}'s turn (${n} of 12)`),
     ).toBeVisible();
   const wrong = () =>
-    desk.getByRole("button", { name: "✕ Wrong / pass" }).click();
+    desk.getByRole("button", { name: "✕ Wrong: next team" }).click();
   const pick = (label: string) =>
     desk.getByRole("button", { name: label, exact: true }).click();
 

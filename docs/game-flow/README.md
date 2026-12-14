@@ -89,7 +89,7 @@ The same features, written for people running or joining a game:
 | [Join a game and get back in](../../src/help/articles/join-and-resume.md) | Players |
 | [Buzzing modes and undo](../../src/help/articles/buzzing.md) | Hosts and players |
 | [Teams and names](../../src/help/articles/teams-and-names.md) | Hosts and players |
-| [Scores and the audience display](../../src/help/articles/scoreboards-and-display.md) | Hosts |
+| [Scores and the audience display](../../src/help/articles/scoreboards-and-display.md) | Hosts: scores, joining QR and optional read-only projection of new Everyone chat |
 | [Helpers: co-hosts and moderators](../../src/help/articles/helpers-and-roles.md) | Hosts |
 | [Chat](../../src/help/articles/chat.md) and [moderation](../../src/help/articles/moderation.md) | Hosts and players |
 | [Ranked Answers](../../src/help/articles/ranked-answers.md), [Category Grid](../../src/help/articles/category-grid.md), [Sequential Quiz](../../src/help/articles/sequential-quiz.md) | Hosts |

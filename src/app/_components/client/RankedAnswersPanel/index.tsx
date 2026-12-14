@@ -29,7 +29,12 @@ import {
   type Content,
   type Rules,
 } from "@/utils/rankedAnswers/content";
-import { stealersOf } from "@/utils/rankedAnswers/engine";
+import {
+  currentTurnTeam,
+  eligibleBuzzTeams,
+  stealersOf,
+} from "@/utils/rankedAnswers/engine";
+import { TeamGuess } from "./TeamGuess";
 import { sampleContent } from "@/utils/rankedAnswers/sample";
 
 type HostView = RouterOutputs["rankedAnswers"]["hostView"];
@@ -640,12 +645,10 @@ function Controls({ view }: { view: HostView }) {
     : undefined;
   const names = Object.fromEntries(view.teams.map((t) => [t.id, t.name]));
   const refresh = () => utils.rankedAnswers.hostView.invalidate();
-  // The step this screen last saw: our own actions advance it at once, so a
-  // quick second click doesn't wait for the refreshed view.
-  const lastStep = useRef(view.step);
-  const step = () => Math.max(view.step, lastStep.current);
+  // Don't let a second click judge the next turn against stale controls.
+  const [lastStep, setLastStep] = useState(view.step);
   const advanced = ({ step: next }: { step: number }) => {
-    lastStep.current = next;
+    setLastStep(next);
   };
   const act = api.rankedAnswers.act.useMutation({
     onSuccess: advanced,
@@ -661,10 +664,10 @@ function Controls({ view }: { view: HostView }) {
     onDone?: () => void,
   ) =>
     act.mutate(
-      { action, expectedStep: step(), requestId: newRequestId() },
+      { action, expectedStep: view.step, requestId: newRequestId() },
       onDone ? { onSuccess: onDone } : undefined,
     );
-  const busy = act.isPending || undo.isPending;
+  const busy = act.isPending || undo.isPending || lastStep > view.step;
   const running = view.status === "running";
 
   const hidden = boardContent
@@ -747,7 +750,7 @@ function Controls({ view }: { view: HostView }) {
             disabled={!view.canUndo || busy}
             onClick={() =>
               undo.mutate({
-                expectedStep: step(),
+                expectedStep: view.step,
                 requestId: newRequestId(),
               })
             }
@@ -1030,10 +1033,14 @@ function PhaseControls({
   const opts = resolveRules(rules);
   const live = useLiveGameState().data;
   // Whoever holds the buzz right now, to pre-fill "who buzzed".
-  const holder =
+  const claim =
     live?.game.buzzerMode === "queue"
-      ? live.buzzQueue.find((e) => e.status === "answering")?.gameTeamId
-      : live?.buzzWinner?.gameTeamId;
+      ? live.buzzQueue.find((e) => e.status === "answering")
+      : live?.buzzWinner;
+  const holder = claim?.gameTeamId;
+  const shown = view
+    .content!.boards.find((b) => b.id === board.boardId)!
+    .answers.filter((_, i) => board.revealed.some((row) => row.rank === i + 1));
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [chosenFirst, setFirst] = useState<string | null>(null);
   const first =
@@ -1058,10 +1065,11 @@ function PhaseControls({
   const answerButtons = (
     onPick: (answerId: string | null) => void,
     wrongLabel: string,
+    blocked = disabled,
   ) => (
     <AnswerButtons
       hidden={hidden}
-      disabled={disabled}
+      disabled={blocked}
       onPick={onPick}
       wrongLabel={wrongLabel}
     />
@@ -1218,21 +1226,37 @@ function PhaseControls({
       );
     }
     case "turns": {
-      const team = board.order[board.turn % board.order.length]!;
+      const team = currentTurnTeam(board)!;
       return (
         <div className="flex flex-col gap-2">
           <p className="font-semibold">
             {name(team)}&apos;s turn ({board.turn + 1} of{" "}
             {board.order.length * rules.turnCycles})
-            {rules.playStyle === "passAlong" &&
+            {opts.possession === "streak" &&
               ": they keep answering until a miss"}
           </p>
-          {answerButtons(
-            (answerId) => send({ type: "answer", answerId }),
-            rules.playStyle === "passAlong"
-              ? "✕ Miss: next team"
-              : "✕ Wrong / pass",
+          {opts.teamStrikeLimit !== null && (
+            <p>
+              {board.teamStrikes?.[team] ?? 0} of {opts.teamStrikeLimit} board
+              strikes. A miss ends this turn.
+            </p>
           )}
+          <TeamGuess
+            key={`${team}:${view.step}`}
+            team={team}
+            board={board}
+            buzzedBy={holder === team ? (claim?.gameUserId ?? null) : null}
+            rotate={opts.rotateSpeakers}
+            disabled={disabled}
+            shown={shown}
+            onJudge={(answerId, speakerId) =>
+              send({ type: "answer", answerId, speakerId })
+            }
+            onPass={() => send({ type: "passTurn", team })}
+            renderAnswers={(judge, blocked) =>
+              answerButtons(judge, "✕ Wrong: next team", blocked)
+            }
+          />
           {closeButton}
         </div>
       );
@@ -1291,9 +1315,12 @@ function PhaseControls({
     case "race":
       return (
         <RaceControls
+          key={view.step}
           board={board}
           names={names}
           holder={holder ?? null}
+          buzzedBy={claim?.gameUserId ?? null}
+          shown={shown}
           rules={opts}
           disabled={disabled}
           answerButtons={answerButtons}
@@ -1412,14 +1439,15 @@ function OpenControls({
 }
 
 /**
- * Buzz race: pick who buzzed (pre-filled from the buzzer), then their
- * answer. "Also update the buzzer" marks the buzzer too, so the host
- * doesn't record everything twice.
+ * A real claim takes priority over a host call. The board and buzzer are
+ * judged together on the server, not by a second request from this tab.
  */
 function RaceControls({
   board,
   names,
   holder,
+  buzzedBy,
+  shown,
   rules,
   disabled,
   answerButtons,
@@ -1429,11 +1457,14 @@ function RaceControls({
   board: NonNullable<HostView["state"]>["board"] & object;
   names: Record<string, string>;
   holder: string | null;
+  buzzedBy: string | null;
+  shown: { id: string; text: string }[];
   rules: ResolvedRules;
   disabled: boolean;
   answerButtons: (
     onPick: (answerId: string | null) => void,
     wrongLabel: string,
+    blocked?: boolean,
   ) => React.ReactNode;
   send: (
     action: Parameters<
@@ -1447,61 +1478,21 @@ function RaceControls({
   const utils = api.useUtils();
   const refresh = () => utils.gameAdmin.buzzer.history.invalidate();
   const open = api.gameAdmin.startBuzzer.useMutation({ onSuccess: refresh });
-  const next = api.gameAdmin.resetBuzzer.useMutation({ onSuccess: refresh });
-  const judge = api.gameAdmin.buzzer.judge.useMutation({ onSuccess: refresh });
-  const [syncBuzzer, setSyncBuzzer] = useState(true);
+  const reset = api.gameAdmin.resetBuzzer.useMutation({ onSuccess: refresh });
   const [chosen, setChosen] = useState<string | null>(null);
   const locked = board.lockedOut ?? [];
-  const eligible = board.teams.filter((t) => !locked.includes(t));
-  const team =
-    chosen && eligible.includes(chosen)
-      ? chosen
-      : holder && eligible.includes(holder)
-        ? holder
-        : null;
+  const eligible = eligibleBuzzTeams(board);
+  const floor =
+    board.control ?? (holder && eligible.includes(holder) ? holder : null);
+  const team = floor ?? (chosen && eligible.includes(chosen) ? chosen : null);
   const name = (id: string) => names[id] ?? "Team";
-
-  /**
-   * Mirrors on the real buzzer what the board just decided, once the board
-   * action has succeeded: right closes the question; wrong rejects the team
-   * only if the rules sit it out; if everyone is out, the buzzer starts
-   * afresh so they can all go again.
-   */
-  const updateBuzzer = (answered: string, hit: boolean) => {
-    if (!syncBuzzer || !live || answered !== holder) return;
-    const queue = live.game.buzzerMode === "queue";
-    const entry = live.buzzQueue.find(
-      (e) => e.status === "answering" && e.gameTeamId === answered,
-    );
-    if (hit) {
-      if (queue && entry)
-        judge.mutate({ entryId: entry.id, verdict: "correct" });
-      else if (!queue) next.mutate();
-      return;
-    }
-    const misses = (board.teamStrikes?.[answered] ?? 0) + 1;
-    const sitsOut =
-      rules.raceLockout === "untilNextFind" ||
-      (rules.raceLockout === "afterStrikes" && misses >= rules.strikes);
-    const outAfter = sitsOut ? [...locked, answered] : locked;
-    if (board.teams.every((t) => outAfter.includes(t))) {
-      // Everyone gets another go (or the board closed): a fresh question.
-      next.mutate();
-    } else if (sitsOut) {
-      if (queue && entry) judge.mutate({ entryId: entry.id, verdict: "wrong" });
-      else if (!queue) open.mutate();
-    } else if (queue && entry) {
-      // No lockout: the next in line answers; this team may buzz again.
-      judge.mutate({ entryId: entry.id, verdict: "skip" });
-    } else if (!queue) {
-      next.mutate(undefined, { onSuccess: () => open.mutate() });
-    }
-  };
 
   return (
     <div className="flex flex-col gap-2">
       <p className="font-semibold">
-        Buzz race: who buzzed?
+        {rules.playStyle === "buzzRotation"
+          ? `Buzzer round robin · cycle ${board.cycle ?? 1}`
+          : "Buzz race: who buzzed?"}
         {locked.length > 0 && (
           <span className="text-muted-foreground font-normal">
             {" "}
@@ -1509,56 +1500,93 @@ function RaceControls({
           </span>
         )}
       </p>
+      {rules.playStyle === "buzzRotation" && (
+        <p className="text-sm">
+          {board.control
+            ? `${name(board.control)} keeps the floor; no new buzz needed.`
+            : `May buzz or be called: ${eligible.map(name).join(", ")}.`}
+          {!!board.cycleUsed?.length &&
+            ` Already played this cycle: ${board.cycleUsed.map(name).join(", ")}.`}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <select
           aria-label="Team answering"
           className={field}
           value={team ?? ""}
+          disabled={!!floor || disabled}
           onChange={(e) => setChosen(e.target.value || null)}
         >
           <option value="">Choose a team…</option>
-          {eligible.map((t) => (
+          {(board.control ? [board.control] : eligible).map((t) => (
             <option key={t} value={t}>
               {name(t)}
               {t === holder ? " (holds the buzz)" : ""}
             </option>
           ))}
         </select>
-        {live && !live.game.isBuzzerListening && (
-          <Button
-            variant="secondary"
-            disabled={disabled || open.isPending}
-            onClick={() => open.mutate()}
-          >
-            Open buzzer
-          </Button>
-        )}
-        <label className="flex items-center gap-1 text-sm">
-          <input
-            type="checkbox"
-            checked={syncBuzzer}
-            onChange={(e) => setSyncBuzzer(e.target.checked)}
-          />
-          Also update the buzzer
-        </label>
+        {live &&
+          !floor &&
+          eligible.length > 0 &&
+          !live.game.isBuzzerListening && (
+            <Button
+              variant="secondary"
+              disabled={disabled || open.isPending}
+              onClick={() => open.mutate()}
+            >
+              Open buzzer
+            </Button>
+          )}
+        {live &&
+          !board.control &&
+          (!!holder || live.game.isBuzzerListening) && (
+            <Button
+              variant="outline"
+              disabled={disabled || reset.isPending}
+              onClick={() => reset.mutate()}
+            >
+              Reset buzz — no guess
+            </Button>
+          )}
       </div>
       {team ? (
-        answerButtons(
-          (answerId) => {
-            const answered = team;
-            send({ type: "raceAnswer", team, answerId }, () =>
-              updateBuzzer(answered, answerId !== null),
-            );
-            setChosen(null);
-          },
-          `✕ Wrong: ${name(team)}`,
-        )
+        <TeamGuess
+          key={team}
+          team={team}
+          board={board}
+          buzzedBy={holder === team ? buzzedBy : null}
+          rotate={rules.rotateSpeakers}
+          disabled={disabled}
+          shown={shown}
+          onJudge={(answerId, speakerId) =>
+            send({ type: "raceAnswer", team, answerId, speakerId })
+          }
+          onPass={() => send({ type: "passTurn", team })}
+          renderAnswers={(judge, blocked) =>
+            answerButtons(judge, `✕ Wrong: ${name(team)}`, blocked)
+          }
+        />
       ) : (
         <p className="text-muted-foreground text-sm">
           Open the buzzer, or choose the team that answered.
         </p>
       )}
-      <ErrorNotice error={open.error ?? next.error ?? judge.error} />
+      {team && (
+        <p className="text-muted-foreground text-sm">
+          A wrong or duplicate guess ends the turn
+          {rules.missPenalty
+            ? ` and costs ${rules.missPenalty} points`
+            : " for zero points"}
+          .
+          {(rules.playStyle === "buzzRotation"
+            ? rules.teamStrikeLimit
+            : rules.raceLockout === "afterStrikes"
+              ? rules.strikes
+              : null) != null &&
+            ` Board strikes: ${board.teamStrikes?.[team] ?? 0} of ${rules.playStyle === "buzzRotation" ? rules.teamStrikeLimit : rules.strikes}.`}
+        </p>
+      )}
+      <ErrorNotice error={open.error ?? reset.error} />
       {closeButton}
     </div>
   );

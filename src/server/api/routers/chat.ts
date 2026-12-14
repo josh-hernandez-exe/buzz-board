@@ -21,6 +21,7 @@ import {
   sendMessage,
   setChannelPolicy,
   setChatEnabled,
+  setChatProjection,
   unmuteActor,
 } from "@/server/chat/chatService";
 import { isStillStaff, staffRoleFor } from "@/server/staff/staffService";
@@ -32,6 +33,7 @@ import {
 } from "@/server/chat/chatLive";
 import {
   emitChatChanged,
+  emitProjectionChanged,
   emitUpdatedGameState,
   endWhenGameDeleted,
   liveFeeds,
@@ -136,6 +138,23 @@ async function announce<T>(
   return value;
 }
 
+async function announceModeration(
+  gameId: string,
+  result: Promise<
+    Result<
+      { changed: boolean; affectsProjection?: boolean },
+      Parameters<typeof toTRPCError>[0]
+    >
+  >,
+) {
+  const value = await control(result);
+  await Promise.all([
+    emitChatChanged(gameId),
+    value.affectsProjection && emitProjectionChanged(gameId),
+  ]);
+  return { changed: value.changed };
+}
+
 const sameChannels = (a: ChatPulse, b: ChatPulse) =>
   JSON.stringify(a) === JSON.stringify(b);
 
@@ -220,20 +239,26 @@ export const chatRouter = createTRPCRouter({
         channelKey: channelKeySchema,
         // Characters, not bytes: the byte limit is checked after normalizing.
         body: z.string().max(CHAT_LIMITS.maxMessageBytes * 2),
+        projectionNoticeShown: z.boolean().optional(),
         requestId: requestIdSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const result = await control(
+      const { affectsProjection, ...result } = await control(
         sendMessage({
           gameId: ctx.gameId,
           actor: ctx.actor,
           channelKey: input.channelKey,
           body: input.body,
           requestId: input.requestId,
+          projectionNoticeShown: input.projectionNoticeShown,
         }),
       );
-      if (!result.replayed) await emitChatChanged(ctx.gameId);
+      if (!result.replayed)
+        await Promise.all([
+          emitChatChanged(ctx.gameId),
+          affectsProjection && emitProjectionChanged(ctx.gameId),
+        ]);
       return result;
     }),
 
@@ -247,6 +272,19 @@ export const chatRouter = createTRPCRouter({
       if (result.changed) {
         await emitUpdatedGameState({ gameId: ctx.gameSession.id });
       }
+      return result;
+    }),
+
+  setProjection: protectedGameAdminProcedure
+    .input(z.object({ enabled: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const gameId = ctx.gameSession.id;
+      const result = await control(setChatProjection(gameId, input.enabled));
+      if (result.changed)
+        await Promise.all([
+          emitProjectionChanged(gameId),
+          emitChatChanged(gameId),
+        ]);
       return result;
     }),
 
@@ -273,7 +311,7 @@ export const chatRouter = createTRPCRouter({
     remove: moderatorProcedure
       .input(z.object({ messageId: z.string(), reason: reasonSchema }))
       .mutation(async ({ ctx, input }) =>
-        announce(
+        announceModeration(
           ctx.gameSession.id,
           removeMessage({
             gameId: ctx.gameSession.id,
@@ -357,7 +395,7 @@ export const chatRouter = createTRPCRouter({
     clear: moderatorProcedure
       .input(z.object({ channelKey: channelKeySchema }))
       .mutation(async ({ ctx, input }) =>
-        announce(
+        announceModeration(
           ctx.gameSession.id,
           clearHistory({
             gameId: ctx.gameSession.id,

@@ -86,6 +86,8 @@ export type GameUserFromTeamWithRelations =
   GameTeamWithRelations["gameUsers"][number];
 
 export type PublicGameState = {
+  /** Newest Everyone bodies first, without authors or IDs. Null when off. */
+  projectedChat: string[] | null;
   game: {
     id: Game["id"];
     name: Game["name"];
@@ -122,6 +124,8 @@ export type GameUserFromPrivateState = PrivateGameState["gameUsers"][string];
 export type PrivateGameState = {
   game: {
     id: Game["id"];
+    /** Binds a phone tap to the race visible when it was pressed. */
+    buzzerWindow?: number;
     name: Game["name"];
     code: Game["code"];
     playerGrouping: Game["playerGrouping"];

@@ -187,6 +187,26 @@ Effects on `GameTeam.buzzerState` in queue mode: becoming `answering` selects th
 
 ## Host actions
 
+### Ranked Answers owns the floor during a race
+
+In a running **Buzz race** or **Buzzer round robin**, the [Ranked Answers module](../../src/server/modes/rankedAnswersService.ts) controls the physical buzzer. The ordinary first-claim and queue uniqueness rules still apply. Under the game lock, phone presses also check the engine's eligible teams, the player's current room membership and captain rules. A new teammate cannot claim a second place; a team added mid-board does not join that board.
+
+The host may record a manual answer without a phone claim. If a team holds the buzz, a different team's judgment or pass is refused. A supplied speaker must be an active player on the answering team, not necessarily the person who pressed the button.
+
+| Board transition | What phones see after commit |
+| --- | --- |
+| Start plain Buzz race; find a new row | New, closed window. The host chooses when to open. |
+| Plain race miss (including a repeated row) or pass | Fresh race among teams still eligible under the **frozen** lockout rule. |
+| Start fair buzzer rotation or complete a turn | Fresh race among remaining eligible teams for this cycle. |
+| Keep possession after a find | The board names the streak owner; no team needs or can win another buzz. |
+| End/void a board; finish | Closed; even the technical Open action cannot start another race here. |
+| Undo a board action | New window using restored board eligibility; open if eligible players remain, not during a restored streak. Seen rows still stay visible. |
+| Return to basic controls | Closed, with board lockouts and queue cleared. Ordinary buzzer controls work again. |
+
+[Window replacement](../../src/server/buzzer/rankedWindow.ts), score writes, board history and the action receipt commit together. The old queue's answering entry receives its verdict, and unjudged places are skipped, **never promoted across turns**. Phones send the window they saw: a delayed tap cannot win a newer race. The original claim remains available for an idempotent retry. Technical buzzer undo and queue verdicts cannot change the ranked board. **Reset buzz — no guess** releases the phone claim and closes the window without consuming a turn, recording a speaker or removing any strikes. It does not end a team's board-level streak. Opening requires an eligible team with an active player. Other play styles keep the ordinary buzzer. [Integration coverage](../../tests/integration/rankedBuzzer.test.ts) exercises both arbitration modes through real player and staff mutations.
+
+### Ordinary buzzer controls
+
 Each procedure is `protectedGameAdminProcedure` (the `runGame` capability: owner or co-host; moderators cannot). They go through `gameControl`, which publishes only when `changed` is true, and each is a `hostAction` in [buzzerService.ts](../../src/server/buzzer/buzzerService.ts): lock, snapshot **before**, work, then append to history only if the work changed something.
 
 | Procedure | Service function | Effect | History label |
@@ -326,6 +346,9 @@ From the comments in `buzzerService.ts` and [load-scaling](../load-scaling.md):
 | --- | --- |
 | Buzzer closed, or the window was just taken | `notListening` (`CONFLICT`, "Game is not listening for buzzers") |
 | Team was rejected this question | `teamRejected` (`CONFLICT`, "Game team has already buzzed in.") |
+| Ranked board excludes the team, or another team now holds the floor | `rankedTeamIneligible` or `rankedFloorChanged` (`CONFLICT`) |
+| Ranked board has no eligible players; technical action would override its floor | `noRankedBuzzers` or `rankedBoardControlsBuzzer` (`PRECONDITION_FAILED`) |
+| A speaker supplied on a ranked judgment is absent, removed, or on another team | `rankedSpeakerNotOnTeam` (`BAD_REQUEST`); no points, receipt or window change |
 | Player has no team | `notOnTeam` (`BAD_REQUEST`) |
 | Unknown player for this game | `participantNotFound` (`UNAUTHORIZED`) |
 | Captains-only and not the captain | `captainOnly` (`FORBIDDEN`) |
@@ -347,6 +370,7 @@ Edge cases worth knowing:
 
 ## Changing this subsystem
 
+- When changing race eligibility or which ranked actions end a possession, check both phone mutation paths, technical host controls, inline speaker validation, and board undo against `rankedBuzzer.test.ts`. Never split the board judgment from its window change.
 - Anything that changes who wins, or adds a state to `GameTeam.buzzerState` or `BuzzQueueStatus`, must change `takeSnapshot`, `applySnapshot` and `normalizeQueue` together, and the `BuzzClaim` and `BuzzQueueEntry` uniqueness must still hold. Re-run `buzzer.test.ts`, `buzzerQueue.test.ts` and the fuzz test.
 - New host action: wrap it in `hostAction`, return a label, return `null` for a no-op, add a `gameAdmin` procedure with `gameControl`, and add a button, a hotkey if needed and a history test.
 - New direct writer of buzzer state (like `releaseTeamsFromQueue`): take the game lock, decide whether it is undoable, and call `normalizeQueue` in queue mode.

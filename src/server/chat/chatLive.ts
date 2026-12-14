@@ -23,6 +23,7 @@ export type ChatSummary = {
   isTeamGame: boolean;
   teamIds: string[];
   enabled: boolean;
+  projectionEnabled: boolean;
   finished: boolean;
   /** Revision of each channel that exists yet. */
   revisions: Record<string, number>;
@@ -45,6 +46,7 @@ export type ChatSummary = {
  */
 export type ChatPulse = {
   enabled: boolean;
+  projectionEnabled: boolean;
   readOnly: boolean;
   muted: { until: Date | null } | null;
   channels: { key: string; revision: number }[];
@@ -116,6 +118,7 @@ export async function loadChatSummary(
       playerGrouping: true,
       status: true,
       chatEnabled: true,
+      chatProjectionAfterSequence: true,
       createdById: true,
       gameTeams: {
         select: { id: true, name: true },
@@ -160,6 +163,7 @@ export async function loadChatSummary(
     isTeamGame: game.playerGrouping === PlayerGrouping.team,
     teamIds: game.gameTeams.map((t) => t.id),
     enabled: game.chatEnabled,
+    projectionEnabled: game.chatProjectionAfterSequence !== null,
     finished: game.status === GameStatus.finished,
     revisions: Object.fromEntries(
       game.chatChannels.map((c) => [c.key, c.revision]),
@@ -207,6 +211,7 @@ export function projectChatPulse(
 
   return ok({
     enabled: summary.enabled,
+    projectionEnabled: summary.projectionEnabled,
     readOnly: summary.finished && actor.kind === "player",
     muted,
     channels: channelKeysForActor(summary, actor).map((key) => ({

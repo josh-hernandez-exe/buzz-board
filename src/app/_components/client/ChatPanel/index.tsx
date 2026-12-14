@@ -49,6 +49,8 @@ export function ChatPanel({
 
   const status = statusQuery.data;
   const enabled = pulse?.enabled ?? status?.enabled ?? false;
+  const projectionEnabled =
+    pulse?.projectionEnabled ?? status?.projectionEnabled ?? false;
   const channels = status?.channels ?? [];
   // A player moved to another team falls back to Everyone at once.
   const channelKey = channels.some((c) => c.key === selected)
@@ -75,7 +77,9 @@ export function ChatPanel({
       aria-label="Chat"
       className="bg-surface border-border flex w-full flex-col gap-3 rounded-xl border p-4 shadow-sm"
     >
-      {canToggle && <ChatToggle enabled={enabled} />}
+      {canToggle && (
+        <ChatToggle enabled={enabled} projectionEnabled={projectionEnabled} />
+      )}
       {!enabled ? (
         <p data-testid="chat-off">
           Chat is turned off for this game.
@@ -157,6 +161,7 @@ export function ChatPanel({
                 as={as}
                 channelKey={channelKey}
                 blocked={blocked}
+                projected={projectionEnabled && channelKey === "game"}
                 slowModeSeconds={
                   as === "player" ? (channel?.slowModeSeconds ?? 0) : 0
                 }
@@ -170,12 +175,23 @@ export function ChatPanel({
   );
 }
 
-function ChatToggle({ enabled }: { enabled: boolean }) {
+function ChatToggle({
+  enabled,
+  projectionEnabled,
+}: {
+  enabled: boolean;
+  projectionEnabled: boolean;
+}) {
   const utils = api.useUtils();
   const [saving, setSaving] = useState<boolean | null>(null);
+  const [savingProjection, setSavingProjection] = useState<boolean | null>(null);
   const setEnabled = api.chat.setEnabled.useMutation({
     onSuccess: () => utils.chat.status.invalidate(),
     onSettled: () => setSaving(null),
+  });
+  const projection = api.chat.setProjection.useMutation({
+    onSuccess: () => utils.chat.status.invalidate(),
+    onSettled: () => setSavingProjection(null),
   });
   return (
     <div className="flex flex-col gap-1">
@@ -191,7 +207,23 @@ function ChatToggle({ enabled }: { enabled: boolean }) {
         />
         Chat for this game
       </label>
-      <ErrorNotice error={setEnabled.error} />
+      <label className="flex items-center gap-2 font-medium">
+        <input
+          type="checkbox"
+          checked={savingProjection ?? projectionEnabled}
+          disabled={savingProjection !== null}
+          onChange={(e) => {
+            setSavingProjection(e.target.checked);
+            projection.mutate({ enabled: e.target.checked });
+          }}
+        />
+        Project Everyone chat on the audience display
+      </label>
+      <p className="text-muted-foreground text-sm">
+        While both settings are on, anyone with the display link can read new
+        Everyone messages. Team chat is never projected.
+      </p>
+      <ErrorNotice error={setEnabled.error ?? projection.error} />
     </div>
   );
 }
@@ -564,11 +596,13 @@ function Composer({
   as,
   channelKey,
   blocked,
+  projected,
   slowModeSeconds,
 }: {
   as: As;
   channelKey: string;
   blocked: string | null;
+  projected: boolean;
   slowModeSeconds: number;
 }) {
   const utils = api.useUtils();
@@ -589,7 +623,13 @@ function Composer({
     event.preventDefault();
     if (!text.trim() || tooLong || send.isPending) return;
     requestId.current ??= newRequestId();
-    send.mutate({ as, channelKey, body: text, requestId: requestId.current });
+    send.mutate({
+      as,
+      channelKey,
+      body: text,
+      requestId: requestId.current,
+      projectionNoticeShown: projected,
+    });
   };
 
   if (blocked) {
@@ -610,11 +650,22 @@ function Composer({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-1">
+      {projected && (
+        <p
+          id="chat-projection-warning"
+          role="status"
+          className="text-warning-text text-sm font-medium"
+        >
+          Everyone messages appear on the public audience display. Don’t include
+          private information.
+        </p>
+      )}
       <label htmlFor={`chat-input-${channelKey}`} className="sr-only">
         Message
       </label>
       <textarea
         id={`chat-input-${channelKey}`}
+        aria-describedby={projected ? "chat-projection-warning" : undefined}
         value={text}
         rows={2}
         placeholder="Write a message"

@@ -28,6 +28,7 @@ Pick a starting point. Each is just a set of rules, so you can change any of the
 | **Round robin** | 2 to 12 | Teams answer one at a time, and the starting team changes each board. Each answer scores for the team that found it. |
 | **Pass-along** | 2 to 12 | A team keeps answering until it misses; then the next team takes over. Each answer scores for the team that found it. |
 | **Buzz race** | 2 to 50 | Every answer is a race: teams buzz, and the first answers. A right answer scores for that team. A wrong one sits the team out until the next answer is found. Works best with queued buzzing. |
+| **Buzzer round robin** | 2 to 50 | Only teams that still owe a turn this cycle can win the buzzer. For example, C buzzes, A buzzes, B passes when called, then D buzzes. Only then is C eligible again. Not buzzing does not use a turn. |
 | **All-play** | 2 to 50 | Every team answers at the same time, in a few rounds per board. Every team that finds an answer scores it. Rounds take the same time whatever the number of teams. |
 | **All-play, unique answers only** | 2 to 50 | Like All-play, but an answer only scores if exactly one team found it. Rewards thinking differently. |
 
@@ -44,11 +45,14 @@ Under **Fine-tune the rules**, only the rules that matter for your style are sho
 | **Steal by** | The face-off opponent, every other team at once, or nobody (the board just ends). |
 | **A successful steal wins** | The bank plus the answer, or just the answer (the playing team keeps the bank). |
 | **Several correct steals** | The highest answer takes the bank, or every correct team does. |
-| **Answers or turns per team** | Round robin and Pass-along: how many times each team gets a go per board. |
-| **A full round of turns with no new answer** | Round robin: keep going, or close the board once every team has had a turn without finding anything new. |
+| **Answers or turns per team** | Round robin and Pass-along: how many times each team gets a go per board. If strikes leave only one team, it can keep playing beyond that limit. |
+| **Team possession** | In fixed or buzzer rotation, take one guess or keep the floor on a correct answer. A streak counts as one turn. No re-buzz between hits. |
+| **Misses before sitting out the board** | For rotations, choose no elimination or a limit. Try 1 miss for four or more teams, 3 for two. A miss below the limit still ends the turn. |
+| **Rotate speakers within each team** | Choose the actual speaker beside the answer buttons. The host sees the captain, who buzzed and who has already answered. Choose another teammate before repeating; use **Host override** for a volunteer, skip or private-text response. Captaincy does not change. |
+| **A full round of turns with no new answer** | Keep going, or close the board after an empty cycle. |
 | **Rounds per board** | All-play: how many rounds before the board closes. |
 | **Same answer found by several teams** | All-play and Open answering: each gets the full points, they split them, or nobody scores it. |
-| **After a wrong answer** | Buzz race: sit out until the next answer is found, sit out the rest of the board after a number of misses, or no lockout. If every team is sitting out, everyone gets another go. |
+| **After a wrong answer** | Buzz race: sit out until the next find, sit out the board after a number of misses, or no lockout. Only the **until the next find** rule lets everyone back in if nobody can buzz. When every team has struck out for the board, it closes. |
 | **Points lost for a miss** | Taken off the team that missed, when it alone was answering. 0 means no penalty. |
 | **Target score** | Shown on every screen as "First to 300 points wins", and announced when a team gets there. You still decide when to finish. |
 | **Points by rank** and **Points multiplier** | What each answer is worth, and a multiplier for every board. |
@@ -60,10 +64,11 @@ Choose **Show this board** to put the next board on every screen. Then follow th
 - **Face-off:** pick who buzzed first (Buzzer style) and what each team said, then **Record face-off**. If nobody finds an answer, record it and run the face-off again.
 - **Playing:** press the answer the team gave, or **Strike**.
 - **Steal:** pick each stealing team's answer, then **Record steal**.
-- **Round robin:** press the answer, or **Wrong / pass**, for the team whose turn it is. Use **Wrong / pass** for a miss, a pass, running out of time, or an answer that's already on the board: each scores 0 and play moves to the next team. A right answer moves on too (no bonus turn).
+- **Round robin:** the desk shows the next team in fixed order. Judge a new row, a wrong guess or a duplicate; **Pass / timeout** uses a turn but never a strike or miss penalty.
 - **Open answering:** tap every team that got it, then the answer. Tapping an answer with no team chosen just reveals it for no points. With a miss penalty, choose one team and press **Wrong** to take points off.
-- **Pass-along:** press each answer the team gives; **Miss: next team** passes the turn on.
-- **Buzz race:** the team holding the buzz is chosen for you (or choose who answered), then press their answer or **Wrong**. With **Also update the buzzer** ticked, the buzzer is marked too: a right answer closes it; a wrong one lets the next team answer, and only locks the team out if your rules sit it out. If every team is sitting out, the buzzer starts afresh so everyone can go again. **Open buzzer** starts the race for the next answer.
+- **Pass-along:** the default is a fixed rotation with a streak. Each new row scores once. A miss hands off; the points already earned stay with the team.
+- **Buzz race:** the real buzzer supplies the answering team. When nobody has buzzed, choose an eligible team for a spoken or text answer. A correct answer closes the race; choose **Open buzzer** when you're ready for another guess. Wrong guesses and duplicates count towards your configured lockout. **Reset buzz — no guess** discards a technical buzz without a turn, score or strike.
+- **Buzzer round robin:** the next team is not predetermined. After a turn the board opens a fresh race for the remaining eligible teams; previously queued buzzes do not count. A host call or pass works without a phone. A struck-out team cannot win a phone buzz again on this board, even with a different player. Starting the next board resets the strikes and the speaker checklist.
 - **All-play:** pick every team's answer, then **Reveal round**. Teams can tell you their answer out loud or post it in their team chat.
 
 You judge the answers: the host desk shows each hidden answer and its **also accept** wordings in italics. **Close board** ends a board early, for example for time. After a board, **Reveal remaining answers** shows the rest for 0 points.

@@ -85,6 +85,11 @@ const ERROR_HELP: Partial<Record<ServiceError["kind"], string>> = {
     "can-i-save-my-player-to-an-account",
   ),
   teamRejected: helpHref("troubleshooting", "why-cant-i-buzz"),
+  rankedTeamIneligible: helpHref("ranked-answers", "running-a-board"),
+  rankedBoardControlsBuzzer: helpHref("ranked-answers", "running-a-board"),
+  noRankedBuzzers: helpHref("ranked-answers", "running-a-board"),
+  rankedFloorChanged: helpHref("ranked-answers", "running-a-board"),
+  rankedSpeakerNotOnTeam: helpHref("ranked-answers", "running-a-board"),
   captainOnly: helpHref("teams-and-names", "what-are-team-captains"),
   notCaptain: helpHref("teams-and-names", "what-are-team-captains"),
   notOnTeam: helpHref("teams-and-names", "how-do-players-get-a-team"),
@@ -113,6 +118,7 @@ const ERROR_HELP: Partial<Record<ServiceError["kind"], string>> = {
   ),
   cannotChangeOwner: helpHref("helpers-and-roles", "who-can-help-run-a-game"),
   chatDisabled: helpHref("chat", "why-cant-i-send-a-message"),
+  projectionNoticeRequired: helpHref("chat", "who-can-see-my-messages"),
   chatClosed: helpHref("chat", "why-cant-i-send-a-message"),
   channelStaffOnly: helpHref("chat", "why-cant-i-send-a-message"),
   muted: helpHref("chat", "why-cant-i-send-a-message"),
@@ -270,6 +276,39 @@ function baseError(error: ServiceError): TRPCError {
         code: "CONFLICT",
         message: "Game is not listening for buzzers",
       });
+    case "rankedTeamIneligible":
+      return new TRPCError({
+        code: "CONFLICT",
+        message: "Your team cannot buzz on this turn.",
+      });
+    case "rankedBoardControlsBuzzer":
+      return new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message:
+          "Use the Ranked Answers board to judge, pass or undo this turn.",
+      });
+    case "noRankedBuzzers":
+      return new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "No players are eligible to buzz on this turn.",
+      });
+    case "buzzWindowChanged":
+      return new TRPCError({
+        code: "CONFLICT",
+        message:
+          "That buzz was for the previous race. Buzz again for this one.",
+      });
+    case "rankedFloorChanged":
+      return new TRPCError({
+        code: "CONFLICT",
+        message:
+          "Another team holds the buzz. Check the current team before judging.",
+      });
+    case "rankedSpeakerNotOnTeam":
+      return new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Choose an active speaker on the answering team.",
+      });
     case "captainOnly":
       return new TRPCError({
         code: "FORBIDDEN",
@@ -423,6 +462,12 @@ function baseError(error: ServiceError): TRPCError {
       return new TRPCError({
         code: "PRECONDITION_FAILED",
         message: "Chat is turned off for this game.",
+      });
+    case "projectionNoticeRequired":
+      return new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message:
+          "Everyone chat is now on the public audience display. Your message was not sent. Review it before sending again.",
       });
     case "chatClosed":
       return new TRPCError({
@@ -657,7 +702,7 @@ function engineMessage(error: EngineError): string {
     case "unknownTeam":
       return "That team can't answer right now.";
     case "teamLockedOut":
-      return "That team is sitting out until another answer is found.";
+      return "That team isn't eligible for this turn.";
     case "answerShown":
       return "That answer is already on the board.";
     case "badTeams":

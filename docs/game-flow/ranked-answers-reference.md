@@ -2,7 +2,7 @@
 
 This page documents the historical rules baseline kept in [referenceModel.ts](../../tests/fixtures/ranked-answers/referenceModel.ts) and its executable examples. The app does not import this model. It provides independent scoring examples for regression tests, not the current runtime's full rules or content format.
 
-For current behavior, use [Ranked Answers mode](./ranked-answers-mode.md) and [the rule space](./ranked-answers-rules.md). The runtime supports six styles and up to ten rows per board; this reference model keeps four original styles and four to eight rows. Its separate two-team **Classic** and multi-team **Face-off ladder** styles correspond to the runtime's **Classic feud**.
+For current behavior, use [Ranked Answers mode](./ranked-answers-mode.md) and [the rule space](./ranked-answers-rules.md). The runtime supports up to ten rows per board and additional styles including buzzer round robin; this reference model keeps four original styles and four to eight rows. Its separate two-team **Classic** and multi-team **Face-off ladder** styles correspond to the runtime's **Classic feud**.
 
 System docs: [Game Kit](../systems/game-kit.md) (the runtime that replaced this model), [Database](../database.md#gamemode).
 

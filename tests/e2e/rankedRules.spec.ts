@@ -112,9 +112,113 @@ test("rules chosen at creation: a buzz race with queued buzzing", async ({
     "Buzz in to answer! Sitting out: Team 2",
   );
   await expect(
-    ben.getByText("Not this time: your team sits out until the next question."),
+    ben.getByText("Your team sits out until a new row is found."),
   ).toBeVisible();
 
   await hostContext.close();
   for (const page of [...players, display]) await page.context().close();
+});
+
+test("four-team fair streak: the phone that buzzes and the speakers can differ", async ({
+  page: desk,
+  browser,
+}) => {
+  const gameName = `Speaker rehearsal ${Date.now()}`;
+  acceptDialogs(desk);
+  await desk.goto("/dev-login");
+  await desk
+    .getByRole("button", { name: "Sign in as Dev Host", exact: true })
+    .click();
+  await desk.getByLabel("Game name").fill(gameName);
+  const more = desk.getByRole("button", { name: "More teams" });
+  await more.click();
+  await more.click();
+  await desk.getByRole("radio", { name: /^Ranked Answers/ }).check();
+  await desk.getByRole("radio", { name: /^Buzzer round robin/ }).check();
+  await desk.getByText("Fine-tune the rules", { exact: true }).click();
+  await desk.getByLabel("Team possession").selectOption("streak");
+  await desk.getByLabel("Rotate speakers within each team").check();
+  await desk.getByRole("button", { name: "Create game" }).click();
+  await desk.waitForURL("**/admin");
+  const game = await db.game.findFirstOrThrow({
+    where: { name: gameName },
+    include: { gameMode: true, gameTeams: true },
+  });
+  expect(game.gameTeams).toHaveLength(4);
+  expect(game.gameMode?.draft).toMatchObject({
+    rules: {
+      playStyle: "buzzRotation",
+      possession: "streak",
+      teamStrikeLimit: 1,
+      rotateSpeakers: true,
+    },
+  });
+  const phones: Page[] = [];
+  const display = await browser.newPage();
+  try {
+    await display.goto(`/game/${game.id}/scoreboard/public`);
+    const points = display
+      .getByTestId("display-team")
+      .filter({ hasText: "Team 3" })
+      .getByTestId("display-team-score");
+    for (const nickname of ["Ana", "Bo"]) {
+      const phone = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+      });
+      phones.push(phone);
+      await joinFromLink(phone, { code: game.code, gameId: game.id, nickname });
+      await phone.getByRole("tab", { name: "Team", exact: true }).click();
+      await phone
+        .getByRole("button", { name: "Join Team 3", exact: true })
+        .click();
+      await expect(phone.getByTestId("player-identity")).toContainText(
+        `You are ${nickname} on Team 3`,
+      );
+      await phone.getByRole("tab", { name: "Buzzer", exact: true }).click();
+    }
+    await desk.getByRole("button", { name: "Start Ranked Answers" }).click();
+    await desk
+      .getByLabel("Next board")
+      .selectOption({ label: "Things people hang on a holiday tree" });
+    await desk.getByRole("button", { name: "Show this board" }).click();
+    const buzz = (phone: Page) =>
+      phone.getByRole("button", { name: "Buzz", exact: true });
+    await buzz(phones[1]!).click();
+    const roster = desk.getByRole("list", { name: "Team roster" });
+    const speaker = desk.getByLabel("Actual speaker");
+    await expect(desk.getByText(/Buzzed by Bo\./)).toBeVisible();
+    await expect(roster).toContainText("Ana");
+    await expect(roster).toContainText("captain");
+    await speaker.selectOption({ label: "Ana" });
+    await desk.getByRole("button", { name: "#1 Lights" }).click();
+    await expect(roster.getByText(/^Ana/)).toContainText("answered this board");
+    await expect(speaker.getByRole("option", { name: "Ana" })).toHaveCount(0);
+    await speaker.selectOption({ label: "Bo" });
+    await desk.getByRole("button", { name: "#2 Ornaments" }).click();
+    await expect(roster.getByText(/^Bo/)).toContainText("answered this board");
+    await expect(speaker.getByRole("option", { name: "Bo" })).toHaveCount(0);
+    await desk.getByLabel(/Host override/).check();
+    await desk
+      .getByText("Duplicate: already revealed", { exact: false })
+      .click();
+    await desk.getByRole("button", { name: "Duplicate: Lights" }).click();
+    await expect(desk.getByTestId("ranked-status")).toContainText("Team 3");
+    await phones[0]!.reload();
+    await expect(buzz(phones[0]!)).toBeDisabled();
+    await expect(points).toHaveText("62");
+    await desk.getByRole("button", { name: "Undo last action" }).click();
+    await expect(speaker).toBeVisible();
+    await desk.reload();
+    await desk.getByRole("tab", { name: "Ranked Answers" }).click();
+    await expect(roster.getByText(/^Bo/)).toContainText("answered this board");
+    await desk.getByRole("button", { name: /Pass \/ timeout/ }).click();
+    await desk.getByLabel("Team answering").selectOption({ label: "Team 1" });
+    await desk.getByRole("button", { name: /Pass \/ timeout/ }).click();
+    await expect(desk.getByText(/Already played this cycle:/)).toContainText(
+      "Team 1",
+    );
+    await expect(points).toHaveText("62");
+  } finally {
+    for (const p of [...phones, display]) await p.context().close();
+  }
 });

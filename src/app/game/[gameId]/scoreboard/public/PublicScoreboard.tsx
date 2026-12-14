@@ -69,7 +69,11 @@ function AudienceDisplay({
 }: {
   initialGameState: PublicGameState;
 }) {
-  const state = usePublicLiveGameState().data ?? initialGameState;
+  const live = usePublicLiveGameState();
+  const state = live.data ?? initialGameState;
+  // Don't leave stale text on a screen whose connection has stopped.
+  const projectedChat =
+    live.hasLiveData && live.status === "pending" ? state.projectedChat : null;
   const [soundOn, setSoundOn] = useState(false);
   const { game, gameTeams } = state;
   const teamNames = Object.fromEntries(gameTeams.map((t) => [t.id, t.name]));
@@ -105,116 +109,158 @@ function AudienceDisplay({
         </Button>
       </header>
 
-      <ModeEndedNotice
-        mode={state.mode}
-        gameFinished={game.status === GameStatus.finished}
-        large
-      />
-      {state.mode?.kind === "categoryGrid" &&
-      state.mode.status === "running" ? (
-        <CategoryGridBoard view={state.mode} names={teamNames} size="large" />
-      ) : state.mode?.kind === "sequentialQuiz" &&
-        state.mode.status === "running" ? (
-        <SequentialQuizBoard
-          view={state.mode}
-          teams={gameTeams.map((t) => ({ id: t.id, name: t.name }))}
-          size="large"
-        />
-      ) : state.mode?.kind === "rankedAnswers" &&
-        state.mode.status === "running" ? (
-        <RankedAnswersBoard
-          view={state.mode}
-          names={teamNames}
-          size="large"
-          scores={Object.fromEntries(gameTeams.map((t) => [t.id, t.score]))}
-        />
-      ) : (
-        <p
-          role="status"
-          data-testid="display-status"
-          className="text-center text-4xl font-bold"
-        >
-          {buzzerLine(state)}
-        </p>
-      )}
-
-      {game.status === GameStatus.finished && (
-        <FinalStandings teams={gameTeams} size="large" />
-      )}
-
-      {game.buzzerMode === "queue" && state.buzzQueue.length > 0 && (
-        <ol
-          aria-label="Buzz queue"
-          className="flex flex-wrap justify-center gap-2"
-        >
-          {state.buzzQueue.map((entry) => (
-            <li
-              key={entry.position}
-              className={cn(
-                "flex items-center gap-2 rounded-full border-2 px-4 py-1.5 text-xl font-bold",
-                entry.status === "answering" || entry.status === "correct"
-                  ? "bg-stage-highlight border-stage-highlight text-accent-foreground"
-                  : entry.status === "wrong"
-                    ? "border-stage-strike text-stage-muted line-through"
-                    : entry.status === "skipped"
-                      ? "border-stage-tile-border text-stage-muted"
-                      : "bg-stage-tile border-stage-tile-border",
-              )}
-            >
-              <span className="tabular-nums">{entry.position}</span>
-              {teamNames[entry.gameTeamId] ?? "A removed team"}
-              {entry.status === "wrong" && <span aria-label="wrong">✕</span>}
-              {entry.status === "correct" && (
-                <span aria-label="correct">✓</span>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {game.joinCode && (
-        <section
-          aria-label="How to join"
-          className="bg-surface-sunken flex flex-wrap items-center justify-center gap-6 rounded-xl p-4"
-        >
-          <div className="text-center">
-            <p className="text-lg">
-              Join at <strong>{joinHost}/join</strong> with code
-            </p>
-            <p
-              data-testid="display-join-code"
-              className="font-mono text-5xl font-bold tracking-[0.3em]"
-            >
-              {game.joinCode}
-            </p>
-          </div>
-          <div className="bg-qr rounded-lg p-2">
-            <JoinQrCode code={game.joinCode} className="h-28 w-28" />
-          </div>
-        </section>
-      )}
-
-      <section
-        aria-label={
-          game.playerGrouping === PlayerGrouping.team ? "Teams" : "Players"
-        }
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+      <div
+        className={cn(
+          "grid min-w-0 items-start gap-5",
+          projectedChat && "lg:grid-cols-[minmax(0,1fr)_minmax(16rem,26%)]",
+        )}
       >
-        {gameTeams.map((gameTeam) => (
-          <GamePublicScoreboardTeamCard
-            key={gameTeam.id}
-            gameId={game.id}
-            gameTeam={gameTeam}
-            queueSpot={queueSpot(gameTeam.id)}
-            leading={best > 0 && gameTeam.score === best}
+        <div className="flex min-w-0 flex-col gap-6">
+          <ModeEndedNotice
+            mode={state.mode}
+            gameFinished={game.status === GameStatus.finished}
+            large
           />
-        ))}
-      </section>
-      {gameTeams.length === 0 && (
-        <p className="text-muted-foreground text-center">
-          Players will appear here as they join.
-        </p>
-      )}
+          {state.mode?.kind === "categoryGrid" &&
+          state.mode.status === "running" ? (
+            <CategoryGridBoard
+              view={state.mode}
+              names={teamNames}
+              size="large"
+            />
+          ) : state.mode?.kind === "sequentialQuiz" &&
+            state.mode.status === "running" ? (
+            <SequentialQuizBoard
+              view={state.mode}
+              teams={gameTeams.map((t) => ({ id: t.id, name: t.name }))}
+              size="large"
+            />
+          ) : state.mode?.kind === "rankedAnswers" &&
+            state.mode.status === "running" ? (
+            <RankedAnswersBoard
+              view={state.mode}
+              names={teamNames}
+              size="large"
+              scores={Object.fromEntries(gameTeams.map((t) => [t.id, t.score]))}
+            />
+          ) : (
+            <p
+              role="status"
+              data-testid="display-status"
+              className="text-center text-4xl font-bold"
+            >
+              {buzzerLine(state)}
+            </p>
+          )}
+
+          {game.status === GameStatus.finished && (
+            <FinalStandings teams={gameTeams} size="large" />
+          )}
+
+          {game.buzzerMode === "queue" && state.buzzQueue.length > 0 && (
+            <ol
+              aria-label="Buzz queue"
+              className="flex flex-wrap justify-center gap-2"
+            >
+              {state.buzzQueue.map((entry) => (
+                <li
+                  key={entry.position}
+                  className={cn(
+                    "flex items-center gap-2 rounded-full border-2 px-4 py-1.5 text-xl font-bold",
+                    entry.status === "answering" || entry.status === "correct"
+                      ? "bg-stage-highlight border-stage-highlight text-accent-foreground"
+                      : entry.status === "wrong"
+                        ? "border-stage-strike text-stage-muted line-through"
+                        : entry.status === "skipped"
+                          ? "border-stage-tile-border text-stage-muted"
+                          : "bg-stage-tile border-stage-tile-border",
+                  )}
+                >
+                  <span className="tabular-nums">{entry.position}</span>
+                  {teamNames[entry.gameTeamId] ?? "A removed team"}
+                  {entry.status === "wrong" && (
+                    <span aria-label="wrong">✕</span>
+                  )}
+                  {entry.status === "correct" && (
+                    <span aria-label="correct">✓</span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {game.joinCode && (
+            <section
+              aria-label="How to join"
+              className="bg-surface-sunken flex flex-wrap items-center justify-center gap-6 rounded-xl p-4"
+            >
+              <div className="text-center">
+                <p className="text-lg">
+                  Join at <strong>{joinHost}/join</strong> with code
+                </p>
+                <p
+                  data-testid="display-join-code"
+                  className="font-mono text-5xl font-bold tracking-[0.3em]"
+                >
+                  {game.joinCode}
+                </p>
+              </div>
+              <div className="bg-qr rounded-lg p-2">
+                <JoinQrCode code={game.joinCode} className="h-28 w-28" />
+              </div>
+            </section>
+          )}
+
+          <section
+            aria-label={
+              game.playerGrouping === PlayerGrouping.team ? "Teams" : "Players"
+            }
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+          >
+            {gameTeams.map((gameTeam) => (
+              <GamePublicScoreboardTeamCard
+                key={gameTeam.id}
+                gameId={game.id}
+                gameTeam={gameTeam}
+                queueSpot={queueSpot(gameTeam.id)}
+                leading={best > 0 && gameTeam.score === best}
+              />
+            ))}
+          </section>
+          {gameTeams.length === 0 && (
+            <p className="text-muted-foreground text-center">
+              Players will appear here as they join.
+            </p>
+          )}
+        </div>
+        {projectedChat && (
+          <aside
+            aria-label="Projected Everyone chat"
+            className="bg-surface-sunken border-border min-w-0 rounded-xl border p-4 lg:sticky lg:top-4"
+          >
+            <h2 className="text-2xl font-bold">Everyone chat</h2>
+            {projectedChat.length === 0 ? (
+              <p className="text-muted-foreground mt-2">
+                New Everyone messages will appear here.
+              </p>
+            ) : (
+              <ol
+                aria-label="Newest messages first"
+                className="mt-3 flex max-h-[60vh] flex-col gap-3 overflow-y-auto"
+              >
+                {projectedChat.map((body, index) => (
+                  <li
+                    key={index}
+                    className="bg-stage-tile rounded-lg p-3 text-xl leading-snug [overflow-wrap:anywhere] whitespace-pre-wrap"
+                  >
+                    {body}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { err, ok, type Result } from "neverthrow";
 
 import {
   isFaceOffStyle,
+  isRotationStyle,
   pointsFor,
   resolveRules,
   type Board,
@@ -55,16 +56,21 @@ export type BoardState = {
   turn: number;
   /** Round robin: the turn of the latest find on this board. */
   lastFindTurn?: number;
+  /** Fixed or buzzer rotation: current 1-based cycle, and possessions completed in it. */
+  cycle?: number;
+  cycleUsed?: string[];
   /** Turn styles: why the board closed on its own. */
-  endedBy?: "cleared" | "emptyCycle" | "outOfTurns";
+  endedBy?: "cleared" | "emptyCycle" | "outOfTurns" | "allOut";
   round: number;
   /** Points each team earned on this board (after any miss penalties). */
   awarded: Record<string, number>;
   bankWinners: string[];
-  /** Buzz race: teams that can't answer right now. */
+  /** Teams sitting out after misses (until next find or board, depending on rules). */
   lockedOut?: string[];
-  /** Buzz race: misses per team on this board. */
+  /** Misses per team on this board, including repeats. */
   teamStrikes?: Record<string, number>;
+  /** Host only: judged attempts, in order. Never included in the public view. */
+  speakerHistory?: { team: string; speakerId: string }[];
   /** Voided: every point it gave or took was taken back. */
   voided?: boolean;
 };
@@ -92,7 +98,9 @@ export type Action =
   | { type: "faceOff"; answers: FaceOffAnswer[] }
   | { type: "playOrPass"; play: boolean }
   /** The playing team's answer (face-off styles) or the current team's turn (round robin). null is a miss/strike. */
-  | { type: "answer"; answerId: string | null }
+  | { type: "answer"; answerId: string | null; speakerId?: string }
+  /** Give up this possession without a guess, strike, speaker or penalty. */
+  | { type: "passTurn"; team: string }
   | { type: "steal"; answers: Record<string, string | null> }
   | { type: "allPlayRound"; answers: Record<string, string | null> }
   /** Open answering: reveal a row for every team that got it (none = just reveal). */
@@ -100,7 +108,12 @@ export type Action =
   /** Open answering: a wrong answer, which only matters with a miss penalty. */
   | { type: "miss"; team: string }
   /** Buzz race: the team that buzzed, and its answer (null = wrong). */
-  | { type: "raceAnswer"; team: string; answerId: string | null }
+  | {
+      type: "raceAnswer";
+      team: string;
+      answerId: string | null;
+      speakerId?: string;
+    }
   /** Host closes the board early, for example for time. */
   | { type: "closeBoard" }
   /** A flawed board: take back every point it gave or took, and close it. */
@@ -159,11 +172,30 @@ export function stealersOf(rules: Rules, b: BoardState): string[] {
   return opponent.length > 0 ? opponent : others.slice(0, 1);
 }
 
-/** The team answering now, in turn-based phases. */
+/** The fallback reconstructs progress in fixed-order games saved without cycle fields. */
+export function rotationProgress(b: BoardState) {
+  return {
+    cycle: b.cycle ?? Math.floor(b.turn / b.order.length) + 1,
+    cycleUsed: b.cycleUsed ?? b.order.slice(0, b.turn % b.order.length),
+  };
+}
+
+/** The team answering now, in fixed order. */
 export function currentTurnTeam(b: BoardState): string | null {
-  return b.phase === "turns"
-    ? (b.order[b.turn % b.order.length] ?? null)
-    : null;
+  if (b.phase !== "turns") return null;
+  const { cycleUsed } = rotationProgress(b);
+  return (
+    b.order.find((t) => !b.lockedOut?.includes(t) && !cycleUsed.includes(t)) ??
+    null
+  );
+}
+
+/** Teams that can win a fresh buzz. A held streak needs no new buzz. */
+export function eligibleBuzzTeams(b: BoardState): string[] {
+  if (b.phase !== "race" || b.control !== null) return [];
+  return b.teams.filter(
+    (t) => !b.lockedOut?.includes(t) && !b.cycleUsed?.includes(t),
+  );
 }
 
 const rankOf = (board: Board, answerId: string | null) => {
@@ -234,7 +266,7 @@ export function apply(
           ? "faceOff"
           : turnStyle
             ? "turns"
-            : style === "buzzRace"
+            : style === "buzzRace" || style === "buzzRotation"
               ? "race"
               : style === "open"
                 ? "open"
@@ -247,11 +279,13 @@ export function apply(
       control: noFaceOff ? pair[0]! : null,
       order: turnStyle ? rotate(teams, n) : [...teams],
       turn: 0,
+      ...(isRotationStyle(style) ? { cycle: 1, cycleUsed: [] } : {}),
       round: 0,
       awarded: {},
       bankWinners: [],
       lockedOut: [],
       teamStrikes: {},
+      speakerHistory: [],
     };
     return ok({
       state: {
@@ -272,8 +306,7 @@ export function apply(
   const b: BoardState = structuredClone(current);
   const points = (rank: number) =>
     scoring ? pointsFor(rules, board, rank) : 0;
-  const allFound = () =>
-    b.revealed.filter((r) => !r.leftover).length === board.answers.length;
+  const allFound = () => b.revealed.length === board.answers.length;
   const reveal = (rank: number, teams: string[], pts: number) =>
     b.revealed.push({ rank, teams, points: pts, leftover: false });
   const done = (s: BoardState): Result<Step, EngineError> => {
@@ -322,6 +355,67 @@ export function apply(
   const penalize = (team: string) => {
     if (scoring && opts.missPenalty > 0) award(b, team, -opts.missPenalty);
   };
+  const recordSpeaker = (team: string, speakerId: string | undefined) => {
+    if (speakerId) (b.speakerHistory ??= []).push({ team, speakerId });
+  };
+  const strike = (team: string) => {
+    const misses = (b.teamStrikes?.[team] ?? 0) + 1;
+    b.teamStrikes = { ...b.teamStrikes, [team]: misses };
+    penalize(team);
+    return misses;
+  };
+  /** End one team's possession, not one guess: a streak can contain several finds. */
+  const rotationAttempt = (
+    team: string,
+    rank: number | null,
+    pass: boolean,
+  ) => {
+    const found = rank !== null && isHidden(b, rank);
+    if (found) {
+      const p = points(rank);
+      reveal(rank, [team], p);
+      award(b, team, p);
+      b.lastFindTurn = b.turn;
+    } else if (!pass) {
+      const misses = strike(team);
+      if (opts.teamStrikeLimit !== null && misses >= opts.teamStrikeLimit) {
+        (b.lockedOut ??= []).push(team);
+      }
+    }
+
+    if (found && opts.possession === "streak" && !allFound()) {
+      if (b.phase === "race") b.control = team;
+      return done(b);
+    }
+    b.control = null;
+    const { cycle, cycleUsed } = rotationProgress(b);
+    const used = [...cycleUsed, team];
+    b.cycle = cycle;
+    b.cycleUsed = used;
+    b.turn++;
+    const active = b.teams.filter((t) => !b.lockedOut?.includes(t));
+    if (allFound()) b.endedBy = "cleared";
+    else if (!active.length) b.endedBy = "allOut";
+    else if (active.every((t) => used.includes(t))) {
+      const cycleStart = b.turn - used.length;
+      if (opts.endOnEmptyCycle && (b.lastFindTurn ?? -1) < cycleStart) {
+        b.endedBy = "emptyCycle";
+      } else if (
+        rules.playStyle !== "buzzRotation" &&
+        active.length > 1 &&
+        b.cycle >= rules.turnCycles
+      ) {
+        b.endedBy = "outOfTurns";
+      } else {
+        b.cycle++;
+        b.cycleUsed = [];
+      }
+    }
+    if (b.endedBy) b.phase = "closed";
+    return done(b);
+  };
+  const mayTakeRaceTurn = (team: string) =>
+    b.control ? b.control === team : eligibleBuzzTeams(b).includes(team);
 
   switch (action.type) {
     case "faceOff": {
@@ -400,6 +494,8 @@ export function apply(
       if (wrong) return wrong;
       const rank = rankOf(board, action.answerId);
       const found = rank !== null && isHidden(b, rank);
+      const team = b.phase === "control" ? b.control! : currentTurnTeam(b)!;
+      recordSpeaker(team, action.speakerId);
       if (b.phase === "control") {
         if (found) {
           bankOrAward(rank, b.control);
@@ -414,30 +510,19 @@ export function apply(
         }
         return done(b);
       }
-      // Round robin: the current team's one answer. Pass-along: the team
-      // keeps going until it misses.
-      const team = b.order[b.turn % b.order.length]!;
-      if (found) {
-        const p = points(rank);
-        reveal(rank, [team], p);
-        award(b, team, p);
-        b.lastFindTurn = b.turn;
-      } else {
-        penalize(team);
-      }
-      if (rules.playStyle !== "passAlong" || !found) b.turn++;
-      const cycle = b.order.length;
-      const emptyCycle =
-        opts.endOnEmptyCycle &&
-        rules.playStyle === "roundRobin" &&
-        b.turn % cycle === 0 &&
-        (b.lastFindTurn ?? -1) < b.turn - cycle;
-      if (allFound()) b.endedBy = "cleared";
-      else if (emptyCycle) b.endedBy = "emptyCycle";
-      else if (b.turn >= b.order.length * rules.turnCycles) {
-        b.endedBy = "outOfTurns";
-      }
-      if (b.endedBy) b.phase = "closed";
+      return rotationAttempt(team, rank, false);
+    }
+    case "passTurn": {
+      const wrong =
+        needPhase("turns", "race") ?? checkTeams([action.team], b.teams);
+      if (wrong) return wrong;
+      const eligible =
+        b.phase === "turns"
+          ? currentTurnTeam(b) === action.team
+          : mayTakeRaceTurn(action.team);
+      if (!eligible) return err({ kind: "teamLockedOut", team: action.team });
+      if (isRotationStyle(rules.playStyle))
+        return rotationAttempt(action.team, null, true);
       return done(b);
     }
     case "steal": {
@@ -538,22 +623,27 @@ export function apply(
         checkAnswers([action.answerId]);
       if (wrong) return wrong;
       const locked = b.lockedOut ?? [];
-      if (locked.includes(action.team)) {
+      if (!mayTakeRaceTurn(action.team)) {
         return err({ kind: "teamLockedOut", team: action.team });
       }
       const rank = rankOf(board, action.answerId);
+      recordSpeaker(action.team, action.speakerId);
+      if (rules.playStyle === "buzzRotation") {
+        return rotationAttempt(action.team, rank, false);
+      }
       if (rank !== null && isHidden(b, rank)) {
         const p = points(rank);
         reveal(rank, [action.team], p);
         award(b, action.team, p);
         // A find gives everyone waiting out another go.
         if (opts.raceLockout === "untilNextFind") b.lockedOut = [];
-        if (allFound()) b.phase = "closed";
+        if (allFound()) {
+          b.phase = "closed";
+          b.endedBy = "cleared";
+        }
         return done(b);
       }
-      penalize(action.team);
-      const misses = (b.teamStrikes?.[action.team] ?? 0) + 1;
-      b.teamStrikes = { ...b.teamStrikes, [action.team]: misses };
+      const misses = strike(action.team);
       if (
         opts.raceLockout === "untilNextFind" ||
         (opts.raceLockout === "afterStrikes" && misses >= rules.strikes)
@@ -564,6 +654,7 @@ export function apply(
         if (opts.raceLockout === "afterStrikes") {
           // Everyone has struck out of this board.
           b.phase = "closed";
+          b.endedBy = "allOut";
         } else {
           // Nobody could find another: everyone gets another go.
           b.lockedOut = [];
@@ -578,6 +669,7 @@ export function apply(
       b.bank = 0;
       b.bankWinners = [];
       b.phase = "closed";
+      if (rules.playStyle === "buzzRotation") b.control = null;
       b.voided = true;
       return done(b);
     }
@@ -591,6 +683,7 @@ export function apply(
         resolveBank([holder]);
       }
       b.phase = "closed";
+      if (rules.playStyle === "buzzRotation") b.control = null;
       return done(b);
     }
     case "revealRemaining": {

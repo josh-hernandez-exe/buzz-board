@@ -37,7 +37,11 @@ Current features include [first-buzz and queued buzzing with undo/redo](./docs/g
 
 Instructions for players and hosts live in the app's public **Help** at `/help`. Its source is in [`src/help`](./src/help), so it is versioned with the features it describes. Contributors: see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
+Owners and co-hosts can opt in to [projecting new Everyone chat on the audience display](./docs/systems/chat.md#audience-projection). Team chat stays private; the public display is read-only and never shows chat authors.
+
 Owners and co-hosts can [randomly assign all current participants to balanced teams](./src/help/articles/teams-and-names.md#can-hosts-randomly-assign-teams), with confirmation and an optional player-switching lock applied atomically.
+
+[Ranked Answers](./src/help/articles/ranked-answers.md) hosts can run fixed turns or fair buzzer cycles, set board strikes and rotate speakers without leaving the answer controls.
 
 ### How it works
 

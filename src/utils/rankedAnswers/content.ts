@@ -15,6 +15,7 @@ export const PLAY_STYLES = [
   "roundRobin",
   "passAlong",
   "buzzRace",
+  "buzzRotation",
   "allPlay",
 ] as const;
 export type PlayStyle = (typeof PLAY_STYLES)[number];
@@ -26,6 +27,7 @@ export const STYLE_TEAM_RANGE: Record<PlayStyle, [number, number]> = {
   roundRobin: [2, 12],
   passAlong: [2, 12],
   buzzRace: [2, 50],
+  buzzRotation: [2, 50],
   allPlay: [2, 50],
 };
 
@@ -35,6 +37,7 @@ export const STYLE_LABEL: Record<PlayStyle, string> = {
   roundRobin: "Round robin (2–12 teams)",
   passAlong: "Pass-along (2–12 teams)",
   buzzRace: "Buzz race (2–50 teams)",
+  buzzRotation: "Buzzer round robin (2–50 teams)",
   allPlay: "All-play (2–50 teams)",
 };
 
@@ -48,6 +51,8 @@ export const STYLE_DESCRIPTION: Record<PlayStyle, string> = {
     "A team keeps answering until it misses; then the next team in order takes over. Each answer found scores for the team that found it.",
   buzzRace:
     "Every answer is a race: teams buzz in, the first answers. A right answer scores for that team; a wrong one locks the team out (until the next answer is found, or after a number of misses).",
+  buzzRotation:
+    "Teams buzz for the next turn. Each team still in the board gets one turn per cycle, in buzz order. A turn lasts one guess or a streak of correct answers.",
   allPlay:
     "Every team answers at the same time each round (captains post in their team chat). Every team that finds a row scores it.",
 };
@@ -125,7 +130,13 @@ export const rulesSchema = z.object({
   sharedAnswers: z.enum(["full", "split", "uniqueOnly"]).optional(),
   /** Buzz race: after a wrong answer, a team waits for the next row to be found, sits out after `strikes` misses, or isn't locked out. */
   raceLockout: z.enum(["untilNextFind", "afterStrikes", "none"]).optional(),
-  /** Round robin: close the board when a whole cycle of turns finds nothing new. */
+  /** Fixed or buzzer rotation: how long the team keeps its turn. */
+  possession: z.enum(["oneGuess", "streak"]).optional(),
+  /** Fixed or buzzer rotation: misses to sit out this board, null for no elimination. */
+  teamStrikeLimit: z.number().int().min(1).max(5).nullable().optional(),
+  /** Ask the host to rotate the team's speakers. */
+  rotateSpeakers: z.boolean().optional(),
+  /** Close the board when a whole cycle of turns finds nothing new. */
   endOnEmptyCycle: z.boolean().optional(),
   /** Points taken off a team for a miss when it alone was answering (0 = none). */
   missPenalty: z.number().int().min(0).max(LIMITS.maxPoints).optional(),
@@ -147,6 +158,8 @@ export type ResolvedRules = Required<Omit<Rules, "targetScore">> & {
 
 /** Styles where two teams face off and one plays the board. */
 export const isFaceOffStyle = (style: PlayStyle) => style === "faceOffLadder";
+export const isRotationStyle = (style: PlayStyle) =>
+  style === "roundRobin" || style === "passAlong" || style === "buzzRotation";
 
 /** Rules with every option filled in: the style's default where unset. */
 export function resolveRules(rules: Rules): ResolvedRules {
@@ -159,6 +172,16 @@ export function resolveRules(rules: Rules): ResolvedRules {
     scoring: rules.scoring ?? "bank",
     sharedAnswers: rules.sharedAnswers ?? "full",
     raceLockout: rules.raceLockout ?? "untilNextFind",
+    possession:
+      rules.possession ??
+      (rules.playStyle === "passAlong" ? "streak" : "oneGuess"),
+    teamStrikeLimit:
+      rules.teamStrikeLimit === undefined
+        ? rules.playStyle === "buzzRotation"
+          ? 1
+          : null
+        : rules.teamStrikeLimit,
+    rotateSpeakers: rules.rotateSpeakers ?? false,
     missPenalty: rules.missPenalty ?? 0,
     endOnEmptyCycle: rules.endOnEmptyCycle ?? false,
     targetScore: rules.targetScore ?? null,
@@ -169,6 +192,7 @@ export function resolveRules(rules: Rules): ResolvedRules {
 export function optionsFor(rules: Rules) {
   const style = rules.playStyle;
   const faceOff = isFaceOffStyle(style);
+  const rotation = isRotationStyle(style);
   const r = resolveRules(rules);
   return {
     strikes:
@@ -179,8 +203,11 @@ export function optionsFor(rules: Rules) {
     stealBy: faceOff,
     stealWinner: faceOff && r.stealBy === "everyone",
     stealReward: faceOff && r.stealBy !== "none" && r.scoring === "bank",
+    possession: rotation,
+    teamStrikeLimit: rotation,
+    rotateSpeakers: rotation || style === "buzzRace",
     turnCycles: style === "roundRobin" || style === "passAlong",
-    endOnEmptyCycle: style === "roundRobin",
+    endOnEmptyCycle: rotation,
     allPlayRounds: style === "allPlay",
     sharedAnswers: style === "allPlay" || style === "open",
     raceLockout: style === "buzzRace",
@@ -209,6 +236,7 @@ export type PresetId =
   | "roundRobin"
   | "passAlong"
   | "buzzRace"
+  | "buzzRotation"
   | "allPlay"
   | "uniqueAnswers";
 
@@ -287,6 +315,18 @@ export const PRESETS: Preset[] = [
     summary:
       "Every answer is a buzzer race. Wrong answers sit out until the next answer is found. Best with queued buzzing.",
     rules: { playStyle: "buzzRace", raceLockout: "untilNextFind" },
+  },
+  {
+    id: "buzzRotation",
+    label: "Buzzer round robin",
+    teams: [2, 50],
+    summary:
+      "Race for the next turn among teams that haven't played this cycle. One guess each; a wrong answer sits the team out for this board.",
+    rules: {
+      playStyle: "buzzRotation",
+      possession: "oneGuess",
+      teamStrikeLimit: 1,
+    },
   },
   {
     id: "allPlay",

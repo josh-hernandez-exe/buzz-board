@@ -26,6 +26,10 @@ import { err, ok, type Result } from "neverthrow";
 
 import { db } from "@/server/db";
 import {
+  currentRankedPhoneTeams,
+  replaceRankedWindow,
+} from "@/server/buzzer/rankedWindow";
+import {
   withGameLock,
   type GameTransactionError,
   type GameTx,
@@ -55,6 +59,8 @@ export type GameKitError =
   | { kind: "preflightBlocked"; problems: string[] }
   | { kind: "stepConflict"; step: number }
   | { kind: "nothingToUndoInMode" }
+  | { kind: "rankedSpeakerNotOnTeam" }
+  | { kind: "rankedFloorChanged" }
   /** The game is set up for a different game mode. */
   | { kind: "otherMode"; mode: string }
   | ModeRuleError;
@@ -101,6 +107,22 @@ export type ModeModule<
     state: State,
     action: Action,
   ) => Promise<Action>;
+  /** Read-only checks that need the locked room (not just engine state). */
+  validateAction?: (
+    tx: GameTx,
+    gameId: string,
+    state: State,
+    action: Action,
+  ) => Promise<Result<void, GameKitError>>;
+  /** Aligns external game state with a successful transition in the same commit. */
+  sync?: (
+    tx: GameTx,
+    gameId: string,
+    content: Content,
+    previous: State | null,
+    next: State,
+    change: Action | "start" | "undo",
+  ) => Promise<void>;
   /**
    * Optional: actions that don't need the host's screen to be current
    * (they still run one at a time, and check their own conflicts), such as
@@ -280,17 +302,19 @@ export async function startModeSession<C, S, A extends { type: string }, E>(
       if (check.blocking.length > 0) {
         return err({ kind: "preflightBlocked", problems: check.blocking });
       }
+      const state = module.initialState(teams.map((t) => t.id));
       await tx.gameMode.update({
         where: { gameId },
         data: {
           status: "running",
           content: json(parsed.value),
-          state: json(module.initialState(teams.map((t) => t.id))),
+          state: json(state),
           history: [],
           step: 1,
           startedAt: new Date(),
         },
       });
+      await module.sync?.(tx, gameId, parsed.value, null, state, "start");
       // Starting a mode starts the game, as opening the buzzer does.
       if (game.status === GameStatus.lobby) {
         await tx.game.update({
@@ -407,6 +431,13 @@ export async function actInModeSession<C, S, A extends { type: string }, E>(
         : action;
       const step = module.apply(content.value, current, enriched);
       if (step.isErr()) return err(module.ruleError(step.error));
+      const check = await module.validateAction?.(
+        tx,
+        gameId,
+        current,
+        enriched,
+      );
+      if (check?.isErr()) return err(check.error);
       const scored = await applyModeScores(
         tx,
         gameId,
@@ -415,6 +446,14 @@ export async function actInModeSession<C, S, A extends { type: string }, E>(
         step.value.scores,
       );
       if (scored.isErr()) return err(scored.error);
+      await module.sync?.(
+        tx,
+        gameId,
+        content.value,
+        current,
+        step.value.state,
+        enriched,
+      );
       // Undo reverses exactly what was applied.
       const history = [
         ...(mode.history as unknown as HistoryEntry<S>[]),
@@ -470,6 +509,10 @@ export async function undoInModeSession<C, S, A extends { type: string }, E>(
       const history = mode.history as unknown as HistoryEntry<S>[];
       const last = history.at(-1);
       if (!last) return err({ kind: "nothingToUndoInMode" });
+      const content = module.sync ? module.parseDraft(mode.content) : null;
+      if (content?.isErr()) {
+        return err({ kind: "invalidContent", issues: content.error });
+      }
       const reverse = Object.fromEntries(
         Object.entries(last.scores).map(([t, p]) => [t, -p]),
       );
@@ -481,10 +524,15 @@ export async function undoInModeSession<C, S, A extends { type: string }, E>(
         reverse,
       );
       if (scored.isErr()) return err(scored.error);
+      const current = mode.state as S;
+      const state = module.undo(current, last.state);
+      if (content?.isOk()) {
+        await module.sync?.(tx, gameId, content.value, current, state, "undo");
+      }
       await tx.gameMode.update({
         where: { gameId },
         data: {
-          state: json(module.undo(mode.state as S, last.state)),
+          state: json(state),
           history: json(history.slice(0, -1)),
           step: { increment: 1 },
         },
@@ -507,16 +555,20 @@ export async function handOffToBasic(
 ): Promise<Result<{ changed: boolean }, GameKitError>> {
   return flatten(
     await withGameLock(gameId, async (tx) => {
+      const ranked = await currentRankedPhoneTeams(tx, gameId);
       const { count } = await tx.gameMode.updateMany({
         where: { gameId, status: "running", ...(kind ? { kind } : {}) },
         data: { status: "ended", endedAt: new Date() },
       });
       if (count === 0)
         return ok<{ changed: boolean }, GameKitError>({ changed: false });
-      await tx.game.update({
-        where: { id: gameId },
-        data: { isBuzzerListening: false },
-      });
+      if (ranked !== null) await replaceRankedWindow(tx, gameId, [], false);
+      else {
+        await tx.game.update({
+          where: { id: gameId },
+          data: { isBuzzerListening: false },
+        });
+      }
       await scoreHistoryBarrier(tx, gameId);
       await tx.gameOperation.create({
         data: {

@@ -394,7 +394,7 @@ The fixed table is in [capabilities.ts](../src/utils/capabilities.ts). It is the
 
 | Capability | Owner | Co-host | Moderator |
 | --- | :-: | :-: | :-: |
-| `runGame`: buzzer, scores, teams, settings, status, modes | ✅ | ✅ | |
+| `runGame`: buzzer, scores, teams, settings, status, modes, chat and its separate audience projection switch | ✅ | ✅ | |
 | `moveRoster`: move players between teams, set captains | ✅ | ✅ | ✅ |
 | `moderateNames`: rename players and teams, lock renaming | ✅ | ✅ | ✅ |
 | `moderateChat`: remove, mute, pin, clear, set chat policy | ✅ | ✅ | ✅ |
@@ -420,8 +420,8 @@ Players can: buzz for their team (subject to the captains-only rule), change the
 
 | View | Includes | Never includes |
 | --- | --- | --- |
-| Public (audience) | Game name, player grouping (`playerGrouping`, also returned as legacy `format`), status, buzzer state, teams with names, counts and scores, the buzz queue (positions and teams) and the current mode projection. The join code only while joining is open | Player names, credentials, accounts, chat, the host's draft |
-| Private (players and staff) | Everything above plus the roster (ids, names, numbers, team, rename locks, a linked player's account image), captains, settings and the buzz winner | `GameUser.tokenHash`, `GameUser.userId`, other people's emails |
+| Public (audience) | Game name, player grouping (`playerGrouping`, also returned as legacy `format`), status, buzzer state, teams with names, counts and scores, the buzz queue (positions and teams) and the current mode projection. The join code only while joining is open. `projectedChat`: null by default, otherwise up to four new Everyone message bodies, newest first | Chat authors, metadata, team chat, old/removed/cleared text, credentials, accounts, the host's draft |
+| Private (players and staff) | Member game state and the roster (ids, names, numbers, team, rename locks, a linked player's account image), captains, settings and the buzz winner. Members read chat separately via access-checked channel queries | Chat text in the game-state stream, `GameUser.tokenHash`, `GameUser.userId`, other people's emails |
 | Dashboard list | Counts only (teams and active players) and the caller's role | Player rows and their credentials |
 | Invite and recovery pages | What the link restores or grants, without using it. Marked `noindex` | The stored hash |
 

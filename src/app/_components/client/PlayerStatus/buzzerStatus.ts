@@ -134,6 +134,48 @@ function teamBuzzerStatus(
   }
 
   const isTeamGame = game.playerGrouping === PlayerGrouping.team;
+  const mode = state.mode;
+  if (
+    mode?.kind === "rankedAnswers" &&
+    mode.status === "running" &&
+    (mode.playStyle === "buzzRotation" || mode.playStyle === "buzzRace")
+  ) {
+    const board = mode.board;
+    if (!board || board.phase === "closed") {
+      return {
+        canBuzz: false,
+        tone: "waiting",
+        message: "Wait for the host to show the next board.",
+      };
+    }
+    if (board.phase === "race") {
+      if (board.lockedOut.includes(team.id))
+        return {
+          canBuzz: false,
+          tone: "blocked",
+          message: board.teamStrikeLimit
+            ? "Your team has struck out for this board."
+            : "Your team sits out until a new row is found.",
+        };
+      if (board.control)
+        return {
+          canBuzz: false,
+          tone: board.control === team.id ? "won" : "waiting",
+          message:
+            board.control === team.id
+              ? "Your team keeps the floor. Give the next guess without buzzing."
+              : "Another team holds the floor.",
+        };
+      if (!board.eligibleBuzzTeams.includes(team.id))
+        return {
+          canBuzz: false,
+          tone: "waiting",
+          message: board.cycleUsed.includes(team.id)
+            ? "Your team has played this cycle. Wait for the next one."
+            : "Your team is not playing this board.",
+        };
+    }
+  }
   if (game.buzzerMode === "queue") {
     return queueStatus(state, gameUserId, team.id, isTeamGame);
   }

@@ -17,8 +17,11 @@ import {
 } from "@/utils/rankedAnswers/content";
 import {
   apply,
+  currentTurnTeam,
+  eligibleBuzzTeams,
   initialState,
   stealersOf,
+  undoTo,
   type Action,
   type EngineState,
 } from "@/utils/rankedAnswers/engine";
@@ -307,6 +310,273 @@ describe("turn styles", () => {
     const c = content({ playStyle: "roundRobin", missPenalty: 3 });
     const { totals } = play(c, two, [start(), answer(null), answer(1)]);
     expect(totals).toEqual({ A: -3, B: 50 });
+  });
+
+  it("resumes a legacy fixed turn without resetting the cycle or eliminating anyone", () => {
+    const c = content({ playStyle: "roundRobin", strikes: 1 });
+    const { state, board: b } = play(c, two, [start(), answer(null)]);
+    delete b.cycle;
+    delete b.cycleUsed;
+    delete b.teamStrikes;
+    delete b.speakerHistory;
+    expect(currentTurnTeam(b)).toBe("B");
+    const { state: next } = apply(c, state, answer(null))._unsafeUnwrap();
+    expect(next.board).toMatchObject({ cycle: 2, lockedOut: [] });
+    expect(currentTurnTeam(next.board!)).toBe("A");
+    expect(resolveRules(c.rules)).toMatchObject({
+      rotateSpeakers: false,
+      teamStrikeLimit: null,
+      possession: "oneGuess",
+    });
+  });
+
+  it("a sole survivor can play beyond the fixed cycle limit until striking out", () => {
+    const c = content({
+      playStyle: "roundRobin",
+      turnCycles: 1,
+      teamStrikeLimit: 1,
+    });
+    const { board, totals } = play(c, two, [
+      start(),
+      answer(null),
+      answer(1),
+      answer(2),
+      answer(null),
+    ]);
+    expect(totals).toEqual({ A: 0, B: 90 });
+    expect(board.endedBy).toBe("allOut");
+  });
+
+  it("fixed streaks lose the turn on a duplicate, skip teams that are out, and allow a free pass", () => {
+    const c = content({
+      playStyle: "roundRobin",
+      possession: "streak",
+      teamStrikeLimit: 1,
+      missPenalty: 5,
+    });
+    const {
+      state,
+      board: b,
+      totals,
+    } = play(
+      c,
+      ["A", "B", "C"],
+      [
+        start(),
+        { type: "answer", answerId: a(1), speakerId: "a1" },
+        { type: "answer", answerId: a(1), speakerId: "a2" },
+        { type: "passTurn", team: "B" },
+        { type: "answer", answerId: a(2), speakerId: "c1" },
+        { type: "passTurn", team: "C" },
+      ],
+    );
+    expect(totals).toEqual({ A: 45, B: 0, C: 40 });
+    expect(b).toMatchObject({
+      lockedOut: ["A"],
+      cycle: 2,
+      cycleUsed: [],
+      teamStrikes: { A: 1 },
+    });
+    expect(b.speakerHistory).toEqual([
+      { team: "A", speakerId: "a1" },
+      { team: "A", speakerId: "a2" },
+      { team: "C", speakerId: "c1" },
+    ]);
+    expect(currentTurnTeam(b)).toBe("B");
+    expect(apply(c, state, { type: "passTurn", team: "C" }).isErr()).toBe(true);
+    expect(
+      apply(c, state, {
+        type: "raceAnswer",
+        team: "C",
+        answerId: a(3),
+      }).isErr(),
+    ).toBe(true);
+  });
+});
+
+describe("buzzer round robin", () => {
+  const race = (
+    team: string,
+    n: number | null,
+    speakerId?: string,
+  ): Action => ({
+    type: "raceAnswer",
+    team,
+    answerId: n === null ? null : a(n),
+    speakerId,
+  });
+  const pass = (team: string): Action => ({ type: "passTurn", team });
+
+  it("races the unplayed teams in any order; a strike ends possession, not necessarily board eligibility", () => {
+    const c = content({
+      playStyle: "buzzRotation",
+      teamStrikeLimit: 2,
+      missPenalty: 3,
+      turnCycles: 1,
+    });
+    const teams = ["A", "B", "C"];
+    const {
+      state,
+      board: b,
+      totals,
+    } = play(c, teams, [start(), race("C", 1), race("A", 1, "a1")]);
+    expect(eligibleBuzzTeams(b)).toEqual(["B"]);
+    expect(b).toMatchObject({
+      phase: "race",
+      teamStrikes: { A: 1 },
+      lockedOut: [],
+      cycleUsed: ["C", "A"],
+    });
+    expect(totals).toEqual({ A: -3, B: 0, C: 50 });
+    for (const action of [race("C", 2), pass("A"), race("other", 2)]) {
+      expect(apply(c, state, action).isErr()).toBe(true);
+    }
+    expect(
+      apply(c, state, {
+        type: "raceAnswer",
+        team: "B",
+        answerId: "unknown",
+      })._unsafeUnwrapErr(),
+    ).toEqual({ kind: "unknownAnswer" });
+    const next = apply(c, state, pass("B"))._unsafeUnwrap();
+    expect(next.scores).toEqual({});
+    expect(eligibleBuzzTeams(next.state.board!)).toEqual(teams);
+    const out = apply(c, next.state, race("A", null, "a2"))._unsafeUnwrap();
+    expect(out.state.board).toMatchObject({
+      cycle: 2,
+      teamStrikes: { A: 2 },
+      lockedOut: ["A"],
+      cycleUsed: ["A"],
+    });
+    const third = apply(
+      c,
+      apply(c, out.state, pass("B"))._unsafeUnwrap().state,
+      pass("C"),
+    )._unsafeUnwrap().state;
+    expect(eligibleBuzzTeams(third.board!)).toEqual(["B", "C"]);
+    expect(third.board!.cycle).toBe(3);
+    expect(apply(c, third, race("A", 3))._unsafeUnwrapErr()).toMatchObject({
+      kind: "teamLockedOut",
+    });
+  });
+
+  it("does not cap cycles, even with one survivor; all out closes and a new board starts fresh", () => {
+    const c = content({ playStyle: "buzzRotation", turnCycles: 1 });
+    const { state } = play(c, two, [
+      start(),
+      race("A", null, "a1"),
+      ...Array.from({ length: 6 }, () => pass("B")),
+    ]);
+    expect(eligibleBuzzTeams(state.board!)).toEqual(["B"]);
+    expect(state.board!.cycle).toBe(7);
+    const out = apply(c, state, race("B", null))._unsafeUnwrap();
+    expect(out.state.board).toMatchObject({
+      phase: "closed",
+      endedBy: "allOut",
+    });
+    expect(eligibleBuzzTeams(out.state.board!)).toEqual([]);
+    const fresh = apply(c, out.state, start("b2"))._unsafeUnwrap();
+    expect(fresh.state.board).toMatchObject({
+      phase: "race",
+      cycle: 1,
+      cycleUsed: [],
+      lockedOut: [],
+      teamStrikes: {},
+      speakerHistory: [],
+      control: null,
+    });
+    expect(eligibleBuzzTeams(fresh.state.board!)).toEqual(two);
+  });
+
+  it("holds the fair streak without a second buzz, releases on pass or miss, and ends only on a full empty cycle", () => {
+    const c = content({
+      playStyle: "buzzRotation",
+      possession: "streak",
+      teamStrikeLimit: 2,
+      endOnEmptyCycle: true,
+    });
+    const { state, board: b } = play(c, two, [
+      start(),
+      race("B", 2, "player-one"),
+      race("B", 1, "player-two"),
+    ]);
+    const view = projectPublic(c, state, "running").board!;
+    expect(view).toMatchObject({
+      eligibleBuzzTeams: [],
+      phase: "race",
+      control: "B",
+      cycle: 1,
+      teamStrikes: {},
+      keepTurnOnHit: true,
+    });
+    expect(view).not.toHaveProperty("speakerHistory");
+    expect(JSON.stringify(view)).not.toContain("player-one");
+    expect(b.speakerHistory).toEqual([
+      { team: "B", speakerId: "player-one" },
+      { team: "B", speakerId: "player-two" },
+    ]);
+    expect(apply(c, state, race("A", 3)).isErr()).toBe(true);
+    expect(apply(c, state, pass("A")).isErr()).toBe(true);
+    const relinquished = apply(c, state, pass("B"))._unsafeUnwrap().state;
+    expect(eligibleBuzzTeams(relinquished.board!)).toEqual(["A"]);
+    const next = apply(c, relinquished, race("A", 1))._unsafeUnwrap().state;
+    expect(next.board).toMatchObject({
+      phase: "race",
+      cycle: 2,
+      lockedOut: [],
+      teamStrikes: { A: 1 },
+    });
+    const miss = apply(c, next, race("B", null))._unsafeUnwrap().state;
+    const end = apply(c, miss, pass("A"))._unsafeUnwrap().state;
+    expect(end.board).toMatchObject({
+      phase: "closed",
+      endedBy: "emptyCycle",
+      teamStrikes: { A: 1, B: 1 },
+    });
+  });
+
+  it("rehearses for zero points and undo restores the speaker, strike, turn and visible rows", () => {
+    const c = content({
+      playStyle: "buzzRotation",
+      possession: "streak",
+      teamStrikeLimit: 1,
+      missPenalty: 4,
+      rotateSpeakers: true,
+    });
+    const { state: startState } = play(c, two, [start("p")]);
+    const found = apply(c, startState, {
+      type: "raceAnswer",
+      team: "A",
+      answerId: a(1, "p"),
+      speakerId: "private-player",
+    })._unsafeUnwrap();
+    const miss = apply(
+      c,
+      found.state,
+      race("A", null, "other-player"),
+    )._unsafeUnwrap();
+    expect(found.scores).toEqual({});
+    expect(miss.scores).toEqual({});
+    expect(miss.state.board).toMatchObject({ control: null, lockedOut: ["A"] });
+    const restored = undoTo(miss.state, found.state);
+    expect(restored.board).toMatchObject({
+      control: "A",
+      cycleUsed: [],
+      teamStrikes: {},
+      lockedOut: [],
+      speakerHistory: [{ team: "A", speakerId: "private-player" }],
+    });
+    expect(eligibleBuzzTeams(restored.board!)).toEqual([]);
+    const beforeFind = undoTo(restored, startState);
+    expect(eligibleBuzzTeams(beforeFind.board!)).toEqual(two);
+    expect(beforeFind.board!.speakerHistory).toEqual([]);
+    const publicBoard = projectPublic(c, beforeFind, "running").board!;
+    expect(publicBoard.rows[0]).toMatchObject({
+      leftover: true,
+      teams: [],
+      points: 0,
+    });
+    expect(publicBoard.rows[1]).toMatchObject({ text: null, points: null });
   });
 });
 
