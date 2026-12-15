@@ -50,7 +50,7 @@ sequenceDiagram
     Host->>Desk: Back to the grid
 ```
 
-Keyboard: **C** Correct, **W** Wrong, **R** reveal the answer, **B** back to the grid.
+Keyboard (once the host ticks **Single-key shortcuts**; off by default): **C** Correct, **W** Wrong, **R** reveal the answer, **B** back to the grid.
 
 ## Choosing a game mode
 

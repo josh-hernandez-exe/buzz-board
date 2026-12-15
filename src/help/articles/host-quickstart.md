@@ -52,9 +52,7 @@ Every player's buzzer says whether it is open, closed or locked, so players alwa
 
 ## Are there keyboard shortcuts?
 
-Yes, on a computer. They're single keys, they don't work while you're typing in a box or a dialog is open, and the screen lists them under each set of buttons.
-
-If single keys get in your way (for example with speech input, where a spoken word can press keys), clear **Single-key shortcuts** next to the list. That turns them off in this browser for every panel until you tick it again.
+Yes, on a computer, but they're off until you turn them on. They're single keys, so a stray key press (or a spoken word with speech input) could judge an answer by accident. To use them, tick **Single-key shortcuts** under a set of host buttons. That turns them on in this browser for every panel until you clear it again. Once on, the screen lists the keys next to the checkbox. They don't work while you're typing in a box or a dialog is open.
 
 | Where | Keys |
 | --- | --- |

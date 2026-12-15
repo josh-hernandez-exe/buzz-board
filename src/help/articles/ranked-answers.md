@@ -72,7 +72,7 @@ Under **Fine-tune the rules**, only the rules that matter for your style are sho
 | **Answers or turns per team** | Round robin and Pass-along: how many times each team gets a go per board. If strikes leave only one team, it can keep playing beyond that limit. |
 | **Team possession** | In fixed or buzzer rotation, take one guess or keep the floor on a correct answer. A streak counts as one turn. No re-buzz between hits. |
 | **Misses before sitting out the board** | For rotations, choose no elimination or a limit. Try 1 miss for four or more teams, 3 for two. A miss below the limit still ends the turn. |
-| **Rotate speakers within each team** | Choose the actual speaker beside the answer buttons. The host sees the captain, who buzzed and who has already answered. Choose another teammate before repeating; use **Host override** for a volunteer, skip or private-text response. Captaincy does not change. |
+| **Rotate speakers within each team** | Choose the **Speaker** on the turn card. The host sees the captain, who buzzed and who has already answered. Choose another teammate before repeating; use **Override rotation** for a volunteer, skip or private-text response. Captaincy does not change. |
 | **A full round of turns with no new answer** | Round robin and Buzzer round robin: keep going, or close the board after an empty cycle. Pass-along keeps its configured cycles. For a fixed streak with early closure, choose Round robin and **Keep the floor on a correct answer**. |
 | **Rounds per board** | All-play: how many rounds before the board closes. |
 | **Same answer found by several teams** | All-play and Open answering: each gets the full points, they split them, or nobody scores it. |
@@ -90,7 +90,7 @@ Under **Fine-tune the rules**, only the rules that matter for your style are sho
 3. Tap **Wrong** for a miss, or **Pass / timeout** to yield without a strike. If the board is still in play, the phones reopen for a fresh buzz among teams still owed a turn. Keep the points already earned. A cleared board is finished; there is no race for an answer that doesn't exist.
 4. If the wrong team has the floor, use **Team answering** to give it to another eligible team, even mid-streak. This is a correction, not a guess: no points move and neither team uses up a turn. Use **Undo last action**, not a team change, to take back a scoring mistake.
 
-Starting Ranked Answers takes you from setup to **Play**. Choose **Show this board** to put it on every screen. In fixed turns and buzz races, pick the actual speaker if required, then tap a hidden row **on the board** to reveal and score it once. The current turn is beside the board on a wide screen and above it on a phone. You don't need a separate buzzer tab. **Close buzzer** stops listening without judging anyone; **Buzz tools → Reset buzz — no guess** discards a claim. Use **More board actions** for early closure, void or handoff. Other board styles keep their own phase controls:
+Starting Ranked Answers takes you from setup to **Play**. Choose **Show this board** to put it on every screen. In fixed turns and buzz races, pick the **Speaker** if required, then tap a hidden row **on the board** to reveal and score it once. The current turn is beside the board on a wide screen and above it on a phone (see [Reading the turn card](#reading-the-turn-card)). You don't need a separate buzzer tab. **Close buzzer** stops listening without judging anyone; **Buzz tools → Reset buzz — no guess** discards a claim. Use **More board actions** for early closure, void or handoff. Other board styles keep their own phase controls:
 
 - **Face-off:** pick who buzzed first (Buzzer style) and what each team said, then **Record face-off**. If nobody finds an answer, record it and run the face-off again.
 - **Playing:** press the answer the team gave, or **Strike**.
@@ -105,6 +105,27 @@ Starting Ranked Answers takes you from setup to **Play**. Choose **Show this boa
 You judge the answers: the host desk shows each hidden answer and its **also accept** wordings in italics. **Close board** ends a board early, for example for time. After a board, **Reveal remaining answers** shows the rest for 0 points.
 
 Players see the board above their buzzer, and the audience display shows it in large print. Neither ever shows an answer before it's revealed.
+
+## Reading the turn card
+
+The turn card sits beside the board on a wide screen and above it on a phone. It shows only what you need for the current answer. **Help** on the card opens this section.
+
+| On the card | What it means |
+| --- | --- |
+| **Team A · turn 3 of 12** | Fixed turns: whose turn it is, out of all the turns on this board. Once strikes knock a team out, it shows the cycle instead. |
+| **Round robin · cycle 2** or **Buzz race** | Buzzer boards: the play style. A round robin also shows which pass through the teams this is. |
+| **Played: Team 2** | Teams that have had their turn this cycle. They wait for the next cycle. |
+| **Out: Team 3** | Teams struck out of this board. |
+| **Team answering** | Buzzer boards: the team with the floor. Change it to call a team or to fix the wrong team. No points or strikes change. |
+| **Waiting for a buzz** | Nobody has the floor yet. Open the buzzer or choose a team under **Team answering**. |
+| **Strikes 1/3 · Miss −5** | The answering team's strikes against the limit, and the points a miss takes off. Only shown when those rules are on. |
+| **Keeps going until a miss** | The team keeps the turn after each correct answer. |
+| **Buzzed by Bo** or **Called by host** | Who won the buzz, or that the team got the turn without a buzz. |
+| Team roster | The team's players. ★ marks the captain and ✓ marks anyone who has answered this board. |
+| **Speaker** | Who is answering. With **Rotate speakers within each team**, pick them before tapping a row; **Override rotation** lets a volunteer answer again or leaves the speaker unnamed. |
+| **✕ Wrong: Team A**, **Pass / timeout** | A miss, or the end of the turn with no points and no strike. |
+| **Duplicate…** | Opens the answers already on the board. Choose the one the team repeated: it counts as a miss. |
+| **Single-key shortcuts** | Off unless you turn it on in this browser. When on, number keys pick answers and X records a miss. |
 
 ## How do I fix a mistake?
 

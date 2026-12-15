@@ -8,7 +8,7 @@ It runs on [Game Kit](../systems/game-kit.md). One `GameMode` row per game store
 
 ## How a game plays
 
-Owners and co-hosts (`runGame`) prepare boards on **Ranked Answers**. Starting the mode takes that tab's host to **Play**. A fixed turn or buzz race puts the current team's roster and speaker beside the board (above it on a phone). Tap a hidden row to judge and score once; a revealed row is read-only. Use the separate duplicate ruling for a repeat. Open or close a race, call a team, pass and undo without switching tabs. **More board actions** holds early closure, void and handoff. Players and the anonymous display get the read-only board, never the host's hidden rows or speaker checklist.
+Owners and co-hosts (`runGame`) prepare boards on **Ranked Answers**. Starting the mode takes that tab's host to **Play**. A fixed turn or buzz race puts a turn card beside the board (above it on a phone). The card is kept short so one host can read it at a glance: a title line (whose turn, or the play style and cycle), one muted line of facts (played, out, strikes, miss penalty, streak), the team roster with the captain and who has answered marked, the **Speaker** select and the judging buttons. Rarely used rulings sit behind **Duplicate…**, and a **Help** link opens [Reading the turn card](../../src/help/articles/ranked-answers.md#reading-the-turn-card) instead of explaining each control on the card. Tap a hidden row to judge and score once; a revealed row is read-only. Use the separate duplicate ruling for a repeat. Open or close a race, call a team, pass and undo without switching tabs. **More board actions** holds early closure, void and handoff. Players and the anonymous display get the read-only board, never the host's hidden rows or speaker checklist.
 
 ```mermaid
 flowchart LR
@@ -22,7 +22,7 @@ flowchart LR
     D -->|"Close board, or Void this board"| E
 ```
 
-Within a board the controls follow the engine's phase, which differs by play style. The host desk shows only the buttons that fit the current phase (`faceOff`, `playOrPass`, `control`, `steal`, `turns`, `race`, `open`, `allPlay`, then `closed`). Press **1**–**9** (and **0** for the tenth row) where answer buttons are shown to reveal that answer, and **X** for a miss.
+Within a board the controls follow the engine's phase, which differs by play style. The host desk shows only the buttons that fit the current phase (`faceOff`, `playOrPass`, `control`, `steal`, `turns`, `race`, `open`, `allPlay`, then `closed`). Once the host ticks **Single-key shortcuts** (off by default, per browser), press **1**–**9** (and **0** for the tenth row) where answer buttons are shown to reveal that answer, and **X** for a miss.
 
 **Classic feud** (`faceOffLadder`): face-off, play or pass, answers and strikes, then a steal. With the face-off set to **None**, teams take turns playing whole boards and the face-off is skipped.
 
