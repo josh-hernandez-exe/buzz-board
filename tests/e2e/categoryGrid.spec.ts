@@ -65,25 +65,34 @@ test("a host runs a Category Grid clue with the buzzer", async ({
   // Clues stay private until opened.
   await expect(display.getByText("snowflake")).toHaveCount(0);
 
-  // Opening a clue resets the buzzer from the desk. Hold that reset until the
-  // desk has opened the buzzer (or 3 s pass): if the desk let the host open
-  // first, the late reset would close the buzzer again.
+  // Opening a clue resets the buzzer from the desk once the grid action
+  // returns. Hold the action's response (the live state already shows the
+  // clue) and then that reset, each until the desk has opened the buzzer or
+  // 3 s pass: if the desk let the host open first, the late reset would
+  // close the buzzer again.
+  let acts = 0;
   let resets = 0;
   let opened!: () => void;
   const buzzerOpened = new Promise<void>((resolve) => (opened = resolve));
+  const untilOpened = () =>
+    Promise.race([
+      buzzerOpened,
+      new Promise((resolve) => setTimeout(resolve, 3_000)),
+    ]);
   await desk.route("**/api/trpc/**startBuzzer**", async (route) => {
     const response = await route.fetch();
     opened();
     await route.fulfill({ response });
   });
+  await desk.route("**/api/trpc/**categoryGrid.act**", async (route) => {
+    acts += 1;
+    const response = await route.fetch();
+    if (acts === 1) await untilOpened();
+    await route.fulfill({ response });
+  });
   await desk.route("**/api/trpc/**resetBuzzer**", async (route) => {
     resets += 1;
-    if (resets === 1) {
-      await Promise.race([
-        buzzerOpened,
-        new Promise((resolve) => setTimeout(resolve, 3_000)),
-      ]);
-    }
+    if (resets === 1) await untilOpened();
     await route.continue();
   });
   await desk.getByRole("gridcell", { name: "Winter Science for 100" }).click();
@@ -96,6 +105,7 @@ test("a host runs a Category Grid clue with the buzzer", async ({
 
   // Ben buzzes first; he answers wrongly and Team 2 is locked out.
   await desk.getByRole("button", { name: "Open buzzer" }).click();
+  expect(acts).toBe(1);
   expect(resets).toBe(1);
   await ben.getByRole("button", { name: "Buzz", exact: true }).click();
   await expect(desk.getByLabel("Team answering")).toHaveValue(
