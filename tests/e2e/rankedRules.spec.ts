@@ -147,9 +147,18 @@ test("rules chosen at creation: a buzz race with queued buzzing", async ({
     game.gameTeams[1]!.id,
   );
   await desk.getByRole("button", { name: "✕ Wrong: Team 2" }).click();
+  // Who sits out is on the team cards, not in the status line.
   await expect(display.getByTestId("ranked-status")).toHaveText(
-    "Buzz in to answer! Sitting out: Team 2",
+    "Buzz in to answer!",
   );
+  const team2 = display
+    .getByTestId("display-team")
+    .filter({ hasText: "Team 2" });
+  await expect(team2).toHaveAttribute("data-buzzer-state", "rejected");
+  await expect(team2).toContainText("Out this question");
+  await expect(
+    desk.getByTestId("desk-team").filter({ hasText: "Team 2" }),
+  ).toHaveAttribute("data-state", "Out");
   await expect(
     ben.getByText("Your team sits out until a new row is found."),
   ).toBeVisible();
@@ -281,7 +290,14 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
       name: "Speaker",
       exact: true,
     });
-    await expect(desk.getByText("Buzzed by Bo", { exact: true })).toBeVisible();
+    const buzzedIn = desk.getByText("Bo from Team 3 buzzed in.", {
+      exact: true,
+    });
+    await expect(buzzedIn).toBeVisible();
+    const team3Tile = desk
+      .getByTestId("desk-team")
+      .filter({ hasText: "Team 3" });
+    await expect(team3Tile).toHaveAttribute("data-state", "Answering");
     await expect(roster).toContainText("Ana");
     await expect(roster).toContainText("captain");
     const firstRow = desk
@@ -296,7 +312,9 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
     await speaker.selectOption({ label: "Ana" });
     await firstRow.click();
     await expect(roster.getByText(/^Ana/)).toContainText("answered this board");
-    await expect(desk.getByText("Buzzed by Bo", { exact: true })).toBeVisible();
+    // The streak keeps naming the phone that won it, after the buzz is used.
+    await expect(buzzedIn).toBeVisible();
+    await expect(team3Tile).toHaveAttribute("data-state", "Answering");
     await expect(speaker.getByRole("option", { name: "Ana" })).toHaveCount(0);
     await speaker.selectOption({ label: "Bo" });
     await desk.getByRole("button", { name: "#2 Ornaments" }).click();
@@ -326,7 +344,9 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
       "Team 2 has the floor.",
     );
     await desk.getByRole("button", { name: /Pass \/ timeout/ }).click();
-    await expect(desk.getByText(/^Played:/)).toContainText("Team 2");
+    await expect(
+      desk.getByTestId("desk-team").filter({ hasText: "Team 2" }),
+    ).toHaveAttribute("data-state", "Played");
     await expect(points).toHaveText("62");
     await desk.getByText("Manual score tools", { exact: true }).click();
     await desk
