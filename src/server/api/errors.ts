@@ -119,6 +119,7 @@ const ERROR_HELP: Partial<Record<ServiceError["kind"], string>> = {
   cannotChangeOwner: helpHref("helpers-and-roles", "who-can-help-run-a-game"),
   chatDisabled: helpHref("chat", "why-cant-i-send-a-message"),
   projectionNoticeRequired: helpHref("chat", "who-can-see-my-messages"),
+  projectionNamesNoticeRequired: helpHref("chat", "who-can-see-my-messages"),
   chatClosed: helpHref("chat", "why-cant-i-send-a-message"),
   channelStaffOnly: helpHref("chat", "why-cant-i-send-a-message"),
   muted: helpHref("chat", "why-cant-i-send-a-message"),
@@ -468,6 +469,12 @@ function baseError(error: ServiceError): TRPCError {
         code: "PRECONDITION_FAILED",
         message:
           "Everyone chat is now on the public audience display. Your message was not sent. Review it before sending again.",
+      });
+    case "projectionNamesNoticeRequired":
+      return new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message:
+          "The audience display now shows your name with Everyone messages. Your message was not sent. Review it before sending again.",
       });
     case "chatClosed":
       return new TRPCError({

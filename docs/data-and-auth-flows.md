@@ -338,6 +338,7 @@ sequenceDiagram
 - **Auth:** `chatProcedure` accepts either identity and resolves it fresh. A host who is also a player picks which voice with `as`, so they never post as the wrong one.
 - **Team channels** require a team in a game with team player grouping. The channel row is created on first use.
 - **Moderation** (`chat.moderation.*`) needs the `moderateChat` capability: owner, co-host and moderator.
+- **Audience projection** (`chat.setProjection`, and `chat.setProjectionNames` for how senders are labelled) needs `runGame`: owner and co-host, not moderators or players. When names are on, a player's Everyone send must confirm the composer showed the names notice (`projectionNamesNoticeShown`), or it is refused unsaved.
 - **Data:** [`ChatChannel`](./database.md#chatchannel), [`ChatMessage`](./database.md#chatmessage), [`ChatMute`](./database.md#chatmute). See [chat](./systems/chat.md).
 
 ### 11. The host runs a game mode
@@ -394,7 +395,7 @@ The fixed table is in [capabilities.ts](../src/utils/capabilities.ts). It is the
 
 | Capability | Owner | Co-host | Moderator |
 | --- | :-: | :-: | :-: |
-| `runGame`: buzzer, scores, teams, settings, status, modes, chat and its separate audience projection switch | ✅ | ✅ | |
+| `runGame`: buzzer, scores, teams, settings, status, modes, chat, its separate audience projection switch and the projected sender label | ✅ | ✅ | |
 | `moveRoster`: move players between teams, set captains | ✅ | ✅ | ✅ |
 | `moderateNames`: rename players and teams, lock renaming | ✅ | ✅ | ✅ |
 | `moderateChat`: remove, mute, pin, clear, set chat policy | ✅ | ✅ | ✅ |
@@ -420,7 +421,7 @@ Players can: buzz for their team (subject to the captains-only rule), change the
 
 | View | Includes | Never includes |
 | --- | --- | --- |
-| Public (audience) | Game name, player grouping (`playerGrouping`, also returned as legacy `format`), status, buzzer state, teams with names, counts and scores, the buzz queue (positions and teams) and the current mode projection. The join code only while joining is open. `projectedChat`: null by default, otherwise up to four new Everyone message bodies, newest first | Chat authors, metadata, team chat, old/removed/cleared text, credentials, accounts, the host's draft |
+| Public (audience) | Game name, player grouping (`playerGrouping`, also returned as legacy `format`), status, buzzer state, teams with names, counts and scores, the buzz queue (positions and teams) and the current mode projection. The join code only while joining is open. `projectedMessages`: null by default, otherwise up to four new Everyone messages, newest first, each a body and a sender label: `Player 3 · Team 2` by default, the display name (`Nova · Team 2`) only for messages sent after a host chose names, `Organizer` for staff (teams only in team games). The deprecated `projectedChat` repeats the bodies alone | Actor keys, player, account or message IDs, chat metadata, team chat, old/removed/cleared text, a sender's name unless the host chose names before the message was sent, credentials, accounts, the host's draft |
 | Private (players and staff) | Member game state and the roster (ids, names, numbers, team, rename locks, a linked player's account image), captains, settings and the buzz winner. Members read chat separately via access-checked channel queries | Chat text in the game-state stream, `GameUser.tokenHash`, `GameUser.userId`, other people's emails, the host's **Points per tap** list (`settings.scoreSteps`; owners and co-hosts read it with `gameAdmin.scoreSteps`, because the game's own values can include points of hidden Ranked Answers rows) |
 | Dashboard list | Counts only (teams and active players) and the caller's role | Player rows and their credentials |
 | Invite and recovery pages | What the link restores or grants, without using it. Marked `noindex` | The stored hash |

@@ -12,12 +12,20 @@ Chat is off in new games. On the host desk, open the **Chat** tab and turn on **
 
 Chat is for this game only. Don't post private details such as recovery links, passwords or addresses.
 
-Projection is off by default and separate from **Chat for this game**. The display is read-only and shows only the latest four eligible texts, not authors or team messages. Turning either setting off hides projected text on open displays. Turning it back on starts fresh; earlier messages do not reappear. Removing a message or clearing Everyone history also removes that text from the display.
+Projection is off by default and separate from **Chat for this game**. The display is read-only and shows only the latest four eligible messages, never team messages. Each message shows who sent it, chosen under **Sender on display**:
+
+| Sender on display | A player's message shows as | Organizers show as |
+| --- | --- | --- |
+| **Player number and team** (default) | Player 3 · Team 2 | Organizer |
+| **Display name and team** | Nova · Team 2 | Organizer |
+
+In a game without teams, the team is left out. Names only appear on messages sent after the host chose **Display name and team**, because earlier ones were written expecting a number; switching back to numbers applies to every message straight away. The warning above the message box says which label your messages will get. A removed player's messages show as "Removed player". Turning either setting off hides projected text on open displays. Turning it back on starts fresh; earlier messages do not reappear. Removing a message or clearing Everyone history also removes that text from the display.
 
 ## Why can't I send a message?
 
 - **Chat is turned off for this game.** Ask your host to turn it on.
 - **Everyone chat is now on the public audience display.** Projection changed as you sent. Your draft was not posted. Read the warning, review the text and only send again if you want it shown.
+- **The audience display now shows your name with Everyone messages.** The host switched the display from player numbers to names as you sent. Your draft was not posted. Review it and send again if you're happy for your name to be shown.
 - **You're muted.** An organizer muted you for 10 minutes, or until they unmute you sooner. You can still buzz and play.
 - **Only organizers can post here right now.** The channel is in staff-only mode, for example while answers are being collected.
 - **Slow mode is on.** Wait a few seconds between messages.

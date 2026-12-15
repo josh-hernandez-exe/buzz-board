@@ -80,11 +80,13 @@ export async function getPublicGameState({
 
   const scoreboardState = parseScoreMap(game.scoreboard?.currentState?.state);
 
+  const projectedMessages =
+    game.chatEnabled && game.chatProjectionAfterSequence !== null
+      ? await readProjectedChat(gameId)
+      : null;
   const data: PublicGameState = {
-    projectedChat:
-      game.chatEnabled && game.chatProjectionAfterSequence !== null
-        ? await readProjectedChat(gameId)
-        : null,
+    projectedMessages,
+    projectedChat: projectedMessages?.map((m) => m.body) ?? null,
     game: {
       id: game.id,
       name: game.name,

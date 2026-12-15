@@ -132,6 +132,9 @@ model Game {
   chatEnabled       Boolean        @default(false)
   /// Null: audience projection off. Otherwise only later Everyone messages may be projected.
   chatProjectionAfterSequence Int?
+  /// Null: projected messages show "Player N" (and team). Otherwise Everyone
+  /// messages after this sequence show the sender's display name (and team).
+  chatProjectionNamesAfterSequence Int?
   /// Team games: only each team's captain can buzz and save answers.
   captainsOnly      Boolean        @default(false)
   /// Client-supplied ID that makes a retried "create game" return the same game.

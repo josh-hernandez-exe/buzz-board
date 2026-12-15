@@ -143,7 +143,7 @@ flowchart TD
 - The owner is derived from `Game.createdById`, never from the stored role. The stored `StaffRole` has only `admin` (shown as Co-host) and `moderator`.
 - One person can be both staff and player (an account that joined its own game). Chat then picks the player unless the call sends `as: "staff"`, and picks staff only when the call does not send `as: "player"`.
 - The audience is not a role in code. It is a caller with no game session, or one who only calls public procedures. The public scoreboard ([scoreboard/public](../../src/app/game/[gameId]/scoreboard/public/page.tsx)) needs only the game id.
-- Audience access does not grant chat membership. Only an owner or co-host (`runGame`) may opt in to anonymous, read-only projection of **new Everyone bodies** via `chat.setProjection`; private channel queries, writes and moderation still require a game identity. See [the projection allowlist](./chat.md#audience-projection).
+- Audience access does not grant chat membership. Only an owner or co-host (`runGame`) may opt in to anonymous, read-only projection of **new Everyone messages** via `chat.setProjection`, labelled `Player N` (plus team) by default or by display name after `chat.setProjectionNames`; private channel queries, writes and moderation still require a game identity. See [the projection allowlist](./chat.md#audience-projection).
 
 ### What each procedure type accepts
 

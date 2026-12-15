@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { canMute, CHAT_LIMITS, normalizeChatBody } from "@/utils/chatRules";
+import {
+  canMute,
+  CHAT_LIMITS,
+  normalizeChatBody,
+  projectedSenderLabel,
+  type ProjectedSender,
+} from "@/utils/chatRules";
 
 describe("normalizeChatBody", () => {
   it("accepts exactly 2,000 UTF-8 bytes and rejects 2,001", () => {
@@ -73,5 +79,56 @@ describe("canMute", () => {
 
   it("never lets someone mute themselves", () => {
     expect(canMute("owner", { kind: "player" }, true)).toBe(false);
+  });
+});
+
+describe("projectedSenderLabel", () => {
+  const nova = (
+    player: Partial<NonNullable<ProjectedSender["player"]>> = {},
+  ): ProjectedSender => ({
+    staff: false,
+    player: {
+      index: 3,
+      name: "Nova",
+      removed: false,
+      teamName: "Owls",
+      ...player,
+    },
+  });
+  const team = { named: false, teamGame: true };
+
+  it("shows the player number and team until names are on", () => {
+    expect(projectedSenderLabel(nova(), team)).toBe("Player 3 · Owls");
+    expect(projectedSenderLabel(nova(), { ...team, named: true })).toBe(
+      "Nova · Owls",
+    );
+  });
+
+  it("leaves the team out of individual games and for unassigned players", () => {
+    // An individual game's "team" is the player, so it would leak the name.
+    expect(
+      projectedSenderLabel(nova({ teamName: "Nova" }), {
+        named: false,
+        teamGame: false,
+      }),
+    ).toBe("Player 3");
+    expect(projectedSenderLabel(nova({ teamName: null }), team)).toBe(
+      "Player 3",
+    );
+  });
+
+  it("never names staff, removed players or missing player rows", () => {
+    for (const named of [false, true]) {
+      const options = { ...team, named };
+      expect(projectedSenderLabel({ staff: true, player: null }, options)).toBe(
+        "Organizer",
+      );
+      expect(projectedSenderLabel(nova({ removed: true }), options)).toBe(
+        "Removed player",
+      );
+      expect(
+        projectedSenderLabel({ staff: false, player: null }, options),
+      ).toBe("Player");
+    }
   });
 });
