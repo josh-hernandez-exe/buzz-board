@@ -69,7 +69,7 @@ The five `BuzzQueueStatus` values are `waiting`, `answering`, `correct`, `wrong`
 | Someone got it; ask the next question | **Open buzzer for a new question** | Same as **Next question** then **Open buzzer**: a fresh queue with no lockouts. |
 | Nobody is answering and the queue is empty | Nothing | The buzzer stays open; the next buzz becomes answering at once. |
 
-Keyboard (queue mode): **O** opens or closes the buzzer, **N** is Next question, and **C**, **W** and **S** are Correct, Wrong and Skip for the answering team. **O** and **N** also work in first-buzz mode.
+Keyboard (queue mode, once the host ticks **Single-key shortcuts**; off by default): **O** opens or closes the buzzer, **N** is Next question, and **C**, **W** and **S** are Correct, Wrong and Skip for the answering team. **O** and **N** also work in first-buzz mode.
 
 ```mermaid
 sequenceDiagram

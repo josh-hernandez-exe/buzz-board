@@ -39,7 +39,7 @@ stateDiagram-v2
     finished --> [*]
 ```
 
-**Reopen answers** is only offered until the answer has been shown. **Void question** also ends in `revealed`, with no points and the answer not shown. **Next question** is hidden on the last question; **Finish quiz** is the way out. Keyboard: **N** next, **L** lock, **R** reveal.
+**Reopen answers** is only offered until the answer has been shown. **Void question** also ends in `revealed`, with no points and the answer not shown. **Next question** is hidden on the last question; **Finish quiz** is the way out. Keyboard (once the host ticks **Single-key shortcuts**; off by default): **N** next, **L** lock, **R** reveal.
 
 ```mermaid
 sequenceDiagram

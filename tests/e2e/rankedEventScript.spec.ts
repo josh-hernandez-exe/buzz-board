@@ -4,7 +4,13 @@
  * team gave or records a miss, and the player page and the display follow.
  * Set SCREENSHOT_DIR to save a screenshot after each stage.
  */
-import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type ConsoleMessage,
+  type Page,
+  type Request,
+} from "@playwright/test";
 
 import {
   createGameForHost,
@@ -158,7 +164,7 @@ test("the event script on the host desk: turns, judging and scores", async ({
     expect(
       desk
         .getByRole("region", { name: "Current turn" })
-        .getByText(`${team}'s turn (${n} of 12)`),
+        .getByText(`${team} · turn ${n} of 12`),
     ).toBeVisible();
   const wrong = () =>
     desk.getByRole("button", { name: "✕ Wrong: next team" }).click();
@@ -200,9 +206,31 @@ test("the event script on the host desk: turns, judging and scores", async ({
   await pick("#2 Instagram"); // A +9
   await pick("#9 Zoom"); // B +2
   await wrong(); // C: timeout
-  // D answers with the keyboard: 5 is #5.
+  // D answers with the keyboard: 5 is #5. Shortcuts stay off until this
+  // browser turns them on, so the first press sends nothing.
   await turn("Team D", 8);
+  const acts: string[] = [];
+  const countActs = (r: Request) => {
+    if (r.url().includes("rankedAnswers.act")) acts.push(r.url());
+  };
+  desk.on("request", countActs);
+  await desk.keyboard.press("5");
+  const shortcuts = desk.getByRole("checkbox", {
+    name: "Single-key shortcuts",
+  });
+  await expect(shortcuts).not.toBeChecked();
+  await expect(desk.getByText(/^Keyboard:/)).toHaveCount(0);
+  await shortcuts.check();
+  // A key pressed while the checkbox has focus is never a shortcut.
+  await shortcuts.blur();
+  await expect(desk.getByText(/^Keyboard:/)).toBeVisible();
+  const answered = desk.waitForResponse(
+    (r) => r.url().includes("rankedAnswers.act") && r.ok(),
+  );
   await desk.keyboard.press("5"); // D +6
+  await answered;
+  desk.off("request", countActs);
+  expect(acts).toHaveLength(1);
   await turn("Team A", 9);
 
   for (const page of [player, display]) {

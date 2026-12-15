@@ -180,6 +180,7 @@ describe("BuzzerPanel", () => {
   });
 
   it("keyboard: O opens, C judges the answering team, typing in a field does nothing", async () => {
+    localStorage.setItem("buzz-board-single-key-shortcuts", "true");
     render(<BuzzerPanel />);
     await userEvent.keyboard("o");
     expect(calls.open).toHaveBeenCalledTimes(1);
@@ -211,18 +212,23 @@ describe("BuzzerPanel", () => {
     unmount();
   });
 
-  it("keyboard: shortcuts can be turned off for this browser", async () => {
+  it("keyboard: shortcuts are off until this browser turns them on", async () => {
     render(<BuzzerPanel />);
     const toggle = screen.getByRole("checkbox", {
       name: "Single-key shortcuts",
     });
-    await userEvent.click(toggle);
     expect(toggle).not.toBeChecked();
     expect(screen.queryByText(/^Keyboard:/)).toBeNull();
+    await userEvent.keyboard("o");
+    expect(calls.open).not.toHaveBeenCalled();
+
+    await userEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(screen.getByText(/^Keyboard:/)).toBeInTheDocument();
     // Keys pressed while the checkbox has focus never count as shortcuts.
     toggle.blur();
     await userEvent.keyboard("o");
-    expect(calls.open).not.toHaveBeenCalled();
+    expect(calls.open).toHaveBeenCalledTimes(1);
 
     await userEvent.click(toggle);
     toggle.blur();

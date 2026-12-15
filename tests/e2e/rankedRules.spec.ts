@@ -277,8 +277,11 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
       "Team 3 has the floor.",
     );
     const roster = desk.getByRole("list", { name: "Team roster" });
-    const speaker = desk.getByLabel("Actual speaker");
-    await expect(desk.getByText(/Buzzed by Bo\./)).toBeVisible();
+    const speaker = desk.getByRole("combobox", {
+      name: "Speaker",
+      exact: true,
+    });
+    await expect(desk.getByText("Buzzed by Bo", { exact: true })).toBeVisible();
     await expect(roster).toContainText("Ana");
     await expect(roster).toContainText("captain");
     const firstRow = desk
@@ -293,16 +296,14 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
     await speaker.selectOption({ label: "Ana" });
     await firstRow.click();
     await expect(roster.getByText(/^Ana/)).toContainText("answered this board");
-    await expect(desk.getByText(/Buzzed by Bo\./)).toBeVisible();
+    await expect(desk.getByText("Buzzed by Bo", { exact: true })).toBeVisible();
     await expect(speaker.getByRole("option", { name: "Ana" })).toHaveCount(0);
     await speaker.selectOption({ label: "Bo" });
     await desk.getByRole("button", { name: "#2 Ornaments" }).click();
     await expect(roster.getByText(/^Bo/)).toContainText("answered this board");
     await expect(speaker.getByRole("option", { name: "Bo" })).toHaveCount(0);
-    await desk.getByLabel(/Host override/).check();
-    await desk
-      .getByText("Duplicate: already revealed", { exact: false })
-      .click();
+    await desk.getByLabel("Override rotation").check();
+    await desk.getByText("Duplicate…", { exact: true }).click();
     await desk.getByRole("button", { name: "Duplicate: Lights" }).click();
     await expect(desk.getByTestId("ranked-status")).toContainText("Team 3");
     await phones[0]!.reload();
@@ -317,13 +318,15 @@ test("four-team fair streak: the phone that buzzes and the speakers can differ",
     await expect(roster.getByText(/^Bo/)).toContainText("answered this board");
     await desk.getByRole("button", { name: /Pass \/ timeout/ }).click();
     await desk.getByLabel("Team answering").selectOption({ label: "Team 1" });
-    await expect(desk.getByText("On the floor: Team 1")).toBeVisible();
-    await desk.getByLabel("Team answering").selectOption({ label: "Team 2" });
-    await expect(desk.getByText("On the floor: Team 2")).toBeVisible();
-    await desk.getByRole("button", { name: /Pass \/ timeout/ }).click();
-    await expect(desk.getByText(/Already played this cycle:/)).toContainText(
-      "Team 2",
+    await expect(desk.getByTestId("ranked-status")).toHaveText(
+      "Team 1 has the floor.",
     );
+    await desk.getByLabel("Team answering").selectOption({ label: "Team 2" });
+    await expect(desk.getByTestId("ranked-status")).toHaveText(
+      "Team 2 has the floor.",
+    );
+    await desk.getByRole("button", { name: /Pass \/ timeout/ }).click();
+    await expect(desk.getByText(/^Played:/)).toContainText("Team 2");
     await expect(points).toHaveText("62");
     await desk.getByText("Manual score tools", { exact: true }).click();
     await desk

@@ -131,7 +131,7 @@ Only [gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts), `ThemeToggle`, `
 | --- | --- | --- |
 | `localStorage` | `buzz-board-game-token-storage` | **Fallback only.** JSON `{ token, gameId, tokenStorage, tokensByGame }`, written only when the browser refuses the `HttpOnly` cookie, and read once to move a credential saved by an older version into the cookie. `tokenStorage` maps join code to credential and `tokensByGame` maps game id to credential. `token` and `gameId` are legacy fields kept for tabs opened before the maps existed |
 | `localStorage` | `buzz-board-theme` | `light` or `dark`. Absent means follow the device |
-| `localStorage` | `buzz-board-single-key-shortcuts` | Boolean, default on. Turns single-key host shortcuts on or off |
+| `localStorage` | `buzz-board-single-key-shortcuts` | Boolean, default off. Turns single-key host shortcuts on or off for this browser |
 | Cookie | `buzz-board-game-id` | Most recently opened game. Not secret, not HttpOnly; set by the browser through `cookies-next`; 24 h |
 | Cookie (`HttpOnly`) | `buzz-board-game-user-token.<gameId>` | The per-game player credential. **Set by the server** (join, account resume, recovery), 400 days, renewed by `GET /api/game-credential`. Page scripts cannot see it. Only in the fallback does the script also write a 24 h copy under this name and the legacy name `buzz-board-game-user-token` |
 | DOM attribute | `data-theme-choice` on `<html>` | Current theme choice, so the theme works even when storage is blocked |
@@ -177,7 +177,7 @@ Details worth knowing:
 - In fair rotation, **Team answering** assigns the floor on the server, not just in the host tab. The board on all three surfaces distinguishes waiting for the host, listening for a buzz, and a team on the floor. **Manual score tools** offers preset increments; exact edits stay under **More score tools**.
 - Outside buzz-driven phases, Play shows the separate phone buzzer controls only while it is listening or has a holder. This lets a host close an inherited queue and clear its claim without judging a fixed turn or switching tabs.
 - `QuestionLibrary`, `BankJson`, `QuestionEditor` (with `MediaEditor`) and `DraftConflict` are shared by the Category Grid and Quiz editors.
-- Keyboard shortcuts are registered with `useHotkeys`: the buzzer panel uses O (open or close), N (next question), C, W and S (judge in queue mode); Ranked Answers uses digits for answer ranks and X for a strike; Quiz uses N, L and R; Category Grid uses C, W, R and B. `useHotkeys` ignores a key while someone is typing, when a modifier is held, while a dialog is open and on key repeat, and when the preference is off. `HotkeyHint` turns the preference on or off (WCAG 2.1.4), and buttons set `aria-keyshortcuts` only while shortcuts are on.
+- Keyboard shortcuts are registered with `useHotkeys`: the buzzer panel uses O (open or close), N (next question), C, W and S (judge in queue mode); Ranked Answers uses digits for answer ranks and X for a strike; Quiz uses N, L and R; Category Grid uses C, W, R and B. `useHotkeys` ignores a key while someone is typing, when a modifier is held, while a dialog is open and on key repeat, and when the preference is off. The preference is off until a host ticks **Single-key shortcuts** in `HotkeyHint`, so a stray key or a spoken word with speech input can't judge or score by accident (WCAG 2.1.4). `HotkeyHint` lists the keys only while shortcuts are on, and buttons set `aria-keyshortcuts` only while shortcuts are on.
 - Chat opens its stream only while `ChatPanel` is mounted.
 
 ## The player view
@@ -228,7 +228,7 @@ Why it is shaped this way:
 
 - Pages and controls work at 360 px wide and with a keyboard ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
 - Player pages run from a 360 px phone to a desktop. Host desks are for tablets and desktops and must not break on a phone. Below 1024 px the header collapses into a **Menu** (`HeaderMenu` closes on a choice, an outside tap or Escape). The Play tab goes to two columns, and chat sits beside the buzzer, at 1024 px.
-- Colour contrast is meant to hold in light and dark ([design-system.md](../design-system.md)); focus rings are visible; single-key shortcuts can be turned off; notices use `role="status"` or `aria-live`.
+- Colour contrast is meant to hold in light and dark ([design-system.md](../design-system.md)); focus rings are visible; single-key shortcuts are off until a host turns them on; notices use `role="status"` or `aria-live`.
 - Limits and labels come from `src/utils/gameRules.ts`, `capabilities.ts` and `chatLimits.ts`, never typed into component copy.
 - A game-scoped client never sends another game's credential (`scopeGameId`), and a host panel never edits another game's cached view.
 - The audience display loads only `public.*` data, and Help never reads a session, a game or the database.

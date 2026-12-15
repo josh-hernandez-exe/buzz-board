@@ -740,6 +740,7 @@ function Controls({ view }: { view: HostView }) {
           <Button
             size="sm"
             variant="secondary"
+            title="Takes back the last action's points. Shown answers stay shown, for 0 points."
             disabled={!view.canUndo || busy}
             onClick={() =>
               undo.mutate({
@@ -855,12 +856,6 @@ function Controls({ view }: { view: HostView }) {
             </div>
           </details>
         </div>
-      )}
-      {running && (
-        <p className="text-muted-foreground text-xs">
-          Undo takes back the points of the last action. Answers already shown
-          stay shown, for 0 points.
-        </p>
       )}
       {view.status === "ended" && (
         <p className="text-sm">
@@ -1283,21 +1278,19 @@ function PhaseControls({
       const team = currentTurnTeam(board)!;
       const turnSummary = (
         <div className="flex flex-col gap-2">
-          <p className="font-semibold">
-            {name(team)}&apos;s turn (
+          <TurnHeading>
+            {name(team)} ·{" "}
             {board.lockedOut?.length
               ? `cycle ${board.cycle ?? 1}`
-              : `${board.turn + 1} of ${board.order.length * rules.turnCycles}`}
-            )
-            {opts.possession === "streak" &&
-              ": they keep answering until a miss"}
-          </p>
-          {opts.teamStrikeLimit !== null && (
-            <p>
-              {board.teamStrikes?.[team] ?? 0} of {opts.teamStrikeLimit} board
-              strikes. A miss ends this turn.
-            </p>
-          )}
+              : `turn ${board.turn + 1} of ${board.order.length * rules.turnCycles}`}
+          </TurnHeading>
+          <TurnFacts
+            facts={[
+              opts.possession === "streak" && "Keeps going until a miss",
+              opts.teamStrikeLimit !== null &&
+                `Strikes ${board.teamStrikes?.[team] ?? 0}/${opts.teamStrikeLimit}`,
+            ]}
+          />
         </div>
       );
       return (
@@ -1493,6 +1486,30 @@ function OpenControls({
   );
 }
 
+/** The turn card's title, with a link to how the turn card works. */
+function TurnHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <p className="font-semibold">{children}</p>
+      <a
+        className="text-muted-foreground shrink-0 text-xs underline"
+        href={helpHref("ranked-answers", "reading-the-turn-card")}
+        target="_blank"
+        rel="noopener"
+      >
+        Help
+      </a>
+    </div>
+  );
+}
+
+/** Short facts on one muted line, e.g. "Played: Team 2 · Out: Team 3". */
+function TurnFacts({ facts }: { facts: (string | false)[] }) {
+  const shown = facts.filter(Boolean);
+  if (!shown.length) return null;
+  return <p className="text-muted-foreground text-xs">{shown.join(" · ")}</p>;
+}
+
 /**
  * The server judges the board and buzzer together. Only an explicit fair
  * rotation assignment may displace a claim without judging it.
@@ -1536,28 +1553,32 @@ function RaceControls({
   const team = floor ?? (chosen && eligible.includes(chosen) ? chosen : null);
   const name = (id: string) => names[id] ?? "Team";
 
+  // A struck-out team is out of the whole board; list it once.
+  const played = (board.cycleUsed ?? []).filter((t) => !locked.includes(t));
+  const strikeLimit = fair
+    ? rules.teamStrikeLimit
+    : rules.raceLockout === "afterStrikes"
+      ? rules.strikes
+      : null;
+  const waiting = fair
+    ? expectedWindow === undefined
+      ? "Syncing the buzzer…"
+      : live?.game.isBuzzerListening
+        ? "Waiting for a buzz"
+        : "Open the buzzer or pick a team"
+    : "Waiting for a buzz, or pick a team";
+
   const turnSummary = (
     <div className="flex flex-col gap-2">
-      <p className="font-semibold">
-        {rules.playStyle === "buzzRotation"
-          ? `Buzzer round robin · cycle ${board.cycle ?? 1}`
-          : "Buzz race: who buzzed?"}
-        {locked.length > 0 && (
-          <span className="text-muted-foreground font-normal">
-            {" "}
-            Sitting out: {locked.map(name).join(", ")}
-          </span>
-        )}
-      </p>
-      {rules.playStyle === "buzzRotation" && (
-        <p className="text-sm">
-          {board.control
-            ? `${name(board.control)} has the floor; no new buzz needed.`
-            : `May buzz or be called: ${eligible.map(name).join(", ")}.`}
-          {!!board.cycleUsed?.length &&
-            ` Already played this cycle: ${board.cycleUsed.map(name).join(", ")}.`}
-        </p>
-      )}
+      <TurnHeading>
+        {fair ? `Round robin · cycle ${board.cycle ?? 1}` : "Buzz race"}
+      </TurnHeading>
+      <TurnFacts
+        facts={[
+          played.length > 0 && `Played: ${played.map(name).join(", ")}`,
+          locked.length > 0 && `Out: ${locked.map(name).join(", ")}`,
+        ]}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm">
           Team answering
@@ -1566,6 +1587,11 @@ function RaceControls({
             value={team ?? ""}
             disabled={
               disabled || (fair ? expectedWindow === undefined : !!floor)
+            }
+            title={
+              fair
+                ? "Moves the turn to another team. No points or strikes change."
+                : undefined
             }
             onChange={(e) => {
               if (!fair) setChosen(e.target.value || null);
@@ -1594,31 +1620,15 @@ function RaceControls({
           <RankedBuzzerControls disabled={disabled} />
         )}
       </div>
-      {fair && (
-        <p className="text-muted-foreground text-sm">
-          {expectedWindow === undefined
-            ? "Waiting for the current buzzer state before changing teams."
-            : floor
-              ? "Wrong team on the floor? Change Team answering. This moves the turn without changing points or strikes."
-              : live?.game.isBuzzerListening
-                ? "Waiting for a buzz. You can also call a team using Team answering."
-                : "Read the question, then open the buzzer or call a team using Team answering."}
-        </p>
-      )}
+      {!team && <p className="text-muted-foreground text-sm">{waiting}</p>}
       {team && (
-        <p className="text-muted-foreground text-sm">
-          A wrong or duplicate guess ends the turn
-          {rules.missPenalty
-            ? ` and costs ${rules.missPenalty} points`
-            : " for zero points"}
-          .
-          {(rules.playStyle === "buzzRotation"
-            ? rules.teamStrikeLimit
-            : rules.raceLockout === "afterStrikes"
-              ? rules.strikes
-              : null) != null &&
-            ` Board strikes: ${board.teamStrikes?.[team] ?? 0} of ${rules.playStyle === "buzzRotation" ? rules.teamStrikeLimit : rules.strikes}.`}
-        </p>
+        <TurnFacts
+          facts={[
+            strikeLimit != null &&
+              `Strikes ${board.teamStrikes?.[team] ?? 0}/${strikeLimit}`,
+            !!rules.missPenalty && `Miss −${rules.missPenalty}`,
+          ]}
+        />
       )}
     </div>
   );
@@ -1660,14 +1670,7 @@ function RaceControls({
       {turnSummary}
     </TeamGuess>
   ) : (
-    <TurnDesk board={renderBoard()}>
-      {turnSummary}
-      {!fair && (
-        <p className="text-muted-foreground text-sm">
-          Wait for a buzz, or choose a team for a spoken or text answer.
-        </p>
-      )}
-    </TurnDesk>
+    <TurnDesk board={renderBoard()}>{turnSummary}</TurnDesk>
   );
 }
 

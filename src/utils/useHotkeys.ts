@@ -4,12 +4,13 @@ import { useEffect, useRef } from "react";
 import { useLocalStorage } from "usehooks-ts";
 
 /**
- * Whether this browser uses single-key shortcuts. On by default; anyone can
- * turn them off (WCAG 2.1.4), e.g. with speech input, where a spoken word
- * could otherwise press keys. One setting for every host panel.
+ * Whether this browser uses single-key shortcuts. Off by default, so a stray
+ * key (or a spoken word with speech input) can't judge or score by accident
+ * (WCAG 2.1.4); a host turns them on per browser. One setting for every host
+ * panel.
  */
 export function useHotkeysPreference() {
-  return useLocalStorage<boolean>("buzz-board-single-key-shortcuts", true, {
+  return useLocalStorage<boolean>("buzz-board-single-key-shortcuts", false, {
     // Same markup on the server and the first client render.
     initializeWithValue: false,
   });
