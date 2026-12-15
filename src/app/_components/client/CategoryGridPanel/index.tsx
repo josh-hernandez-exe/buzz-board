@@ -897,9 +897,10 @@ function GridControls({ view }: { view: HostView }) {
                     {live && !live.game.isBuzzerListening && (
                       <Button
                         variant="secondary"
-                        // The fresh clue's buzzer reset would close it again.
+                        // A fresh clue's buzzer reset (sent once its grid
+                        // action returns) would close it again.
                         disabled={
-                          openBuzzer.isPending || nextQuestion.isPending
+                          busy || openBuzzer.isPending || nextQuestion.isPending
                         }
                         onClick={() => openBuzzer.mutate()}
                       >
