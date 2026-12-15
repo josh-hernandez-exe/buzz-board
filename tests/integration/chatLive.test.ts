@@ -202,6 +202,36 @@ describe("chat live signal", () => {
     await player.stop();
   });
 
+  it("signals projection and sender-name changes, so open composers update their notice", async () => {
+    const room = await chatRoom();
+    const player = await watch(room.asGuest(room.one));
+    expect(player.latest()).toMatchObject({
+      projectionEnabled: false,
+      projectionNames: false,
+    });
+
+    await room.admin.chat.setProjection({ enabled: true });
+    await eventually(player.latest, (p) => p.projectionEnabled);
+    expect(player.latest().projectionNames).toBe(false);
+
+    await room.admin.chat.setProjectionNames({ enabled: true });
+    await eventually(player.latest, (p) => p.projectionNames);
+    expect(player.latest()).toMatchObject({
+      projectionEnabled: true,
+      projectionNames: true,
+    });
+    // An unchanged setting sends nothing new.
+    const count = player.pulses.length;
+    await room.admin.chat.setProjectionNames({ enabled: true });
+    await sleep(300);
+    expect(player.pulses).toHaveLength(count);
+
+    await room.admin.chat.setProjectionNames({ enabled: false });
+    await eventually(player.latest, (p) => !p.projectionNames);
+    expect(player.latest().projectionNames).toBe(false);
+    await player.stop();
+  });
+
   it("follows team moves at once, so a moved player stops hearing about the old team", async () => {
     const room = await chatRoom();
     const player = await watch(room.asGuest(room.one));
