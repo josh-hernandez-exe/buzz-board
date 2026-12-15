@@ -280,6 +280,7 @@ erDiagram
   Game {
     boolean chatEnabled
     int chatProjectionAfterSequence "nullable Everyone cutoff"
+    int chatProjectionNamesAfterSequence "nullable names cutoff"
   }
   ChatChannel {
     string id PK
@@ -486,6 +487,7 @@ One game (a quiz night, a classroom round). The row the game lock is taken on; a
 | `buzzerMode` | `BuzzerMode` | `first` (default) or `queue` |
 | `chatEnabled` | `Boolean` | Chat is off until a host turns it on |
 | `chatProjectionAfterSequence` | `Int?` | Null (default): no public chat. Otherwise the last Everyone sequence excluded when projection was enabled, or when chat was last disabled. Independent of `chatEnabled`; both gates must be open |
+| `chatProjectionNamesAfterSequence` | `Int?` | Null (default): projected Everyone messages show the sender as "Player N" (plus the team in a team game). Otherwise the last Everyone sequence at the moment a host chose display names; only later messages show the sender's display name. Turning names off sets it back to null at once |
 | `captainsOnly` | `Boolean` | Team games only: only each team's captain may buzz and save answers |
 | `creationRequestId` | `String(64)?` | Client-supplied ID that makes a retried create return the same game; unique per creator. The dev seed's sample games use `__dev_sample__<key>` ([sample games](./systems/auth-and-identity.md#sample-games)) |
 | `settings` | `Json` | See [JSON columns](#json-columns) |
@@ -493,7 +495,7 @@ One game (a quiz night, a classroom round). The row the game lock is taken on; a
 | `createdById` | `String` FK → `User` | The **owner**. Restrict on delete |
 | `createdAt`, `updatedAt` | `DateTime` | |
 
-Unique: `code`; `(createdById, creationRequestId)`. Written by [gameService.ts](../src/server/games/gameService.ts) (create, finish, reopen, joining, assignment, duplicate, delete), [buzzerService.ts](../src/server/buzzer/buzzerService.ts) (buzzer fields), [captains.ts](../src/server/roster/captains.ts) (`captainsOnly`), [chatService.ts](../src/server/chat/chatService.ts) (`chatEnabled`), [gameKit.ts](../src/server/modes/gameKit.ts) (a mode start sets a lobby game to running).
+Unique: `code`; `(createdById, creationRequestId)`. Written by [gameService.ts](../src/server/games/gameService.ts) (create, finish, reopen, joining, assignment, duplicate, delete), [buzzerService.ts](../src/server/buzzer/buzzerService.ts) (buzzer fields), [captains.ts](../src/server/roster/captains.ts) (`captainsOnly`), [chatService.ts](../src/server/chat/chatService.ts) (`chatEnabled`, `chatProjectionAfterSequence`, `chatProjectionNamesAfterSequence`), [gameKit.ts](../src/server/modes/gameKit.ts) (a mode start sets a lobby game to running).
 
 ### GameUser
 
@@ -947,6 +949,7 @@ Migrations are applied in folder-name order. `0_init` is the baseline: exactly w
 | `20261028010000_foreign_key_indexes` | Indexes on `Account.userId`, `ChatChannel.gameTeamId`, `GameAdmin.gameId`, `GameUser.gameId` / `gameTeamId` / `userId`, `ScoreboardState.gameId` / `scoreboardId`, `Session.userId` | None | This page |
 | `20261213010000_hashed_credentials` | Renames `GameUser.token` to `tokenHash` (and its unique index); `Session.sessionToken` now holds a hash | Every existing value is replaced by its SHA-256 in the same migration, so credentials already in browsers keep working. **Irreversible**: the original values are gone, and code from before it cannot use the upgraded database (it reads `GameUser.token`, which no longer exists). The only fallback is restoring the pre-release backup, see the [Vercel migration plan](./vercel-migration-plan.md#the-credential-migration-cannot-be-rolled-back) | [auth and identity](./systems/auth-and-identity.md), [roster and teams](./systems/roster-and-teams.md) |
 | `20261214010000_chat_projection` | Adds nullable `Game.chatProjectionAfterSequence` | Null in every existing game: no old chat becomes public | [chat](./systems/chat.md) |
+| `20261215010000_chat_projection_names` | Adds nullable `Game.chatProjectionNamesAfterSequence` | Null in every existing game: projected senders stay anonymous ("Player N") until a host chooses names | [chat](./systems/chat.md) |
 
 ### Adding a migration
 

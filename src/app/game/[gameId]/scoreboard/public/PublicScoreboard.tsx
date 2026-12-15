@@ -73,7 +73,9 @@ function AudienceDisplay({
   const state = live.data ?? initialGameState;
   // Don't leave stale text on a screen whose connection has stopped.
   const projectedChat =
-    live.hasLiveData && live.status === "pending" ? state.projectedChat : null;
+    live.hasLiveData && live.status === "pending"
+      ? state.projectedMessages
+      : null;
   const [soundOn, setSoundOn] = useState(false);
   const { game, gameTeams } = state;
   const teamNames = Object.fromEntries(gameTeams.map((t) => [t.id, t.name]));
@@ -249,12 +251,23 @@ function AudienceDisplay({
                 aria-label="Newest messages first"
                 className="mt-3 flex max-h-[60vh] flex-col gap-3 overflow-y-auto"
               >
-                {projectedChat.map((body, index) => (
+                {projectedChat.map(({ body, sender }, index) => (
                   <li
                     key={index}
-                    className="bg-stage-tile rounded-lg p-3 text-xl leading-snug [overflow-wrap:anywhere] whitespace-pre-wrap"
+                    className="bg-stage-tile rounded-lg p-3 [overflow-wrap:anywhere]"
                   >
-                    {body}
+                    <p
+                      data-testid="projected-sender"
+                      className="text-muted-foreground text-base font-semibold"
+                    >
+                      {sender}
+                    </p>
+                    <p
+                      data-testid="projected-body"
+                      className="text-xl leading-snug whitespace-pre-wrap"
+                    >
+                      {body}
+                    </p>
                   </li>
                 ))}
               </ol>

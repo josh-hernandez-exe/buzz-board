@@ -22,6 +22,7 @@ import {
   setChannelPolicy,
   setChatEnabled,
   setChatProjection,
+  setChatProjectionNames,
   unmuteActor,
 } from "@/server/chat/chatService";
 import { isStillStaff, staffRoleFor } from "@/server/staff/staffService";
@@ -240,6 +241,7 @@ export const chatRouter = createTRPCRouter({
         // Characters, not bytes: the byte limit is checked after normalizing.
         body: z.string().max(CHAT_LIMITS.maxMessageBytes * 2),
         projectionNoticeShown: z.boolean().optional(),
+        projectionNamesNoticeShown: z.boolean().optional(),
         requestId: requestIdSchema,
       }),
     )
@@ -252,6 +254,7 @@ export const chatRouter = createTRPCRouter({
           body: input.body,
           requestId: input.requestId,
           projectionNoticeShown: input.projectionNoticeShown,
+          projectionNamesNoticeShown: input.projectionNamesNoticeShown,
         }),
       );
       if (!result.replayed)
@@ -280,6 +283,22 @@ export const chatRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const gameId = ctx.gameSession.id;
       const result = await control(setChatProjection(gameId, input.enabled));
+      if (result.changed)
+        await Promise.all([
+          emitProjectionChanged(gameId),
+          emitChatChanged(gameId),
+        ]);
+      return result;
+    }),
+
+  /** Projected senders: "Player N" (off) or display names (on). */
+  setProjectionNames: protectedGameAdminProcedure
+    .input(z.object({ enabled: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const gameId = ctx.gameSession.id;
+      const result = await control(
+        setChatProjectionNames(gameId, input.enabled),
+      );
       if (result.changed)
         await Promise.all([
           emitProjectionChanged(gameId),

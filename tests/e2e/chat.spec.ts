@@ -198,7 +198,7 @@ test("public projection shows only new Everyone text alongside the board, QR and
     const everyone = player.getByRole("tab", { name: "Everyone" });
     const team = player.getByRole("tab", { name: /^Team:/ });
     const warning = player.getByText(
-      "Everyone messages appear on the public audience display.",
+      "Everyone messages appear on the public audience display with your player number and team.",
       { exact: false },
     );
     await expect(warning).toHaveCount(0);
@@ -218,7 +218,15 @@ test("public projection shows only new Everyone text alongside the board, QR and
     await team.click();
     await say(player, "Team during projection");
     const rendered = panel.getByRole("listitem");
-    await expect(rendered).toHaveText(long);
+    const body = panel.getByTestId("projected-body");
+    const sender = panel.getByTestId("projected-sender");
+    const nova = await db.gameUser.findFirstOrThrow({
+      where: { gameId: game.id, name: "Nova" },
+      include: { gameTeam: true },
+    });
+    const anonymous = `Player ${nova.index} · ${nova.gameTeam!.name}`;
+    await expect(body).toHaveText(long);
+    await expect(sender).toHaveText(anonymous);
     expect(
       await rendered.evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);
@@ -254,14 +262,15 @@ test("public projection shows only new Everyone text alongside the board, QR and
       .click();
     await expect(rendered).toHaveCount(0);
     await say(desk, "To be cleared");
-    await expect(rendered).toHaveText("To be cleared");
+    await expect(body).toHaveText("To be cleared");
+    await expect(sender).toHaveText("Organizer");
     await desk.getByRole("button", { name: "Clear history…" }).click();
     await desk
       .getByRole("button", { name: "Clear history", exact: true })
       .click();
     await expect(rendered).toHaveCount(0);
     await say(desk, "Last projected message");
-    await expect(rendered).toHaveText("Last projected message");
+    await expect(body).toHaveText("Last projected message");
     await projection.uncheck();
     await expect(panel).toHaveCount(0);
     await projection.check();
@@ -269,7 +278,27 @@ test("public projection shows only new Everyone text alongside the board, QR and
       "New Everyone messages will appear here.",
     );
     await say(desk, "After restarting projection");
-    await expect(rendered).toHaveText("After restarting projection");
+    await expect(body).toHaveText("After restarting projection");
+    // Names show only on messages sent after the host turns them on, and
+    // the player is told before sending.
+    const senderSetting = desk.getByLabel("Sender on display");
+    await expect(senderSetting).toHaveValue("number");
+    await senderSetting.selectOption({ label: "Display name and team" });
+    await everyone.click();
+    await expect(
+      player.getByText(
+        "Everyone messages appear on the public audience display with your name and team.",
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await say(player, "Named hello");
+    await expect(body.first()).toHaveText("Named hello");
+    await expect(sender.first()).toHaveText(`Nova · ${nova.gameTeam!.name}`);
+    await expect(sender.nth(1)).toHaveText("Organizer");
+    // Turning names off hides them again at once.
+    await senderSetting.selectOption({ label: "Player number and team" });
+    await expect(sender.first()).toHaveText(anonymous);
+    await expect(display.getByText("Nova", { exact: false })).toHaveCount(0);
     await chat.uncheck();
     await expect(panel).toHaveCount(0);
     await chat.check();

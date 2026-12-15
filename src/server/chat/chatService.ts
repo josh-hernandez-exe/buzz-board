@@ -37,6 +37,7 @@ export type ChatError =
   | GameTransactionError
   | { kind: "chatDisabled" }
   | { kind: "projectionNoticeRequired" }
+  | { kind: "projectionNamesNoticeRequired" }
   | { kind: "chatClosed" }
   | { kind: "channelNotFound" }
   | { kind: "channelStaffOnly" }
@@ -301,6 +302,7 @@ export async function sendMessage({
   body: rawBody,
   requestId,
   projectionNoticeShown = false,
+  projectionNamesNoticeShown = false,
   now = new Date(),
 }: {
   gameId: string;
@@ -309,6 +311,8 @@ export async function sendMessage({
   body: string;
   requestId: string;
   projectionNoticeShown?: boolean;
+  /** The composer said the display shows the sender's name. */
+  projectionNamesNoticeShown?: boolean;
   now?: Date;
 }): Promise<Result<SendResult, ChatError>> {
   const normalized = normalizeChatBody(rawBody);
@@ -378,6 +382,7 @@ export async function sendMessage({
             status: true,
             chatEnabled: true,
             chatProjectionAfterSequence: true,
+            chatProjectionNamesAfterSequence: true,
           },
         });
         if (!game) return err({ kind: "gameNotFound", gameId });
@@ -392,6 +397,15 @@ export async function sendMessage({
           !projectionNoticeShown
         ) {
           return err({ kind: "projectionNoticeRequired" });
+        }
+        // Names were turned on while the composer still said "player number".
+        if (
+          actor.kind === "player" &&
+          affectsProjection &&
+          game.chatProjectionNamesAfterSequence !== null &&
+          !projectionNamesNoticeShown
+        ) {
+          return err({ kind: "projectionNamesNoticeRequired" });
         }
         if (game.status === GameStatus.finished && actor.kind === "player") {
           return err({ kind: "chatClosed" });
@@ -642,6 +656,7 @@ export async function chatStatus({
       select: {
         chatEnabled: true,
         chatProjectionAfterSequence: true,
+        chatProjectionNamesAfterSequence: true,
         status: true,
       },
     }),
@@ -660,6 +675,7 @@ export async function chatStatus({
   return {
     enabled: game.chatEnabled,
     projectionEnabled: game.chatProjectionAfterSequence !== null,
+    projectionNames: game.chatProjectionNamesAfterSequence !== null,
     readOnly: game.status === GameStatus.finished && actor.kind === "player",
     muted: mute ? { until: mute.until } : null,
     channels: await Promise.all(
@@ -1068,6 +1084,29 @@ export async function setChatProjection(gameId: string, enabled: boolean) {
       },
       data: {
         chatProjectionAfterSequence: enabled
+          ? await everyoneSequence(tx, gameId)
+          : null,
+      },
+    });
+    return { changed: updated.count > 0 };
+  });
+}
+
+/**
+ * Shows senders' display names (instead of "Player N") on the audience
+ * display, only for Everyone messages sent after this change: earlier ones
+ * were written under the anonymous notice. Turning names off applies at once.
+ */
+export async function setChatProjectionNames(gameId: string, enabled: boolean) {
+  return withGameLock(gameId, async (tx) => {
+    await lockChatGate(tx, gameId, "exclusive");
+    const updated = await tx.game.updateMany({
+      where: {
+        id: gameId,
+        chatProjectionNamesAfterSequence: enabled ? null : { not: null },
+      },
+      data: {
+        chatProjectionNamesAfterSequence: enabled
           ? await everyoneSequence(tx, gameId)
           : null,
       },

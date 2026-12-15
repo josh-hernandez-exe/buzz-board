@@ -58,7 +58,7 @@ flowchart LR
   Live -->|"re-fetch changed channels"| Router
 ```
 
-The member live stream (`chat.live`) carries a **pulse** (channel keys with revisions, posting state, projection notice, a roster revision), never text. Members fetch messages through access-checked queries. The optional [audience projection](#audience-projection) uses the existing public scoreboard stream.
+The member live stream (`chat.live`) carries a **pulse** (channel keys with revisions, posting state, the projection notice and whether names are projected, a roster revision), never text. Members fetch messages through access-checked queries. The optional [audience projection](#audience-projection) uses the existing public scoreboard stream.
 
 ## Data
 
@@ -67,7 +67,7 @@ The member live stream (`chat.live`) carries a **pulse** (channel keys with revi
 | [ChatChannel](../database.md#chatchannel) | One row per channel, created lazily on first read or send | `key` (`game` or `team:<gameTeamId>`), unique `(gameId, key)`; `gameTeamId`; `staffOnly`; `slowModeSeconds`; `pinnedMessageId`; `lastSequence`; `clearedThroughSequence`; `revision`; `modifiedRevision` |
 | [ChatMessage](../database.md#chatmessage) | One row per message | `sequence`; `actorKey`; `requestId`; `bodyHash`; `body` (null once removed or expired); `removedAt`, `removedById`, `expiredAt` |
 | [ChatMute](../database.md#chatmute) | A game-wide mute | unique `(gameId, actorKey)`; `until` (null means until unmuted) |
-| [Game](../database.md#game) | `chatEnabled` (default false) and independent `chatProjectionAfterSequence` (default null) | Changed by `setChatEnabled` and `setChatProjection` |
+| [Game](../database.md#game) | `chatEnabled` (default false), independent `chatProjectionAfterSequence` (default null) and `chatProjectionNamesAfterSequence` (default null: anonymous senders) | Changed by `setChatEnabled`, `setChatProjection` and `setChatProjectionNames` |
 | [GameOperation](../database.md#gameoperation) | Moderation receipts `chat.remove`, `chat.mute`, `chat.unmute`, `chat.clear` | `result` holds target, channel, optional `reason` |
 
 ### Channels and keys
@@ -125,7 +125,7 @@ Removal and expiry both clear `body` and replace `bodyHash` with the literal `re
 | Player, team game, no team yet | `game` only | `game` | No |
 | Player, individual game | `game` only | `game` | No |
 | Owner, co-host, moderator | `game` and every team channel | Every channel; staff ignore `staffOnly`, slow mode and the finished state, but not mutes or rate limits | Owner, co-host and moderator all hold `moderateChat` |
-| Owner, co-host | Same | Same | Plus turn chat or audience projection on or off (`runGame`) |
+| Owner, co-host | Same | Same | Plus turn chat or audience projection on or off, and choose how projected senders are shown (`runGame`) |
 | Anonymous, removed player, another game's member | No member channel access; anyone with the display link can see the audience projection when enabled | Nothing | No |
 
 Capabilities come from [capabilities.ts](../../src/utils/capabilities.ts). Who may mute whom (`canMute`): every staff role can mute players; owner and co-host can also mute co-hosts and moderators; nobody can mute the owner or themselves.
@@ -156,7 +156,9 @@ flowchart TD
   H -->|no| X1["chatDisabled"]
   H -->|yes| P{"Player posting to projected Everyone without seeing the notice?"}
   P -->|yes| PX["projectionNoticeRequired"]
-  P -->|no| I{"Game finished and actor is a player?"}
+  P -->|no| PN{"Player posting to Everyone while names are projected, without seeing the names notice?"}
+  PN -->|yes| PNX["projectionNamesNoticeRequired"]
+  PN -->|no| I{"Game finished and actor is a player?"}
   I -->|yes| X2["chatClosed"]
   I -->|no| J{"Channel exists for this game?"}
   J -->|no| X3["channelNotFound"]
@@ -296,15 +298,27 @@ All of these are staff-only (`staffProcedure("moderateChat")`) except the chat a
 | Unmute | `moderation.unmute` | Game | Deletes the row | `chat.unmute` (only if a row existed) |
 | Chat on or off | `setEnabled` | Game and chat (exclusive) | Flips `Game.chatEnabled`. Earlier messages are kept; sends are refused. Emits on the **game** topic because `chatEnabled` is part of the game state | None |
 | Project Everyone | `setProjection` | Game and chat (exclusive) | On: record current Everyone sequence (0 before first send). Off: clear projection cutoff. Repeating the same setting is a no-op | None |
+| Sender on display | `setProjectionNames` | Game and chat (exclusive) | `enabled: true` ("Display name and team"): record current Everyone sequence as the names cutoff. `false` ("Player number and team", the default): clear it. Repeating the same setting is a no-op. Emits on the projection and chat topics | None |
 | All channels | `moderation.recent` | None | Newest 100 (max 200) messages across channels by time, each tagged with its channel | n/a |
 
 Mute rules: the mute applies game-wide on the actor key, expires lazily (`until <= now` is treated as no mute) and is deleted by cleanup after it expires. Muting never blocks buzzing, answers or scoring. The UI's "Mute 10 min" button is the only mute control in `ChatPanel`; the `minutes` and `reason` inputs exist only on the API.
 
 ## Audience projection
 
-Chat for the game and **Project Everyone chat on the audience display** are independent host/co-host settings, both off by default. When either is off the anonymous snapshot carries `projectedChat: null`. Enabling projection starts after the last committed Everyone sequence; disabling game chat advances any active cutoff without changing the preference. The shared/exclusive chat gate orders these changes with sends, even if the Everyone channel did not exist yet. Retrying an accepted send cannot give it a new sequence. A player's Everyone composer shows a public-display warning. An in-flight send from an unwarned composer is rejected without saving if projection was turned on meanwhile.
+Chat for the game and **Project Everyone chat on the audience display** are independent host/co-host settings, both off by default. When either is off the anonymous snapshot carries `projectedMessages: null` (and the deprecated `projectedChat: null`). Enabling projection starts after the last committed Everyone sequence; disabling game chat advances any active cutoff without changing the preference. The shared/exclusive chat gate orders these changes with sends, even if the Everyone channel did not exist yet. Retrying an accepted send cannot give it a new sequence. A player's Everyone composer shows a public-display warning that says how they will be labelled. An in-flight send from an unwarned composer is rejected without saving if projection was turned on meanwhile (`projectionNoticeRequired`), and likewise if names were turned on meanwhile (`projectionNamesNoticeRequired`); the composer keeps the draft so the player can review it.
 
-[readProjectedChat](../../src/server/chat/projectedChat.ts) rechecks both switches, the game and exact Everyone channel, both projection and clear-history cutoffs, removal and retention **in one database statement**. It selects only the four newest eligible bodies as plain strings, newest first. No join to authors, actor or message IDs, aliases, pins, moderation fields or team channels; no public posting or history endpoint. The single public game stream reloads on `projected-chat:<gameId>` after projected sends, relevant removal/clear or a projection switch, and on the game topic for chat on/off. Active projection is revalidated on subscribe and every five seconds so missed notifications and expiry do not leave old text up. Disconnected displays hide the panel.
+[readProjectedChat](../../src/server/chat/projectedChat.ts) rechecks both switches, the game and exact Everyone channel, both projection and clear-history cutoffs, removal and retention **in one database statement**. It selects the four newest eligible messages, newest first, and returns each as `{ body, sender }`. The sender label comes from [projectedSenderLabel](../../src/utils/chatRules.ts), read from the sender's **current** player number, name and team:
+
+| Sender | Label |
+| --- | --- |
+| Player, default ("Player number and team") | `Player 3 · Team 2` |
+| Player, message sent after a host chose "Display name and team" | `Nova · Team 2` |
+| Player in an individual game | `Player 3` or `Nova` (no team: an individual game's team would repeat the name) |
+| Owner, co-host or moderator | `Organizer` |
+| Removed player | `Removed player` |
+| Player row missing | `Player` |
+
+Names apply only to Everyone messages with a sequence above `chatProjectionNamesAfterSequence`, because earlier messages were written under the anonymous notice. Turning names off applies to every message at once. No actor or message IDs, actor keys, aliases, pins, moderation fields or team channels leave the server; there is no public posting or history endpoint. The deprecated `projectedChat` field carries the same bodies without senders, for display tabs opened before this change. The single public game stream reloads on `projected-chat:<gameId>` after projected sends, relevant removal/clear or a projection switch, and on the game topic for chat on/off. Active projection is revalidated on subscribe and every five seconds so missed notifications and expiry do not leave old text up. Disconnected displays hide the panel.
 
 ## Live delivery
 
@@ -319,7 +333,7 @@ Chat uses the same bus as game state ([live-updates.md](./live-updates.md)) but 
 | Periodic re-check | None | Every 5 s while anyone is subscribed (`refreshEveryMs`) |
 | Per-viewer projection | The same snapshot to every member | `projectChatPulse` per viewer |
 
-`projectChatPulse` uses **current** membership: the channels the viewer can read (from `channelKeysForActor`), their revisions, `enabled`, `readOnly` (finished game and a player), `muted`, and `rosterRevision`. A removed player or removed helper gets an error instead, but `chat.live` first checks the database before ending the stream, because the shared summary can predate a viewer who just joined; if they are really gone the stream ends with `FORBIDDEN`. The subscription skips a pulse identical to the last one it sent (most changes are in channels this viewer cannot see).
+`projectChatPulse` uses **current** membership: the channels the viewer can read (from `channelKeysForActor`), their revisions, `enabled`, `projectionEnabled`, `projectionNames`, `readOnly` (finished game and a player), `muted`, and `rosterRevision`. A removed player or removed helper gets an error instead, but `chat.live` first checks the database before ending the stream, because the shared summary can predate a viewer who just joined; if they are really gone the stream ends with `FORBIDDEN`. The subscription skips a pulse identical to the last one it sent (most changes are in channels this viewer cannot see).
 
 `rosterRevision` comes from `HeaderRevisions` (in process memory). It changes when something shown in existing message headers changes (a player's name or team, a removal, a team name, a staff role) and **not** when a player joins, because a new player has written nothing yet; otherwise every join would make every viewer refetch every channel ([load-scaling.md](../load-scaling.md)).
 
@@ -378,7 +392,7 @@ Messages are mapped in [errors.ts](../../src/server/api/errors.ts) with Help lin
 
 ## Changing this subsystem
 
-- Keep the anonymous query and stream on the same body-only allowlist. Exercise both, role gates, disabled windows, retention and moderation in [chatProjection.test.ts](../../tests/integration/chatProjection.test.ts), and the player warning and open display in [chat.spec.ts](../../tests/e2e/chat.spec.ts).
+- Keep the anonymous query and stream on the same allowlist: body and sender label only. Exercise both, role gates, disabled windows, retention, moderation, the names cutoff and sender labels in [chatProjection.test.ts](../../tests/integration/chatProjection.test.ts), the label rules in [chatRules.test.ts](../../tests/unit/utils/chatRules.test.ts), and the player warning, sender line and open display in [chat.spec.ts](../../tests/e2e/chat.spec.ts).
 - New or changed limit: edit `CHAT_LIMITS` (the UI, the Help fact panel in [FactPanels](../../src/app/_components/server/FactPanels/index.tsx) and cleanup follow), and the rate-limit rows in [operations.md](../operations.md#rate-limits).
 - Schema change: Prisma migration, [database.md](../database.md), and the load runner if it reads the fields.
 - Anything that changes what makes a message visible (state, clear, window): keep `revision` and `modifiedRevision` correct (use `bumpChannel`), or viewers will extend stale views.

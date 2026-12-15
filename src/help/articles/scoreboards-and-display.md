@@ -4,7 +4,7 @@ It's a read-only scoreboard for the people watching. It shows the game's name, t
 
 Anyone with the display's link can see it without signing in, so share the link only where the scores can be public.
 
-By default the display shows no chat. In the host desk's **Chat** tab, an owner or co-host can turn on both **Chat for this game** and **Project Everyone chat on the audience display**. The newest Everyone texts appear beside the board on wide screens, without names or a reply box. Team chat is never projected. Turn either setting off to hide the panel and start fresh next time. See [Chat](/help/chat).
+By default the display shows no chat. In the host desk's **Chat** tab, an owner or co-host can turn on both **Chat for this game** and **Project Everyone chat on the audience display**. The newest Everyone messages appear beside the board on wide screens, without a reply box. Each shows its sender as a player number and team ("Player 3 · Team 2") unless the host picks **Display name and team** under **Sender on display**; organizers show as "Organizer". Team chat is never projected. Turn either setting off to hide the panel and start fresh next time. See [Chat](/help/chat).
 
 ## Why is there no sound on the audience display?
 

@@ -194,7 +194,7 @@ Details worth knowing:
 
 ## Audience display and scoreboards
 
-- **Audience display** (`/scoreboard/public`): `PublicScoreboard` under `PageShell stage width="full"`. It shows "How to join" with the code and a QR code (`JoinQrCode`, built from `NEXT_PUBLIC_QRCODE_BASE_URL`), a buzzer status line, the three mode boards at `size="large"`, final standings, the queue and team cards. It uses `PublicLiveGameStateProvider` and receives public state only. It shows no host controls and no internal ids. Sound is **off** until someone presses "Turn on sound", which unlocks audio.
+- **Audience display** (`/scoreboard/public`): `PublicScoreboard` under `PageShell stage width="full"`. It shows "How to join" with the code and a QR code (`JoinQrCode`, built from `NEXT_PUBLIC_QRCODE_BASE_URL`), a buzzer status line, the three mode boards at `size="large"`, final standings, the queue, team cards and, when a host projects Everyone chat, a "Projected Everyone chat" panel of `projectedMessages` (sender line above each body). It uses `PublicLiveGameStateProvider` and receives public state only. It shows no host controls and no internal ids. Sound is **off** until someone presses "Turn on sound", which unlocks audio.
 - **Member scoreboard** (`/scoreboard`, `Scoreboard.tsx`): team and player cards sorted by index in team games or by score in individual games, a leading star, and a join hint unless the game has finished.
 
 Both are described from the scoring side in [scores-and-scoreboard.md](./scores-and-scoreboard.md).

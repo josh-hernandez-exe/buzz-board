@@ -51,7 +51,12 @@ export function ChatPanel({
   const enabled = pulse?.enabled ?? status?.enabled ?? false;
   const projectionEnabled =
     pulse?.projectionEnabled ?? status?.projectionEnabled ?? false;
+  const projectionNames =
+    pulse?.projectionNames ?? status?.projectionNames ?? false;
   const channels = status?.channels ?? [];
+  // Team channels exist only in team games, the only games whose projected
+  // senders include a team.
+  const withTeam = channels.some((c) => c.key !== "game");
   // A player moved to another team falls back to Everyone at once.
   const channelKey = channels.some((c) => c.key === selected)
     ? selected
@@ -78,7 +83,12 @@ export function ChatPanel({
       className="bg-surface border-border flex w-full flex-col gap-3 rounded-xl border p-4 shadow-sm"
     >
       {canToggle && (
-        <ChatToggle enabled={enabled} projectionEnabled={projectionEnabled} />
+        <ChatToggle
+          enabled={enabled}
+          projectionEnabled={projectionEnabled}
+          projectionNames={projectionNames}
+          withTeam={withTeam}
+        />
       )}
       {!enabled ? (
         <p data-testid="chat-off">
@@ -161,7 +171,11 @@ export function ChatPanel({
                 as={as}
                 channelKey={channelKey}
                 blocked={blocked}
-                projected={projectionEnabled && channelKey === "game"}
+                projected={
+                  projectionEnabled && channelKey === "game"
+                    ? { names: projectionNames, withTeam }
+                    : null
+                }
                 slowModeSeconds={
                   as === "player" ? (channel?.slowModeSeconds ?? 0) : 0
                 }
@@ -178,13 +192,25 @@ export function ChatPanel({
 function ChatToggle({
   enabled,
   projectionEnabled,
+  projectionNames,
+  withTeam,
 }: {
   enabled: boolean;
   projectionEnabled: boolean;
+  projectionNames: boolean;
+  withTeam: boolean;
 }) {
   const utils = api.useUtils();
   const [saving, setSaving] = useState<boolean | null>(null);
-  const [savingProjection, setSavingProjection] = useState<boolean | null>(null);
+  const [savingProjection, setSavingProjection] = useState<boolean | null>(
+    null,
+  );
+  const [savingNames, setSavingNames] = useState<boolean | null>(null);
+  const names = api.chat.setProjectionNames.useMutation({
+    onSuccess: () => utils.chat.status.invalidate(),
+    onSettled: () => setSavingNames(null),
+  });
+  const team = withTeam ? " and team" : "";
   const setEnabled = api.chat.setEnabled.useMutation({
     onSuccess: () => utils.chat.status.invalidate(),
     onSettled: () => setSaving(null),
@@ -219,11 +245,31 @@ function ChatToggle({
         />
         Project Everyone chat on the audience display
       </label>
+      {(savingProjection ?? projectionEnabled) && (
+        <label className="flex items-center gap-2 pl-6 text-sm">
+          Sender on display
+          <select
+            className="field px-2 py-1"
+            value={(savingNames ?? projectionNames) ? "name" : "number"}
+            disabled={savingNames !== null}
+            onChange={(e) => {
+              const on = e.target.value === "name";
+              setSavingNames(on);
+              names.mutate({ enabled: on });
+            }}
+          >
+            <option value="number">Player number{team}</option>
+            <option value="name">Display name{team}</option>
+          </select>
+        </label>
+      )}
       <p className="text-muted-foreground text-sm">
         While both settings are on, anyone with the display link can read new
         Everyone messages. Team chat is never projected.
       </p>
-      <ErrorNotice error={setEnabled.error ?? projection.error} />
+      <ErrorNotice
+        error={setEnabled.error ?? projection.error ?? names.error}
+      />
     </div>
   );
 }
@@ -602,7 +648,8 @@ function Composer({
   as: As;
   channelKey: string;
   blocked: string | null;
-  projected: boolean;
+  /** Set while Everyone messages go to the audience display. */
+  projected: { names: boolean; withTeam: boolean } | null;
   slowModeSeconds: number;
 }) {
   const utils = api.useUtils();
@@ -628,7 +675,8 @@ function Composer({
       channelKey,
       body: text,
       requestId: requestId.current,
-      projectionNoticeShown: projected,
+      projectionNoticeShown: !!projected,
+      projectionNamesNoticeShown: !!projected?.names,
     });
   };
 
@@ -656,8 +704,11 @@ function Composer({
           role="status"
           className="text-warning-text text-sm font-medium"
         >
-          Everyone messages appear on the public audience display. Don’t include
-          private information.
+          Everyone messages appear on the public audience display{" "}
+          {as === "staff"
+            ? "as “Organizer”"
+            : `with your ${projected.names ? "name" : "player number"}${projected.withTeam ? " and team" : ""}`}
+          . Don’t include private information.
         </p>
       )}
       <label htmlFor={`chat-input-${channelKey}`} className="sr-only">

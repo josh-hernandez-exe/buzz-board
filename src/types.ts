@@ -90,8 +90,20 @@ export type GameTeamWithRelations = Prisma.GameTeamGetPayload<{
 export type GameUserFromTeamWithRelations =
   GameTeamWithRelations["gameUsers"][number];
 
+/** One projected Everyone message: its text and a sender label, no IDs. */
+export type ProjectedMessage = {
+  body: string;
+  /** "Player 3 · Team 2", "Nova · Team 2" (names on), "Organizer"… */
+  sender: string;
+};
+
 export type PublicGameState = {
-  /** Newest Everyone bodies first, without authors or IDs. Null when off. */
+  /** Newest Everyone messages first, without IDs. Null when off. */
+  projectedMessages: ProjectedMessage[] | null;
+  /**
+   * @deprecated Bodies only, for older open display tabs. Use
+   * projectedMessages.
+   */
   projectedChat: string[] | null;
   game: {
     id: Game["id"];

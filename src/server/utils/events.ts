@@ -74,7 +74,7 @@ export const liveFeeds = {
       topics: (gameId) => [gameId, projectionTopic(gameId)],
       isTerminal: gameGone,
       refreshEveryMs: 5_000,
-      revalidateCached: (state) => state.projectedChat !== null,
+      revalidateCached: (state) => state.projectedMessages !== null,
     },
   ),
   privateGameState: new GameFeed<PrivateGameState>(

@@ -80,3 +80,33 @@ export function canMute(
   if (muter === "cohost") return true;
   return false;
 }
+
+/** Who sent a projected message, as stored; never sent to the display. */
+export type ProjectedSender = {
+  staff: boolean;
+  /** Null when the message's player row is missing. */
+  player: {
+    index: number;
+    name: string;
+    removed: boolean;
+    teamName: string | null;
+  } | null;
+};
+
+/**
+ * The sender line on the audience display. Anonymous by default: "Player 3 ·
+ * Team 2". With names on: "Nova · Team 2". Teams only show in team games
+ * (an individual game's team is the player). Staff show as "Organizer", and
+ * a removed player never shows their old name or number.
+ */
+export function projectedSenderLabel(
+  sender: ProjectedSender,
+  { named, teamGame }: { named: boolean; teamGame: boolean },
+): string {
+  if (sender.staff) return "Organizer";
+  const player = sender.player;
+  if (!player) return "Player";
+  if (player.removed) return "Removed player";
+  const who = named ? player.name : `Player ${player.index}`;
+  return teamGame && player.teamName ? `${who} · ${player.teamName}` : who;
+}
