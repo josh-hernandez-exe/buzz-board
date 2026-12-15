@@ -65,6 +65,27 @@ test("a host runs a Category Grid clue with the buzzer", async ({
   // Clues stay private until opened.
   await expect(display.getByText("snowflake")).toHaveCount(0);
 
+  // Opening a clue resets the buzzer from the desk. Hold that reset until the
+  // desk has opened the buzzer (or 3 s pass): if the desk let the host open
+  // first, the late reset would close the buzzer again.
+  let resets = 0;
+  let opened!: () => void;
+  const buzzerOpened = new Promise<void>((resolve) => (opened = resolve));
+  await desk.route("**/api/trpc/**startBuzzer**", async (route) => {
+    const response = await route.fetch();
+    opened();
+    await route.fulfill({ response });
+  });
+  await desk.route("**/api/trpc/**resetBuzzer**", async (route) => {
+    resets += 1;
+    if (resets === 1) {
+      await Promise.race([
+        buzzerOpened,
+        new Promise((resolve) => setTimeout(resolve, 3_000)),
+      ]);
+    }
+    await route.continue();
+  });
   await desk.getByRole("gridcell", { name: "Winter Science for 100" }).click();
   for (const page of [display, ana]) {
     await expect(page.getByTestId("grid-prompt")).toHaveText(
@@ -75,6 +96,7 @@ test("a host runs a Category Grid clue with the buzzer", async ({
 
   // Ben buzzes first; he answers wrongly and Team 2 is locked out.
   await desk.getByRole("button", { name: "Open buzzer" }).click();
+  expect(resets).toBe(1);
   await ben.getByRole("button", { name: "Buzz", exact: true }).click();
   await expect(desk.getByLabel("Team answering")).toHaveValue(
     game.gameTeams[1]!.id,

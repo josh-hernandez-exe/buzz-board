@@ -85,7 +85,7 @@ The grid uses the game's buzzer; there's no separate one. With **Also update the
 | Wrong answer, lockout off | The entry is **skipped**; the team may buzz again | Fresh question, reopened |
 | Show answer, or void | **Close buzzer** | Same |
 
-The host opens the buzzer after reading the clue; opening a clue does not open buzzing automatically.
+The host opens the buzzer after reading the clue; opening a clue does not open buzzing automatically. **Open buzzer** stays disabled until the clue's **Next question** call has finished, so that reset can't close a buzzer the host has just opened.
 
 ## Honesty rules
 
