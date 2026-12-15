@@ -108,24 +108,39 @@ Players see the board above their buzzer, and the audience display shows it in l
 
 ## Reading the turn card
 
-The turn card sits beside the board on a wide screen and above it on a phone. It shows only what you need for the current answer. **Help** on the card opens this section.
+The turn card sits beside the board on a wide screen and above it on a phone. It shows only what you need for the current answer. Who has played and who is out are on the [team scores](#team-scores-on-the-desk) above it. **Help** on the card opens this section.
 
 | On the card | What it means |
 | --- | --- |
 | **Team A · turn 3 of 12** | Fixed turns: whose turn it is, out of all the turns on this board. Once strikes knock a team out, it shows the cycle instead. |
 | **Round robin · cycle 2** or **Buzz race** | Buzzer boards: the play style. A round robin also shows which pass through the teams this is. |
-| **Played: Team 2** | Teams that have had their turn this cycle. They wait for the next cycle. |
-| **Out: Team 3** | Teams struck out of this board. |
+| **Bo from Team 3 buzzed in.** | Who won the buzz, with their picture, as the players see it. It stays through a streak. |
+| **Called by host** | Buzzer boards: the team got the turn without a buzz. |
 | **Team answering** | Buzzer boards: the team with the floor. Change it to call a team or to fix the wrong team. No points or strikes change. |
 | **Waiting for a buzz** | Nobody has the floor yet. Open the buzzer or choose a team under **Team answering**. |
 | **Strikes 1/3 · Miss −5** | The answering team's strikes against the limit, and the points a miss takes off. Only shown when those rules are on. |
 | **Keeps going until a miss** | The team keeps the turn after each correct answer. |
-| **Buzzed by Bo** or **Called by host** | Who won the buzz, or that the team got the turn without a buzz. |
 | Team roster | The team's players. ★ marks the captain and ✓ marks anyone who has answered this board. |
 | **Speaker** | Who is answering. With **Rotate speakers within each team**, pick them before tapping a row; **Override rotation** lets a volunteer answer again or leaves the speaker unnamed. |
 | **✕ Wrong: Team A**, **Pass / timeout** | A miss, or the end of the turn with no points and no strike. |
 | **Duplicate…** | Opens the answers already on the board. Choose the one the team repeated: it counts as a miss. |
 | **Single-key shortcuts** | Off unless you turn it on in this browser. When on, number keys pick answers and X records a miss. |
+
+### Team scores on the desk
+
+Small team cards sit at the top of **Play**, next to **Undo last action**: in one row on a wide screen, two to a row on a phone. Each shows the team's score and, under it, one word about the team on this board. A blank line means nothing stands out: the team can buzz when you open the buzzer.
+
+| On a team card | What it means |
+| --- | --- |
+| **Answering** (highlighted) | The team with the floor: it buzzed in, you gave it the turn, or it's its fixed turn. It stays through a streak. |
+| **Buzzed in** (highlighted) | It won the buzz but doesn't have the floor, for example in a face-off. |
+| **#1 in line** | Queue buzzer: it buzzed and waits behind the answering team. |
+| **Played** | It had its turn this cycle and waits for the next cycle. |
+| **Out** (red) | Struck out of this board. |
+| **Face-off**, **Play or pass**, **Stealing** | Its part in a face-off board. |
+| **Not playing** | It isn't on this board, for example a tie-break between other teams. |
+
+In a **Buzz race**, a team you choose under **Team answering** without a buzz is named on the turn card but not marked on its team card.
 
 ## How do I fix a mistake?
 

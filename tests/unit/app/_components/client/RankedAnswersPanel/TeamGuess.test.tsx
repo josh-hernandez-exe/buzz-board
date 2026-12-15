@@ -96,7 +96,9 @@ function renderGuess(props: Partial<ComponentProps<typeof TeamGuess>> = {}) {
     <TeamGuess
       team="t1"
       board={board}
+      heading={<h3>Team 1 · turn 1 of 4</h3>}
       buzzedBy="ben"
+      buzzer
       rotate={false}
       disabled={false}
       shown={[]}
@@ -111,7 +113,7 @@ function renderGuess(props: Partial<ComponentProps<typeof TeamGuess>> = {}) {
       wrongLabel="Wrong: Team 1"
       {...props}
     >
-      <h3>Team 1 · turn 1 of 4</h3>
+      <p>Strikes 0/2</p>
     </TeamGuess>,
   );
 }
@@ -133,7 +135,19 @@ describe("TeamGuess", () => {
 
   it("names the buzzing phone and marks the captain and who has answered", () => {
     renderGuess();
-    expect(screen.getByText("Buzzed by Ben")).toBeInTheDocument();
+    // Under the heading and above the turn facts, as players see it.
+    const notice = screen.getByRole("status");
+    expect(notice).toHaveTextContent("Ben from Team 1 buzzed in.");
+    expect(within(notice).getByText("P2")).toBeInTheDocument();
+    const heading = screen.getByRole("heading", { name: /Team 1 · turn/ });
+    const facts = screen.getByText("Strikes 0/2");
+    expect(
+      heading.compareDocumentPosition(notice) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      notice.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     const roster = screen.getByRole("list", { name: "Team roster" });
     expect(
       within(roster)
@@ -144,7 +158,24 @@ describe("TeamGuess", () => {
 
   it("says the host called the turn when no phone buzzed", () => {
     renderGuess({ buzzedBy: null });
-    expect(screen.getByText("Called by host")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Called by host");
+  });
+
+  it("says nothing about buzzing on a fixed-turn board", () => {
+    renderGuess({ buzzedBy: null, buzzer: false });
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText("Called by host")).toBeNull();
+  });
+
+  it("names the team when the buzzing player has left the game", () => {
+    renderGuess({ buzzedBy: "gone" });
+    expect(screen.getByRole("status")).toHaveTextContent("Team 1 buzzed in.");
+  });
+
+  it("names just the player in an individual game", () => {
+    state.game.playerGrouping = "individual";
+    renderGuess();
+    expect(screen.getByRole("status")).toHaveTextContent("Ben buzzed in.");
   });
 
   it("in rotation, holds judging until the host picks a speaker who hasn't answered", async () => {

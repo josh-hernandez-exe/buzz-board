@@ -40,6 +40,7 @@ import {
   stealersOf,
 } from "@/utils/rankedAnswers/engine";
 import { TeamGuess, TurnDesk } from "./TeamGuess";
+import { MiniScoreboard } from "./MiniScoreboard";
 import { sampleContent } from "@/utils/rankedAnswers/sample";
 
 type HostView = RouterOutputs["rankedAnswers"]["hostView"];
@@ -726,20 +727,18 @@ function Controls({ view }: { view: HostView }) {
     <div className="flex flex-col gap-4">
       {running && (
         <div className="bg-surface sticky top-0 z-10 flex min-w-0 items-center justify-between gap-2 border-b py-1 text-sm lg:static">
-          <div
-            role="group"
-            aria-label="Team scores"
-            className="flex min-w-0 gap-3 overflow-x-auto"
-          >
-            {live?.gameTeams.map((t) => (
-              <span className="shrink-0" key={t.id}>
-                {t.name}: <strong>{t.score}</strong>
-              </span>
-            ))}
-          </div>
+          {live && (
+            <MiniScoreboard
+              teams={live.gameTeams}
+              board={state.finished ? null : (view.view?.board ?? null)}
+              live={live}
+            />
+          )}
           <Button
+            className="shrink-0"
             size="sm"
             variant="secondary"
+            aria-label="Undo last action"
             title="Takes back the last action's points. Shown answers stay shown, for 0 points."
             disabled={!view.canUndo || busy}
             onClick={() =>
@@ -749,7 +748,7 @@ function Controls({ view }: { view: HostView }) {
               })
             }
           >
-            Undo last action
+            Undo<span className="hidden sm:inline"> last action</span>
           </Button>
         </div>
       )}
@@ -1276,29 +1275,21 @@ function PhaseControls({
     }
     case "turns": {
       const team = currentTurnTeam(board)!;
-      const turnSummary = (
-        <div className="flex flex-col gap-2">
-          <TurnHeading>
-            {name(team)} ·{" "}
-            {board.lockedOut?.length
-              ? `cycle ${board.cycle ?? 1}`
-              : `turn ${board.turn + 1} of ${board.order.length * rules.turnCycles}`}
-          </TurnHeading>
-          <TurnFacts
-            facts={[
-              opts.possession === "streak" && "Keeps going until a miss",
-              opts.teamStrikeLimit !== null &&
-                `Strikes ${board.teamStrikes?.[team] ?? 0}/${opts.teamStrikeLimit}`,
-            ]}
-          />
-        </div>
-      );
       return (
         <TeamGuess
           key={`${team}:${view.step}`}
           team={team}
           board={board}
+          heading={
+            <TurnHeading>
+              {name(team)} ·{" "}
+              {board.lockedOut?.length
+                ? `cycle ${board.cycle ?? 1}`
+                : `turn ${board.turn + 1} of ${board.order.length * rules.turnCycles}`}
+            </TurnHeading>
+          }
           buzzedBy={holder === team ? (claim?.gameUserId ?? null) : null}
+          buzzer={false}
           rotate={opts.rotateSpeakers}
           disabled={disabled}
           shown={shown}
@@ -1310,7 +1301,13 @@ function PhaseControls({
           hidden={hidden}
           wrongLabel="✕ Wrong: next team"
         >
-          {turnSummary}
+          <TurnFacts
+            facts={[
+              opts.possession === "streak" && "Keeps going until a miss",
+              opts.teamStrikeLimit !== null &&
+                `Strikes ${board.teamStrikes?.[team] ?? 0}/${opts.teamStrikeLimit}`,
+            ]}
+          />
         </TeamGuess>
       );
     }
@@ -1503,7 +1500,7 @@ function TurnHeading({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Short facts on one muted line, e.g. "Played: Team 2 · Out: Team 3". */
+/** Short facts on one muted line, e.g. "Strikes 1/2 · Miss −5". */
 function TurnFacts({ facts }: { facts: (string | false)[] }) {
   const shown = facts.filter(Boolean);
   if (!shown.length) return null;
@@ -1544,7 +1541,6 @@ function RaceControls({
 }) {
   const live = useLiveGameState().data;
   const [chosen, setChosen] = useState<string | null>(null);
-  const locked = board.lockedOut ?? [];
   const eligible = eligibleBuzzTeams(board);
   const fair = rules.playStyle === "buzzRotation";
   const expectedWindow = live?.game.buzzerWindow;
@@ -1553,8 +1549,6 @@ function RaceControls({
   const team = floor ?? (chosen && eligible.includes(chosen) ? chosen : null);
   const name = (id: string) => names[id] ?? "Team";
 
-  // A struck-out team is out of the whole board; list it once.
-  const played = (board.cycleUsed ?? []).filter((t) => !locked.includes(t));
   const strikeLimit = fair
     ? rules.teamStrikeLimit
     : rules.raceLockout === "afterStrikes"
@@ -1568,17 +1562,14 @@ function RaceControls({
         : "Open the buzzer or pick a team"
     : "Waiting for a buzz, or pick a team";
 
+  // Played and struck-out teams are on the team scores above the board.
+  const heading = (
+    <TurnHeading>
+      {fair ? `Round robin · cycle ${board.cycle ?? 1}` : "Buzz race"}
+    </TurnHeading>
+  );
   const turnSummary = (
     <div className="flex flex-col gap-2">
-      <TurnHeading>
-        {fair ? `Round robin · cycle ${board.cycle ?? 1}` : "Buzz race"}
-      </TurnHeading>
-      <TurnFacts
-        facts={[
-          played.length > 0 && `Played: ${played.map(name).join(", ")}`,
-          locked.length > 0 && `Out: ${locked.map(name).join(", ")}`,
-        ]}
-      />
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm">
           Team answering
@@ -1617,7 +1608,10 @@ function RaceControls({
           </select>
         </label>
         {!board.control && eligible.length > 0 && (
-          <RankedBuzzerControls disabled={disabled} />
+          <RankedBuzzerControls
+            disabled={disabled}
+            claimNamed={!!team && holder === team}
+          />
         )}
       </div>
       {!team && <p className="text-muted-foreground text-sm">{waiting}</p>}
@@ -1637,6 +1631,7 @@ function RaceControls({
       key={team}
       team={team}
       board={board}
+      heading={heading}
       buzzedBy={
         board.control
           ? (board.streakBuzzedBy ?? null)
@@ -1644,6 +1639,7 @@ function RaceControls({
             ? buzzedBy
             : null
       }
+      buzzer
       rotate={rules.rotateSpeakers}
       disabled={disabled}
       shown={shown}
@@ -1670,16 +1666,22 @@ function RaceControls({
       {turnSummary}
     </TeamGuess>
   ) : (
-    <TurnDesk board={renderBoard()}>{turnSummary}</TurnDesk>
+    <TurnDesk board={renderBoard()}>
+      {heading}
+      {turnSummary}
+    </TurnDesk>
   );
 }
 
 function RankedBuzzerControls({
   disabled,
   activeOnly = false,
+  claimNamed = false,
 }: {
   disabled: boolean;
   activeOnly?: boolean;
+  /** The turn card already says who buzzed: just say open or closed. */
+  claimNamed?: boolean;
 }) {
   const live = useLiveGameState().data;
   const open = api.gameAdmin.startBuzzer.useMutation();
@@ -1705,7 +1707,7 @@ function RankedBuzzerControls({
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span role="status">
         {activeOnly && "Separate phone buzzer: "}
-        {holder
+        {holder && !claimNamed
           ? `Buzz claimed · buzzer ${listening ? "open" : "closed"}`
           : listening
             ? "Buzzer open"

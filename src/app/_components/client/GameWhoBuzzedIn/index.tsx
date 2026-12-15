@@ -11,6 +11,7 @@ import type { PrivateGameState } from "@/types";
 import { cn } from "@/app/_lib/utils";
 
 type Entry = PrivateGameState["buzzQueue"][number];
+type Viewer = { selfId?: string; selfTeamId?: string | null };
 
 const QUEUE_STATUS: Record<Entry["status"], [string, Tone]> = {
   answering: ["Answering", "info"],
@@ -19,6 +20,49 @@ const QUEUE_STATUS: Record<Entry["status"], [string, Tone]> = {
   wrong: ["Wrong", "danger"],
   skipped: ["Skipped", "neutral"],
 };
+
+/** "You", "Ada from your team", "Ada from Owls", "Owls" or "Bo". */
+export function buzzerName(
+  state: PrivateGameState,
+  teamId: string,
+  userId: string | null,
+  { selfId, selfTeamId }: Viewer = {},
+) {
+  const player = userId ? state.gameUsers[userId]?.name : undefined;
+  const teamName =
+    state.gameTeams.find((t) => t.id === teamId)?.name ?? "a removed team";
+  if (userId && userId === selfId) return "You";
+  if (!player) return teamName;
+  if (state.game.playerGrouping !== PlayerGrouping.team) return player;
+  if (teamId === selfTeamId) return `${player} from your team`;
+  return `${player} from ${teamName}`;
+}
+
+/** The buzz winner with their avatar: "Ada from Owls buzzed in." */
+export function BuzzedInNotice({
+  state,
+  teamId,
+  userId,
+  viewer,
+}: {
+  state: PrivateGameState;
+  teamId: string;
+  userId: string | null;
+  viewer?: Viewer;
+}) {
+  const user = userId ? state.gameUsers[userId] : undefined;
+  const name = buzzerName(state, teamId, userId, viewer);
+  return (
+    <div className="flex items-center gap-3">
+      {user && (
+        <GameUserAvatar image={user.image ?? undefined} index={user.index} />
+      )}
+      <p className="text-lg font-semibold">
+        {name === "You" ? "You buzzed in!" : `${name} buzzed in.`}
+      </p>
+    </div>
+  );
+}
 
 /**
  * Who has buzzed: the winner in first-buzz mode, or the whole queue in
@@ -39,20 +83,11 @@ export function GameWhoBuzzedIn({
 
   const selfTeamId = gameSelfInfo.data?.gameTeamId;
   const selfId = gameSelfInfo.data?.id ?? initialSelfUserId;
+  const viewer = { selfId, selfTeamId };
   const { game, buzzWinner: winner } = state;
   const isTeamGame = game.playerGrouping === PlayerGrouping.team;
-  const teamName = (id: string) =>
-    state.gameTeams.find((t) => t.id === id)?.name ?? "a removed team";
-
-  /** "You", "Ada from your team", "Ada from Owls", "Owls" or "Bo". */
-  const who = (teamId: string, userId: string | null) => {
-    const player = userId ? state.gameUsers[userId]?.name : undefined;
-    if (userId && userId === selfId) return "You";
-    if (!player) return teamName(teamId);
-    if (!isTeamGame) return player;
-    if (teamId === selfTeamId) return `${player} from your team`;
-    return `${player} from ${teamName(teamId)}`;
-  };
+  const who = (teamId: string, userId: string | null) =>
+    buzzerName(state, teamId, userId, viewer);
 
   if (game.buzzerMode === "queue" && state.buzzQueue.length > 0) {
     return (
@@ -92,22 +127,13 @@ export function GameWhoBuzzedIn({
 
   let content;
   if (winner) {
-    const winnerUser = winner.gameUserId
-      ? state.gameUsers[winner.gameUserId]
-      : undefined;
-    const name = who(winner.gameTeamId, winner.gameUserId);
     content = (
-      <div className="flex items-center gap-3">
-        {winnerUser && (
-          <GameUserAvatar
-            image={winnerUser.image ?? undefined}
-            index={winnerUser.index}
-          />
-        )}
-        <p className="text-lg font-semibold">
-          {name === "You" ? "You buzzed in!" : `${name} buzzed in.`}
-        </p>
-      </div>
+      <BuzzedInNotice
+        state={state}
+        teamId={winner.gameTeamId}
+        userId={winner.gameUserId}
+        viewer={viewer}
+      />
     );
   } else {
     content = (

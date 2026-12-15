@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
+import { BuzzedInNotice } from "@/app/_components/client/GameWhoBuzzedIn";
 import { useLiveGameState } from "@/app/_components/client/LiveGameState";
 import { Button } from "@/app/_components/ui/button";
 import { HotkeyHint } from "@/app/_components/client/HotkeyHint";
@@ -45,7 +46,9 @@ export function TurnDesk({
 export function TeamGuess({
   team,
   board,
+  heading,
   buzzedBy,
+  buzzer,
   rotate,
   disabled,
   shown,
@@ -58,7 +61,10 @@ export function TeamGuess({
 }: {
   team: string;
   board: BoardState;
+  heading: ReactNode;
   buzzedBy: string | null;
+  /** The phone buzzer picks the team: say so when the host called it instead. */
+  buzzer: boolean;
   rotate: boolean;
   disabled: boolean;
   shown: { id: string; text: string }[];
@@ -110,13 +116,20 @@ export function TeamGuess({
         shortcuts,
       })}
     >
+      {heading}
+      {live && buzzedBy ? (
+        <div role="status">
+          <BuzzedInNotice state={live} teamId={team} userId={buzzedBy} />
+        </div>
+      ) : (
+        buzzer && (
+          <p role="status" className="text-muted-foreground text-xs">
+            Called by host
+          </p>
+        )
+      )}
       {children}
       <div className="flex flex-col gap-2 text-sm">
-        <p className="text-muted-foreground text-xs">
-          {buzzedBy && live?.gameUsers[buzzedBy]
-            ? `Buzzed by ${live.gameUsers[buzzedBy].name}`
-            : "Called by host"}
-        </p>
         {members.length ? (
           <ul aria-label="Team roster" className="flex flex-wrap gap-1.5">
             {members.map((p) => (

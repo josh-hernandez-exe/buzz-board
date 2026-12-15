@@ -62,14 +62,10 @@ export function boardStatus(
         board.control ??
         buzzer?.gameTeams.find((t) => t.buzzerState === "selected")?.id;
       if (floor) return `${name(floor)} has the floor.`;
-      const race = !buzzer?.game.isBuzzerListening
-        ? "Wait for the host to open the buzzer."
-        : board.cycleUsed.length
-          ? `Cycle ${board.cycle}: ${list(board.eligibleBuzzTeams, names)} can buzz.`
-          : "Buzz in to answer!";
-      return board.lockedOut.length
-        ? `${race} Sitting out: ${list(board.lockedOut, names)}`
-        : race;
+      // Who can buzz is on the scoreboard cards and each phone's own line.
+      return buzzer?.game.isBuzzerListening
+        ? "Buzz in to answer!"
+        : "Wait for the host to open the buzzer.";
     }
     case "closed":
       if (board.voided) return "Board voided: no points from this board";

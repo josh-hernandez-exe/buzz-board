@@ -151,7 +151,7 @@ How the hook is used:
 
 | Tab | Shown when | Panels |
 | --- | --- | --- |
-| Play | Role has `runGame` | While Ranked Answers runs: board, live turn and compact team scores, with manual scores under a disclosure. Otherwise `BuzzerPanel` and `ScoresPanel`. |
+| Play | Role has `runGame` | While Ranked Answers runs: board, live turn and a miniature scoreboard (`MiniScoreboard`), with manual scores under a disclosure. Otherwise `BuzzerPanel` and `ScoresPanel`. |
 | Ranked Answers, Category Grid, or Quiz | Role has `runGame` and the game has no mode or that mode kind; hidden during live Ranked play | `RankedAnswersPanel`, `CategoryGridPanel`, `SequentialQuizPanel` |
 | Players | Always | `RosterPanel` |
 | Chat | Always | `ChatPanel as="staff"` |
@@ -174,6 +174,8 @@ Procedures called by each panel (`gameAdmin.*` unless stated; all through the br
 Details worth knowing:
 - Mode panels show "Loading…" until `hostView` returns **this** game's view (`query.data.gameId === gameId`), because the query cache is not keyed by game. See [game-kit.md](./game-kit.md).
 - Ranked Play refreshes the host view on both board and window changes. In plain Buzz race a second desk must pick up the new step even when a pass changed no visible rows. Pausing an open queue preserves the current answering team.
+- Ranked Play's sticky bar is `MiniScoreboard` plus **Undo last action**. `teamTiles` labels each team from the public board projection (`control`, `currentTeam`, `eligibleBuzzTeams`, `lockedOut`, `cycleUsed`, `stealers`, `faceOffTeams`, `teams`) and the live `buzzWinner` or `buzzQueue`, not from team `buzzerState`: the ranked window marks played and struck-out teams both `rejected`, and every team `available` during a streak. Each tile keeps its label line when blank so the bar never changes height. Tiles sit in one row from the `sm` breakpoint and in two columns below it, so every team's name and state stay visible on a phone instead of scrolling out of view. A team picked locally under **Team answering** in plain Buzz race isn't in shared state, so only the turn card names it.
+- The turn card (`TeamGuess`) shows `BuzzedInNotice` from `GameWhoBuzzedIn` under its heading, the same avatar and "Bo from Team 3 buzzed in." line players see, or "Called by host" on buzzer boards when nobody buzzed. Played and struck-out teams are on the mini scoreboard, not on the card. The board's status line (`boardStatus` in `RankedAnswersBoard`) no longer lists who can buzz or sits out; the team cards show that.
 - In fair rotation, **Team answering** assigns the floor on the server, not just in the host tab. The board on all three surfaces distinguishes waiting for the host, listening for a buzz, and a team on the floor. **Manual score tools** offers preset increments; exact edits stay under **More score tools**.
 - Outside buzz-driven phases, Play shows the separate phone buzzer controls only while it is listening or has a holder. This lets a host close an inherited queue and clear its claim without judging a fixed turn or switching tabs.
 - `QuestionLibrary`, `BankJson`, `QuestionEditor` (with `MediaEditor`) and `DraftConflict` are shared by the Category Grid and Quiz editors.
