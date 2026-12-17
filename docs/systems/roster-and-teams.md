@@ -113,6 +113,8 @@ Names are not NFKC-folded and are not made unique: two players can share a name.
 
 ## Flows
 
+The staff Players tab filters the live roster locally. Name or player-number search combines with a team ID, **No team**, or **All teams**. A rename keeps the selection; deleting the selected team falls back to all. Player number is the default order. Team order uses the current numeric team index, then player number, with unassigned players last. Individual games omit both team controls. These choices never change assignments or permissions.
+
 ### Joining
 
 `public.joinGame` is a public procedure with a rate limit. The client sends the code and a nickname. To resume it sends `resume: true`, and the server finds the credential in the player's `HttpOnly` cookie (an older client may still send a `token`).

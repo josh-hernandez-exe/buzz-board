@@ -1,5 +1,7 @@
 Owners, co-hosts and moderators manage players from the host desk's **Players** tab. Use **Find a player** to search by name or player number. Players with the same name are told apart by their number and team.
 
+In a team game, **Sort players by** defaults to player number. Choose **Team number** to group players by team, then player number, with unassigned players last. **Filter by team** works together with search. Choose **No team** to find people waiting for assignment, or **All teams** to clear the filter. A player who moves out of the selected team disappears from the filtered list.
+
 ## How do I change an inappropriate name?
 
 Select **Rename** next to the player or team, type a new name, and tick **Stop this player renaming themselves** (or **Stop team members renaming it**) so the name stays changed. Both happen in one save. Everyone sees the new name straight away, and points don't change.

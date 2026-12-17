@@ -235,9 +235,14 @@ test("grid media: added in the editor, loaded only when the clue opens, failures
   await expect(desk.getByRole("button", { name: "Saved" })).toBeVisible();
 
   const display = await browser.newPage();
-  await display.goto(`/game/${game.id}/scoreboard/public`);
+  await display.setViewportSize({ width: 683, height: 650 });
+  await display.goto(`/game/${game.id}/scoreboard/public?view=questions`);
   await desk.getByRole("button", { name: "Start Category Grid" }).click();
   await expect(display.getByTestId("grid-board")).toBeVisible();
+  await expect(display.getByTestId("display-team")).toHaveCount(0);
+  await expect(display.getByRole("gridcell").last()).toBeInViewport({
+    ratio: 1,
+  });
   // Nothing loads while the grid is showing.
   await expect(display.locator("img[src*='flake.png']")).toHaveCount(0);
   await expect(display.getByTestId("media-block")).toHaveCount(0);

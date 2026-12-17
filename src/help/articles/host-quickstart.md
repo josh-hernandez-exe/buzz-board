@@ -14,7 +14,7 @@ New games start in the **lobby**. Players can join and pick names before you beg
 
 ## What's on the host desk?
 
-The bar at the top always shows the game's name and status, the join code, **Copy join link** and **Open audience display**. Below it are tabs:
+The bar at the top shows the game's name and status, the join code, **Copy join link** and links for the combined or split audience displays. Below it are tabs:
 
 | Tab | What it's for |
 | --- | --- |
@@ -35,6 +35,8 @@ Use **New players can join** in the **Room** tab to stop or allow new players. P
 ## What should I screen-share?
 
 Select **Open audience display** and share that window, not the host desk. The audience display shows the join code, scores and who buzzed in, with no controls. See [Scores and the audience display](/help/scoreboards-and-display).
+
+For more room, select **Open scores + chat** and **Open questions** instead. Drag one tab into a new window, then tile the two windows side by side. Enable sound in just one.
 
 ## How do I run the buzzer?
 

@@ -2,13 +2,17 @@
 
 import { PlayerGrouping, GameStatus } from "@/generated/prisma/enums";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 
+import { MemberSoundControl } from "@/app/_components/client/GameSoundEffects";
 import { useLiveGameState } from "@/app/_components/client/LiveGameState";
+import { MiniScoreboard } from "@/app/_components/client/RankedAnswersPanel/MiniScoreboard";
 import { Button } from "@/app/_components/ui/button";
 import { useGameTokenData } from "@/app/_hooks/gameTokenData";
 import { ErrorNotice } from "@/app/_components/client/ErrorNotice";
 import { api } from "@/trpc/react";
 import { helpHref } from "@/help/manifest";
+import { STATUS_LABEL } from "@/utils/gameRules";
 
 /**
  * Who and where the player is: game, code, their name and team. Also offers
@@ -33,6 +37,7 @@ export function PlayerHeader({
   const { data } = useLiveGameState();
   const [, , leaveGame] = useGameTokenData({ scopeGameId: gameId });
   const linkAccount = api.gameUser.linkAccount.useMutation();
+  const [showScores, setShowScores] = useState(false);
   if (!data) return null;
   const isLinked = linked || linkAccount.isSuccess;
 
@@ -64,6 +69,49 @@ export function PlayerHeader({
         )}
         .
       </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          aria-expanded={showScores}
+          onClick={() => setShowScores(!showScores)}
+        >
+          {showScores ? "Hide scores" : "Scores"}
+          {team && ` · ${team.score} pts`}
+        </Button>
+        <MemberSoundControl gameUserId={gameUserId} />
+      </div>
+      {showScores && (
+        <section
+          aria-label="Live scores"
+          className="flex min-w-0 flex-col gap-1"
+        >
+          <p className="text-sm font-semibold">
+            {STATUS_LABEL[game.status]}
+            {game.status === GameStatus.running &&
+              (game.isBuzzerListening ? " · Buzzer open" : " · Buzzer closed")}
+            {game.playerGrouping === PlayerGrouping.individual &&
+              data.gameTeams.length > 10 &&
+              " · Top 10"}
+          </p>
+          <MiniScoreboard
+            teams={
+              game.playerGrouping === PlayerGrouping.individual
+                ? [...data.gameTeams]
+                    .sort((a, b) => b.score - a.score)
+                    .slice(0, 10)
+                : data.gameTeams
+            }
+            live={data}
+            board={
+              data.mode?.kind === "rankedAnswers" &&
+              data.mode.status === "running"
+                ? data.mode.board
+                : null
+            }
+          />
+        </section>
+      )}
       {game.playerGrouping === PlayerGrouping.team &&
         game.captainsOnly &&
         team && (

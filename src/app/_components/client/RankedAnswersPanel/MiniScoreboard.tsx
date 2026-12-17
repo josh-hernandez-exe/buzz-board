@@ -70,7 +70,7 @@ const toneClass: Record<Tone, string> = {
 };
 
 /**
- * The audience scoreboard in miniature, for the host desk: each team's
+ * The audience scoreboard in miniature, for hosts and players: each team's
  * score and what it's doing, in words as well as colour.
  */
 export function MiniScoreboard({
@@ -78,7 +78,7 @@ export function MiniScoreboard({
   board,
   live,
 }: {
-  teams: { id: string; name: string; score: number }[];
+  teams: { id: string; name: string; score: number; buzzerState?: string }[];
   board: PublicBoard | null;
   live: LiveBuzzer;
 }) {
@@ -91,11 +91,18 @@ export function MiniScoreboard({
     // Two columns on a phone keep every team and its name in view; a row
     // that scrolls would hide a team's state from the host.
     <ul
-      aria-label="Team scores"
-      className="grid min-w-0 flex-1 grid-cols-2 gap-1.5 sm:flex sm:overflow-x-auto"
+      aria-label={
+        live.game.playerGrouping === "individual"
+          ? "Player scores"
+          : "Team scores"
+      }
+      className="grid max-h-48 min-w-0 flex-1 grid-cols-2 gap-1.5 overflow-auto sm:flex"
     >
       {teams.map((t) => {
-        const { label, tone } = tiles[t.id]!;
+        const { label, tone } =
+          !board && t.buzzerState === "rejected"
+            ? { label: "Out", tone: "out" as const }
+            : tiles[t.id]!;
         return (
           <li
             key={t.id}

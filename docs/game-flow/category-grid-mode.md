@@ -8,6 +8,8 @@ System docs: [Game Kit](../systems/game-kit.md) (runner, undo, handoff), [Questi
 
 The host runs everything from the **Category Grid** tab; players watch the board on their Buzzer tab (and the audience display) and use the ordinary buzzer. Staff need `runGame`, so owners and co-hosts only.
 
+**Open questions** shows the grid and open clue without score cards or chat. Audience grid tiles use a minimum height of 10% of the viewport, bounded between 3.5 and 5 rem, to leave room on shorter screens.
+
 1. **Set up.** The host builds the grid (or presses **Load sample grid**, a 5 × 5 "Holiday trivia" board), fixes anything under preflight and starts it. Preflight also needs at least one team or player.
 2. **Pick.** The team that holds the pick chooses a tile (the host taps it). The clue appears on every screen; its answer stays hidden.
 3. **Buzz and judge.** The host opens the buzzer. Whoever buzzes is pre-filled in **Who answered?**; the host presses **✓ Correct: Team +N** or **✕ Wrong**.

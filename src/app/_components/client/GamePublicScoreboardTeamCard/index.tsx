@@ -14,12 +14,14 @@ export function GamePublicScoreboardTeamCard({
   gameTeam: initialGameTeam,
   queueSpot,
   leading = false,
+  compact = false,
 }: {
   gameId?: string;
   gameTeam: GameTeamFromPublicState;
   /** Queue mode: this team's place in line while waiting. */
   queueSpot?: number;
   leading?: boolean;
+  compact?: boolean;
 }) {
   const { data } = usePublicLiveGameState();
   const gameTeam =
@@ -41,6 +43,7 @@ export function GamePublicScoreboardTeamCard({
       data-buzzer-state={gameTeam.buzzerState}
       className={cn(
         "flex flex-col gap-1 rounded-2xl border-2 p-4 transition-colors",
+        compact && "gap-0 p-2",
         selected
           ? "bg-stage-highlight border-stage-highlight text-accent-foreground shadow-lg"
           : rejected
@@ -62,7 +65,7 @@ export function GamePublicScoreboardTeamCard({
       >
         {gameTeam.score}
       </p>
-      <p className="flex items-center justify-between gap-2 text-sm">
+      <p className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className={selected ? undefined : "text-stage-muted"}>
           {gameTeam.numPlayers}{" "}
           {gameTeam.numPlayers === 1 ? "player" : "players"}

@@ -125,13 +125,14 @@ sequenceDiagram
 
 ## Browser state
 
-Only [gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts), `ThemeToggle`, `useHotkeys` and [theme.ts](../../src/utils/theme.ts) touch browser storage. There is no `sessionStorage`.
+[gameTokenData.ts](../../src/app/_hooks/gameTokenData.ts), `ThemeToggle`, `useHotkeys`, [theme.ts](../../src/utils/theme.ts) and [MemberSoundControl](../../src/app/_components/client/GameSoundEffects/index.tsx) use browser storage.
 
 | Store | Key | Purpose |
 | --- | --- | --- |
 | `localStorage` | `buzz-board-game-token-storage` | **Fallback only.** JSON `{ token, gameId, tokenStorage, tokensByGame }`, written only when the browser refuses the `HttpOnly` cookie, and read once to move a credential saved by an older version into the cookie. `tokenStorage` maps join code to credential and `tokensByGame` maps game id to credential. `token` and `gameId` are legacy fields kept for tabs opened before the maps existed |
 | `localStorage` | `buzz-board-theme` | `light` or `dark`. Absent means follow the device |
 | `localStorage` | `buzz-board-single-key-shortcuts` | Boolean, default off. Turns single-key host shortcuts on or off for this browser |
+| `sessionStorage` | `buzz-board:player-muted`, `buzz-board:scoreboard-muted` | Separate per-tab mute choices for the phone and member scoreboard. Both default to sound on. If storage is blocked the choice lasts until reload. |
 | Cookie | `buzz-board-game-id` | Most recently opened game. Not secret, not HttpOnly; set by the browser through `cookies-next`; 24 h |
 | Cookie (`HttpOnly`) | `buzz-board-game-user-token.<gameId>` | The per-game player credential. **Set by the server** (join, account resume, recovery), 400 days, renewed by `GET /api/game-credential`. Page scripts cannot see it. Only in the fallback does the script also write a 24 h copy under this name and the legacy name `buzz-board-game-user-token` |
 | DOM attribute | `data-theme-choice` on `<html>` | Current theme choice, so the theme works even when storage is blocked |
@@ -153,7 +154,7 @@ How the hook is used:
 | --- | --- | --- |
 | Play | Role has `runGame` | While Ranked Answers runs: board, live turn and a miniature scoreboard (`MiniScoreboard`), with manual scores under a disclosure. Otherwise `BuzzerPanel` and `ScoresPanel`. |
 | Ranked Answers, Category Grid, or Quiz | Role has `runGame` and the game has no mode or that mode kind; hidden during live Ranked play | `RankedAnswersPanel`, `CategoryGridPanel`, `SequentialQuizPanel` |
-| Players | Always | `RosterPanel` |
+| Players | Always | `RosterPanel`: name/number search plus local team sort and filter in team games |
 | Chat | Always | `ChatPanel as="staff"` |
 | Room | Always | `HostRoomPanel`, `HelpersPanel`, `GameBasicInfoCard` (QR and code hidden) |
 
@@ -187,6 +188,7 @@ Details worth knowing:
 [user/page.tsx](../../src/app/game/[gameId]/user/page.tsx) renders `PlayerStatus` (header) and `PlayerTabs` inside `GameScope`. It uses `SiteHeader` with only a Help link, so a phone has room for the buzzer.
 
 - **Header** (`PlayerStatus`): game name and code, "You are X on Y", the captain note, a finished banner, a Help link in a new tab, "Save this player to my account" (`linkAccount`) and a "Leave this room on this device" disclosure (`leaveGame`).
+- **Scores** shows the current player's or team's points. Expanding it mounts the read-only `MiniScoreboard` with live game and buzzer status. It uses the existing member snapshot, never a host view or a second stream. Individual games sort by descending score and show ten tiles; team games keep team order. Closing it removes the tiles.
 - **Tabs** (`PlayerTabs`): Buzzer, Team (team games only), Chat, Info. The default is Team for a team game where the player has no team yet, otherwise Buzzer. The Chat tab is always present; when chat is off it explains that.
   - Buzzer: `LiveFinalStandings`, the three mode boards (`LiveRankedAnswersBoard`, `LiveCategoryGrid`, `LiveSequentialQuiz`, each rendering only for a running mode of its kind), `GameBuzzerTab` (`gameUser.buzzIn` with a `requestId`) and `GameWhoBuzzedIn`. The buzz button is disabled while a buzz is in flight, or when the live stream is healthy and the state says the player cannot buzz (with a reason line). While the stream is reconnecting it stays enabled, so the server decides.
   - Team: `TeamCaptainCard` and `TeamSwitcherTab` (`gameUser.changeTeams`, `getSelfInfo`, `handCaptaincy`).
@@ -198,12 +200,14 @@ Details worth knowing:
 
 - **Audience display** (`/scoreboard/public`): `PublicScoreboard` under `PageShell stage width="full"`. It shows "How to join" with the code and a QR code (`JoinQrCode`, built from `NEXT_PUBLIC_QRCODE_BASE_URL`), a buzzer status line, the three mode boards at `size="large"`, final standings, the queue, team cards and, when a host projects Everyone chat, a "Projected Everyone chat" panel of `projectedMessages` (sender line above each body). It uses `PublicLiveGameStateProvider` and receives public state only. It shows no host controls and no internal ids. Sound is **off** until someone presses "Turn on sound", which unlocks audio.
 - **Member scoreboard** (`/scoreboard`, `Scoreboard.tsx`): team and player cards sorted by index in team games or by score in individual games, a leading star, and a join hint unless the game has finished.
+- **Split displays:** `HostGameBar` also links to `?view=scores` (compact scores, queue, final standings and optional projected chat) and `?view=questions` (active mode or buzzer status). Each tab starts silent, opens one public stream and uses the same public snapshot as the combined view. These are presentation choices, not separate permissions. Only the combined display shows the join QR code.
 
 Both are described from the scoring side in [scores-and-scoreboard.md](./scores-and-scoreboard.md).
 
 ## Theme, sounds and styling
 
 - **Theme.** `THEME_INIT_SCRIPT` sets the `dark` class before paint. With no saved choice the palette follows `prefers-color-scheme`, including device changes while the page is open. `ThemeToggle` shows **Light mode** or **Dark mode** from that same class. Activating it switches directly to the opposite palette and remembers the choice; if storage is blocked, the override lasts until the page is reloaded.
+- **Mute.** The player header follows the live team assignment (silent without a team); the member scoreboard covers all teams. Muting unmounts cue listeners, pauses clips and closes any public tone context, including scheduled tones. Re-enabling starts at the current snapshot. User-started question media keep their own controls.
 - **Sounds.** `GameSoundEffects` (host desk, player page) and `PublicGameSoundEffects` (audience display, muted until enabled) play `/sounds/buzz-in.mp3` (volume 0.5) when a team's buzz goes from available to selected and `/sounds/wrong-answer.mp3` (volume 0.4) when a selected team is rejected. On the player page this is filtered to the player's own team. Only the audience display also plays mode cues: the pure `modeSoundCues(prev, next)` returns `reveal`, `correct` or `strike`, `ModeSounds` staggers them by 250 ms, and `synthSounds.ts` plays them as Web Audio tones, so no extra audio files or licences are needed.
 - **Styling.** Tokens live in `src/styles/globals.css` and `components.json` is shadcn "new-york". A unit test rejects raw palette colours in `src/app`. Use the building blocks and tokens described in [design-system.md](../design-system.md) rather than restating them here.
 

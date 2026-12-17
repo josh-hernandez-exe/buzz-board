@@ -2,7 +2,7 @@
 
 import { BuzzerState, PlayerGrouping } from "@/generated/prisma/enums";
 
-import { GameSoundEffects } from "@/app/_components/client/GameSoundEffects";
+import { MemberSoundControl } from "@/app/_components/client/GameSoundEffects";
 import { LiveFinalStandings } from "@/app/_components/client/FinalStandings";
 import { GameWhoBuzzedIn } from "@/app/_components/client/GameWhoBuzzedIn";
 import { useLiveGameState } from "@/app/_components/client/LiveGameState";
@@ -28,9 +28,9 @@ export function Scoreboard({
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <GameSoundEffects />
       <PageHeading
         title={game.name}
+        actions={<MemberSoundControl />}
         description={`Scoreboard · ${STATUS_LABEL[game.status]}`}
       />
       <LiveFinalStandings />

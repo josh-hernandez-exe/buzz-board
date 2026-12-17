@@ -156,7 +156,7 @@ Mistakes: **Undo last action** takes back the last step and its points (a shown 
 - [rankedPresets.test.ts](../../tests/integration/rankedPresets.test.ts) (real PostgreSQL and Redis): plays every preset with three teams and real phones, as the Help article's method table describes it: who answers, whether the phones buzz, and what a right and a wrong answer do. Also checks that captains-only applies to a buzzer method. The [rules doc](./ranked-answers-rules.md#presets-and-what-tests-each-one) lists every preset's tests.
 - [rankedAnswers.spec.ts](../../tests/e2e/rankedAnswers.spec.ts) (browser):
   - the host loads sample boards, saves, starts and runs a Classic feud face-off, play, strikes and a steal;
-  - the player page and the audience display show each answer only once revealed;
+  - the player page, combined audience display and Questions view show each answer only once revealed; players can expand **Scores** for the desk's live team labels without seeing the desk's hidden answers;
   - the bank and status line update live, and the score lands on the scoreboard.
 - See [testing](../testing.md) for validation commands and optional responsiveness measurements.
 

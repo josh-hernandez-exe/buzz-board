@@ -44,6 +44,18 @@ for (const signedIn of [false, true]) {
       ? await signInAsNewHost(playerContext, baseURL!, "Private Account Name")
       : undefined;
     const player = await playerContext.newPage();
+    const sounds: string[] = [];
+    await player.exposeFunction("recordSound", (src: string) =>
+      sounds.push(src),
+    );
+    await player.addInitScript(() => {
+      HTMLMediaElement.prototype.play = function () {
+        return window.recordSound(new URL(this.src).pathname);
+      };
+      HTMLMediaElement.prototype.pause = function () {
+        void window.recordSound(`paused ${new URL(this.src).pathname}`);
+      };
+    });
     await joinFromLink(player, {
       code: game.code,
       gameId: game.id,
@@ -51,6 +63,16 @@ for (const signedIn of [false, true]) {
     });
     const buzzer = player.getByRole("button", { name: "Buzz", exact: true });
     await expect(buzzer).toBeVisible();
+    await player.getByRole("button", { name: "Turn off sound" }).click();
+    const enable = player.getByRole("button", { name: "Turn on sound" });
+    await expect(enable).toBeVisible();
+    const member = await hostContext.newPage();
+    await member.goto(`/game/${game.id}/scoreboard`);
+    await member.getByRole("button", { name: "Turn off sound" }).click();
+    await member.reload();
+    await expect(
+      member.getByRole("button", { name: "Turn on sound" }),
+    ).toBeVisible();
     await expect(player.getByTestId("player-identity")).toContainText(
       "You are Ada",
     );
@@ -83,11 +105,16 @@ for (const signedIn of [false, true]) {
     await buzzer.click();
     await expect(card).toHaveAttribute("data-buzzer-state", "selected");
     await expect(player.getByText("You buzzed in first!")).toBeVisible();
+    expect(sounds).not.toContain("/sounds/buzz-in.mp3");
 
     // Host awards points to the selected player; the display updates live.
     await host.getByLabel("Points", { exact: true }).fill("5");
     await host.getByRole("button", { name: "Award 5 to Ada" }).click();
     await expect(card.getByTestId("display-team-score")).toHaveText("5");
+    await player.getByRole("button", { name: "Scores · 5 pts" }).click();
+    await expect(
+      player.getByRole("list", { name: "Player scores" }),
+    ).toContainText("Ada");
 
     if (account) {
       await db.session.updateMany({
@@ -96,6 +123,7 @@ for (const signedIn of [false, true]) {
       });
     }
     await player.reload();
+    await expect(enable).toBeVisible();
     await expect(player.getByTestId("player-identity")).toContainText(
       "You are Ada",
     );
@@ -112,6 +140,10 @@ for (const signedIn of [false, true]) {
       expect.objectContaining({ id: participant.id }),
     ]);
     await expect(card.getByTestId("display-team-score")).toHaveText("5");
+    await enable.click();
+    await expect(
+      player.getByRole("button", { name: "Turn off sound" }),
+    ).toBeVisible();
 
     await host
       .getByRole("button", { name: "Next question", exact: true })
@@ -121,8 +153,14 @@ for (const signedIn of [false, true]) {
       .click();
     await expect(host.getByTestId("buzzer-open-state")).toHaveText("Open");
     await expect(player.getByText("Buzzer open: press now!")).toBeVisible();
+    expect(sounds).not.toContain("/sounds/buzz-in.mp3");
     await buzzer.click();
     await expect(player.getByText("You buzzed in first!")).toBeVisible();
+    await expect.poll(() => sounds.at(-1)).toBe("/sounds/buzz-in.mp3");
+    await player.getByRole("button", { name: "Turn off sound" }).click();
+    await expect
+      .poll(() => sounds.slice(-2))
+      .toContain("paused /sounds/buzz-in.mp3");
 
     if (!signedIn) {
       // A game with no mode offers the standard list until the host saves one

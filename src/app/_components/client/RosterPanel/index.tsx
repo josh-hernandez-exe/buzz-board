@@ -157,9 +157,15 @@ export function RosterPanel({ staffRole }: { staffRole: StaffRoleName }) {
   const recovery = api.gameAdmin.roster.createRecoveryLink.useMutation();
   const makeCaptain = api.gameAdmin.roster.setCaptain.useMutation();
   const [query, setQuery] = useState("");
+  const [sortByTeam, setSortByTeam] = useState(false);
+  const [teamFilter, setTeamFilter] = useState("all");
 
   const isTeamGame = live?.game.playerGrouping === PlayerGrouping.team;
   const teams = live?.gameTeams ?? [];
+  const filter =
+    teamFilter === "none" || teams.some((team) => team.id === teamFilter)
+      ? teamFilter
+      : "all";
   const canRecover = can(staffRole, "recoverGuests");
   const runsGame = can(staffRole, "runGame");
 
@@ -175,9 +181,20 @@ export function RosterPanel({ staffRole }: { staffRole: StaffRoleName }) {
     const linked = new Set(
       (roster.data?.players ?? []).filter((p) => p.isLinked).map((p) => p.id),
     );
+    const teamNumbers = new Map(
+      live?.gameTeams.map((team) => [team.id, team.index]),
+    );
+    const teamNumber = (player: Player) =>
+      teamNumbers.get(player.gameTeamId ?? "") ?? Number.MAX_SAFE_INTEGER;
+    const q = query.trim().toLowerCase();
     const all: (Player & { isLinked: boolean })[] = Object.values(
       live?.gameUsers ?? {},
     )
+      .filter((p) => filter === "all" || (p.gameTeamId ?? "none") === filter)
+      .filter(
+        (p) =>
+          !q || p.name.toLowerCase().includes(q) || String(p.index).includes(q),
+      )
       .map((p) => ({
         id: p.id,
         name: p.name,
@@ -187,15 +204,12 @@ export function RosterPanel({ staffRole }: { staffRole: StaffRoleName }) {
         nameVersion: p.nameVersion,
         isLinked: linked.has(p.id),
       }))
-      .sort((a, b) => a.index - b.index);
-    const q = query.trim().toLowerCase();
-    return q
-      ? all.filter(
-          (p) =>
-            p.name.toLowerCase().includes(q) || String(p.index).includes(q),
-        )
-      : all;
-  }, [live, roster.data, query]);
+      .sort(
+        (a, b) =>
+          (sortByTeam && teamNumber(a) - teamNumber(b)) || a.index - b.index,
+      );
+    return all;
+  }, [live, roster.data, query, filter, sortByTeam]);
 
   if (!live) return null;
   const teamName = (id: string | null) =>
@@ -301,16 +315,49 @@ export function RosterPanel({ staffRole }: { staffRole: StaffRoleName }) {
         }
         content={
           <div className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-sm">
-              Find a player
-              <input
-                type="search"
-                className="field px-2 py-1 text-base"
-                placeholder="Name or player number"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </label>
+            <div className="flex flex-wrap gap-2">
+              <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1 text-sm">
+                Find a player
+                <input
+                  type="search"
+                  className="field px-2 py-1 text-base"
+                  placeholder="Name or player number"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
+              {isTeamGame && (
+                <>
+                  <label className="flex flex-col gap-1 text-sm">
+                    Sort players by
+                    <select
+                      className="field px-2 py-1 text-base"
+                      value={sortByTeam ? "team" : "player"}
+                      onChange={(e) => setSortByTeam(e.target.value === "team")}
+                    >
+                      <option value="player">Player number</option>
+                      <option value="team">Team number</option>
+                    </select>
+                  </label>
+                  <label className="flex min-w-0 flex-col gap-1 text-sm">
+                    Filter by team
+                    <select
+                      className="field max-w-full px-2 py-1 text-base"
+                      value={filter}
+                      onChange={(e) => setTeamFilter(e.target.value)}
+                    >
+                      <option value="all">All teams</option>
+                      <option value="none">No team</option>
+                      {teams.map((team) => (
+                        <option key={team.id} value={team.id}>
+                          #{team.index} · {team.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
+            </div>
             <ErrorNotice
               error={
                 move.error ??
@@ -476,7 +523,9 @@ export function RosterPanel({ staffRole }: { staffRole: StaffRoleName }) {
               ))}
               {players.length === 0 && (
                 <li className="text-muted-foreground ml-0 py-2">
-                  {query ? "No players match." : "No players have joined yet."}
+                  {query || filter !== "all"
+                    ? "No players match."
+                    : "No players have joined yet."}
                 </li>
               )}
             </ul>

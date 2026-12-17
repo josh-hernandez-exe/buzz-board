@@ -11,6 +11,12 @@ Every number below shares those 4 vCPUs between the server, the database and the
 bun scripts/load/compare.ts load-results/<dir>/*.json
 ```
 
+## Player score widget
+
+The phone's **Scores** control reads the same member state the buzzer already receives. Expanding it does not issue a query, subscribe, poll or change the stream payload. The initial page shows just the player's or team's points; the browser mounts team tiles or the individual top ten only while expanded. A host switch or extra server render would not reduce the existing feed cost. Opening a second **audience** window does add one public stream, independent of the number of players.
+
+In a local production build on 17 December 2026, the [phone measurement](../tests/spike/playerScores.spec.ts) opened scores ten times in each individual room. One Chromium page at 390 × 844 kept one member stream and made **zero additional API requests** at every size. Maximum click-to-next-frame layout times were 16.8 ms (10 players), 16.8 ms (100) and 16.7 ms (1,000). These include animation-frame scheduling and are not a phone hardware guarantee. This measures one viewer with large rosters, **not** 1,000 concurrent clients. The concurrent load findings below still apply.
+
 ## How it was measured
 
 Profiles `scale-10`, `scale-100` and `scale-1000` all use the same per-user workload, so per-user costs can be compared directly:

@@ -37,6 +37,8 @@ Players join with a code or link and a nickname; no account is needed. Hosts sig
 
 Current features include [first-buzz and queued buzzing with undo/redo](./docs/game-flow/buzzer-queue-and-history.md), [Ranked Answers](./docs/game-flow/ranked-answers-mode.md), [Category Grid](./docs/game-flow/category-grid-mode.md), [Sequential Quiz with typed answers](./docs/game-flow/sequential-quiz-mode.md), and optional [team captains](./docs/game-flow/team-captains.md). Hosts have quick per-team scoring (its **Points per tap** amounts come from the game's own point values, or a list the host saves) and advanced score tools, helper roles, roster controls, chat and an audience display.
 
+For a split projection, use **Open scores + chat** and **Open questions** on the host desk and tile the two windows side by side. **Open audience display** keeps the combined view with the join QR code. Players can expand live scores and mute game sounds, and hosts can sort or filter the Players tab by team.
+
 Instructions for players and hosts live in the app's public **Help** at `/help`. Its source is in [`src/help`](./src/help), so it is versioned with the features it describes. Contributors: see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 For a multi-answer question with buzzer-selected turns, choose **Ranked Answers → Buzz in and keep answering**. Show the board, open the buzzer when ready, tap each row the team finds, and hand off on a miss. The [host guide](./src/help/articles/ranked-answers.md#running-a-board) covers strike limits, passes and correcting the answering team.

@@ -7,10 +7,14 @@ import { PublicScoreboard } from "./PublicScoreboard";
 
 export default async function GamePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ gameId: string }>;
+  searchParams?: Promise<{ view?: string | string[] }>;
 }) {
   const { gameId } = await params;
+  const view = (await searchParams)?.view;
+  const display = view === "scores" || view === "questions" ? view : "combined";
 
   if (!gameId) {
     return (
@@ -41,8 +45,12 @@ export default async function GamePage({
 
   return (
     <HydrateClient>
-      <PageShell stage width="full">
-        <PublicScoreboard gameState={currentGameState} />
+      <PageShell
+        stage
+        width="full"
+        className={display === "combined" ? undefined : "p-2"}
+      >
+        <PublicScoreboard gameState={currentGameState} display={display} />
       </PageShell>
     </HydrateClient>
   );

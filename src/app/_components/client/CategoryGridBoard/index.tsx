@@ -175,7 +175,7 @@ export function CategoryGridBoard({
                   const cls = cn(
                     "flex min-h-11 items-center justify-center rounded-md border-2 p-1 text-center",
                     large
-                      ? "min-h-20 text-4xl"
+                      ? "min-h-[clamp(3.5rem,10vh,5rem)] text-4xl"
                       : "text-lg sm:min-h-14 sm:text-2xl",
                     open
                       ? "bg-stage-tile border-stage-tile-border text-stage-highlight"

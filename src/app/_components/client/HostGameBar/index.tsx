@@ -83,6 +83,24 @@ export function HostGameBar({ staffRole }: { staffRole: StaffRoleName }) {
         <CopyButton text={joinUrl(game.code)} label="Copy join link" />
         <Button variant="secondary" size="sm" asChild>
           <a
+            href={`/game/${game.id}/scoreboard/public?view=scores`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open scores + chat
+          </a>
+        </Button>
+        <Button variant="secondary" size="sm" asChild>
+          <a
+            href={`/game/${game.id}/scoreboard/public?view=questions`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open questions
+          </a>
+        </Button>
+        <Button variant="secondary" size="sm" asChild>
+          <a
             href={`/game/${game.id}/scoreboard/public`}
             target="_blank"
             rel="noreferrer"

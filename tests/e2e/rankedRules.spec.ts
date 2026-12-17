@@ -71,6 +71,9 @@ test("rules chosen at creation: a buzz race with queued buzzing", async ({
     players.push(page);
   }
   const [ana, ben] = players as [Page, Page];
+  await ben.setViewportSize({ width: 360, height: 740 });
+  await ben.getByRole("button", { name: /^Scores/ }).click();
+  const phoneScores = ben.getByRole("region", { name: "Live scores" });
   const display = await browser.newPage();
   const displaySounds: string[] = [];
   await display.exposeFunction("recordSound", (src: string) => {
@@ -111,6 +114,9 @@ test("rules chosen at creation: a buzz race with queued buzzing", async ({
   await expect(desk.getByLabel("Team answering")).toHaveValue(
     game.gameTeams[0]!.id,
   );
+  await expect(phoneScores.getByRole("listitem").first()).toContainText(
+    "Answering",
+  );
   await play.getByRole("button", { name: "Close buzzer" }).click();
   await expect(
     ben.getByRole("button", { name: "Buzz", exact: true }),
@@ -128,6 +134,7 @@ test("rules chosen at creation: a buzz race with queued buzzing", async ({
     .getByTestId("display-team")
     .filter({ hasText: "Team 1" });
   await expect(team1.getByTestId("display-team-score")).toHaveText("35");
+  await expect(phoneScores.getByRole("listitem").first()).toContainText("35");
   // The buzzer was marked too: Team 1's buzz is Correct.
   await expect
     .poll(
@@ -156,6 +163,12 @@ test("rules chosen at creation: a buzz race with queued buzzing", async ({
     .filter({ hasText: "Team 2" });
   await expect(team2).toHaveAttribute("data-buzzer-state", "rejected");
   await expect(team2).toContainText("Out this question");
+  await expect(phoneScores.getByRole("listitem").nth(1)).toContainText("Out");
+  expect(
+    await ben.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
   await expect(
     desk.getByTestId("desk-team").filter({ hasText: "Team 2" }),
   ).toHaveAttribute("data-state", "Out");

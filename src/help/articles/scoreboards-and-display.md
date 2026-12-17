@@ -4,11 +4,19 @@ It's a read-only scoreboard for the people watching. It shows the game's name, t
 
 Anyone with the display's link can see it without signing in, so share the link only where the scores can be public.
 
+To give the question more space, use **Open scores + chat** and **Open questions** from the host desk. Put each tab in its own window and tile them side by side. The first shows the scores, buzzer queue and any projected chat. The second follows the active board, grid or quiz, or shows buzzer status between modes. Neither shows the join QR code. These are layouts, not private links: both use the same public game data.
+
 By default the display shows no chat. In the host desk's **Chat** tab, an owner or co-host can turn on both **Chat for this game** and **Project Everyone chat on the audience display**. The newest Everyone messages appear beside the board on wide screens, without a reply box. Each shows its sender as a player number and team ("Player 3 · Team 2") unless the host picks **Display name and team** under **Sender on display**; organizers show as "Organizer". Team chat is never projected. Turn either setting off to hide the panel and start fresh next time. See [Chat](/help/chat).
 
 ## Why is there no sound on the audience display?
 
 Sound starts off so that every open copy of the display doesn't play at once. On the one computer that shares its audio with your meeting, select **Turn on sound**. You'll then hear a chime when someone buzzes in and a buzz when a team is ruled out.
+
+On a player's phone or the member scoreboard, select **Turn off sound** to silence game effects. The setting survives a reload in that tab if browser storage is allowed. Manually played question media have their own controls.
+
+## Can I see scores while playing?
+
+Your score or your team's points appear on **Scores** above the tabs. Select it for live game and buzzer status, team scores and turn labels, or the top ten scores in an individual game. Select **Hide scores** to make room for the buzzer.
 
 ## How do I change scores?
 

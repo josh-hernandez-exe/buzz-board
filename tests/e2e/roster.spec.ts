@@ -53,6 +53,26 @@ test("a host confirms a balanced shuffle and can unlock player switching beside 
   const desk = await hostContext.newPage();
   await desk.goto(`/game/${game.id}/admin`);
   await desk.getByRole("tab", { name: "Players", exact: true }).click();
+  const rows = desk.getByTestId("roster-player");
+  const filter = desk.getByLabel("Filter by team");
+  const search = desk.getByLabel("Find a player");
+  await expect(rows).toHaveCount(3);
+  await desk.getByLabel("Team for Ada").selectOption(teams[1]!.id);
+  await expect(rows.first()).toContainText("Ada");
+  await desk.getByLabel("Sort players by").selectOption("team");
+  await expect(rows).toContainText(["Bo", "Cy", "Ada"]);
+  await filter.selectOption(teams[0]!.id);
+  await search.fill("CY");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Cy");
+  await search.fill("");
+  await expect(rows).toHaveCount(2);
+  await expect(desk.getByLabel("Team for Ada")).toHaveCount(0);
+  await players[0]!.page
+    .getByRole("button", { name: "Join Team 1", exact: true })
+    .click();
+  await expect(rows).toHaveCount(3);
+  await filter.selectOption("all");
   await desk
     .getByRole("button", { name: "Randomly assign teams", exact: true })
     .click();
@@ -171,10 +191,15 @@ test("players choose surviving teams after deletion, including after switching i
     players.push({ context, page, nickname, destination, participant });
   }
 
+  const teamFilter = desk.getByLabel("Filter by team");
+  await teamFilter.selectOption({ label: "#3 · Team 3" });
   await desk
     .getByRole("button", { name: "Delete Team 3", exact: true })
     .click();
   await desk.getByRole("button", { name: "Delete team", exact: true }).click();
+  await expect(teamFilter).toHaveValue("all");
+  await teamFilter.selectOption("none");
+  await expect(desk.getByTestId("roster-player")).toHaveCount(2);
   for (const { page, nickname, destination, participant } of players) {
     await expect(page.getByTestId("player-identity")).toContainText(
       `You are ${nickname} without a team yet`,
@@ -194,6 +219,7 @@ test("players choose surviving teams after deletion, including after switching i
     await page.getByRole("tab", { name: "Buzzer", exact: true }).click();
   }
 
+  await expect(desk.getByText("No players match.")).toBeVisible();
   await desk.getByRole("tab", { name: "Play", exact: true }).click();
   for (const { page } of players) {
     await desk

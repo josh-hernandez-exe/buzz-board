@@ -210,6 +210,8 @@ Both projections are built in [common.ts](../../src/server/db/common.ts) from on
 Access and rendering:
 
 - The anonymous audience display, `/game/<id>/scoreboard/public`, calls the public query and has no controls. It shows the leading team with a star, the queue, the join code or QR code while joining is open, final standings when the game is finished, and sound only after "Turn on sound".
+- The same public route accepts `?view=scores` for compact score cards, queue, final standings and optional projected Everyone chat, or `?view=questions` for the current mode or buzzer status. Both omit the join panel and start silent. No separate score read is needed.
+- Players can expand the host-style score tiles using the existing member state. Their own score stays visible even outside the individual top ten. Player and member scoreboard sound choices are independent of scoring and of other tabs.
 - Owners and co-hosts can opt in to [projecting new Everyone chat messages](./chat.md#audience-projection) beside the board on this same public stream. Each shows a sender label (`Player 3 · Team 2` by default, or the display name once the host chooses names; `Organizer` for staff). There is no composer or history browser.
 - `/game/<id>/scoreboard` requires a staff or player session (`gameAuth`) and otherwise redirects to the public page. It shows the private state live, with a star for the leader once the best score is above 0.
 - The public query returns `NOT_FOUND` for an unknown game.

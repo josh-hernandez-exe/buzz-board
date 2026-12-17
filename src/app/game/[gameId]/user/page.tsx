@@ -12,7 +12,6 @@ import {
   TeamSwitcherTab,
 } from "@/app/_components/client/TeamSwitcherTab";
 import { GameWhoBuzzedIn } from "@/app/_components/client/GameWhoBuzzedIn";
-import { GameSoundEffects } from "@/app/_components/client/GameSoundEffects";
 
 import { logger } from "@/logger";
 import { InformationTab } from "./InformationTab";
@@ -79,8 +78,6 @@ export default async function GameUserPage({
           header={<SiteHeader links={[{ href: "/help", label: "Help" }]} />}
           width="wide"
         >
-          {/* Game sound effects for the user's team */}
-          <GameSoundEffects gameTeamId={gameUser.gameTeamId ?? undefined} />
           <PlayerTabs
             defaultTab={defaultTab}
             header={

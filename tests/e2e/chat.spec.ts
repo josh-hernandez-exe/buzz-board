@@ -194,7 +194,8 @@ test("public projection shows only new Everyone text alongside the board, QR and
     await openChat(desk);
     await expect(projection).not.toBeChecked();
     await chat.check();
-    await openChat(player);
+    // On this wide screen the tab disappears as soon as chat turns on.
+    await expect(player.getByRole("region", { name: "Chat" })).toBeVisible();
     const everyone = player.getByRole("tab", { name: "Everyone" });
     const team = player.getByRole("tab", { name: /^Team:/ });
     const warning = player.getByText(
@@ -256,11 +257,55 @@ test("public projection shows only new Everyone text alongside the board, QR and
       "Team 1",
     );
     await expect.poll(() => streams.open()).toEqual(["public.gameState"]);
+    const scores = await displayContext.newPage();
+    const questions = await displayContext.newPage();
+    for (const [page, label] of [
+      [scores, "Open scores + chat"],
+      [questions, "Open questions"],
+    ] as const) {
+      const link = desk.getByRole("link", { name: label });
+      await expect(link).toHaveAttribute("target", "_blank");
+      await page.setViewportSize({ width: 683, height: 650 });
+      const subscriptions = trackStreams(page);
+      await page.goto((await link.getAttribute("href"))!);
+      await expect
+        .poll(() => subscriptions.open())
+        .toEqual(["public.gameState"]);
+      await expect(page.getByTestId("display-join-code")).toHaveCount(0);
+    }
+    await expect(questions.getByTestId("ranked-prompt")).toHaveText(
+      "Things people hang on a holiday tree",
+    );
+    await expect(questions.getByTestId("display-team")).toHaveCount(0);
+    await expect(questions.getByText("Everyone chat")).toHaveCount(0);
+    await expect(questions.getByTestId("ranked-row").last()).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(scores.getByTestId("ranked-board")).toHaveCount(0);
+    await expect(scores.getByTestId("display-team").last()).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(scores.getByTestId("projected-body")).toHaveText(long);
+    await expect(scores.getByText("Everyone chat")).toBeInViewport();
+    for (const page of [scores, questions]) {
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <= window.innerWidth &&
+            document.documentElement.scrollHeight <= window.innerHeight,
+        ),
+      ).toBe(true);
+    }
+    await scores.getByRole("button", { name: "Turn on sound" }).click();
+    await expect(
+      questions.getByRole("button", { name: "Turn on sound" }),
+    ).toBeVisible();
     await messages(desk)
       .filter({ hasText: "Fresh message:" })
       .getByRole("button", { name: "Remove message from Nova" })
       .click();
     await expect(rendered).toHaveCount(0);
+    await expect(scores.getByTestId("projected-body")).toHaveCount(0);
     await say(desk, "To be cleared");
     await expect(body).toHaveText("To be cleared");
     await expect(sender).toHaveText("Organizer");
@@ -273,6 +318,9 @@ test("public projection shows only new Everyone text alongside the board, QR and
     await expect(body).toHaveText("Last projected message");
     await projection.uncheck();
     await expect(panel).toHaveCount(0);
+    // The public stream can beat the desk's chat pulse.
+    await expect(projection).toBeEnabled();
+    await expect(projection).not.toBeChecked();
     await projection.check();
     await expect(panel).toContainText(
       "New Everyone messages will appear here.",
@@ -301,6 +349,7 @@ test("public projection shows only new Everyone text alongside the board, QR and
     await expect(display.getByText("Nova", { exact: false })).toHaveCount(0);
     await chat.uncheck();
     await expect(panel).toHaveCount(0);
+    await expect(desk.getByTestId("chat-off")).toBeVisible();
     await chat.check();
     await expect(panel).toContainText(
       "New Everyone messages will appear here.",

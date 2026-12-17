@@ -64,15 +64,19 @@ test("a host runs a quiz with signed-in and guest teammates answering", async ({
   await expect(
     cal.getByRole("button", { name: "Save this player to my account" }),
   ).toHaveCount(0);
-  const display = await browser.newPage();
+  const displayContext = await browser.newContext();
+  const display = await displayContext.newPage();
   await display.goto(`/game/${game.id}/scoreboard/public`);
+  const questions = await displayContext.newPage();
+  await questions.setViewportSize({ width: 683, height: 650 });
+  await questions.goto(`/game/${game.id}/scoreboard/public?view=questions`);
 
   await desk.getByRole("button", { name: "Start quiz" }).click();
   await expect(display.getByTestId("quiz-status")).toHaveText(
     "Get ready for the first question",
   );
   await desk.getByRole("button", { name: "Open first question" }).click();
-  for (const page of [display, ana, ben]) {
+  for (const page of [display, questions, ana, ben]) {
     await expect(page.getByTestId("quiz-prompt")).toHaveText(
       "How many sides does a typical snowflake have?",
     );
@@ -107,6 +111,8 @@ test("a host runs a quiz with signed-in and guest teammates answering", async ({
   );
   // Nobody else sees what a team typed.
   await expect(display.getByText("6 sides")).toHaveCount(0);
+  await expect(questions.getByText("6 sides")).toHaveCount(0);
+  await expect(questions.getByTestId("display-team")).toHaveCount(0);
   await expect(ben.getByText("6 sides")).toHaveCount(0);
 
   await desk.getByRole("button", { name: "Lock answers" }).click();
@@ -122,6 +128,9 @@ test("a host runs a quiz with signed-in and guest teammates answering", async ({
     .click();
 
   await expect(display.getByTestId("quiz-answer")).toHaveText("Six");
+  await expect(questions.getByTestId("quiz-answer")).toBeInViewport({
+    ratio: 1,
+  });
   await expect(display.getByTestId("quiz-status")).toHaveText("1 team got it!");
   await expect(
     display

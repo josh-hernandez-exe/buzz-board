@@ -44,27 +44,32 @@ function tone(
 }
 
 /** Plays a cue. Call after a user gesture has allowed sound on the page. */
-export function playCue(cue: ModeCue) {
+export function playCue(cue: ModeCue, delay = 0) {
   const ctx = audio();
   if (!ctx) return;
   if (cue === "reveal") {
-    tone(ctx, { frequency: 880, start: 0, length: 0.35 });
-    tone(ctx, { frequency: 1320, start: 0.12, length: 0.5 });
+    tone(ctx, { frequency: 880, start: delay, length: 0.35 });
+    tone(ctx, { frequency: 1320, start: delay + 0.12, length: 0.5 });
   } else if (cue === "correct") {
     [523, 659, 784, 1047].forEach((f, i) =>
-      tone(ctx, { frequency: f, start: i * 0.09, length: 0.45, volume: 0.2 }),
+      tone(ctx, {
+        frequency: f,
+        start: delay + i * 0.09,
+        length: 0.45,
+        volume: 0.2,
+      }),
     );
   } else {
     tone(ctx, {
       frequency: 110,
-      start: 0,
+      start: delay,
       length: 0.6,
       type: "sawtooth",
       volume: 0.18,
     });
     tone(ctx, {
       frequency: 116,
-      start: 0,
+      start: delay,
       length: 0.6,
       type: "sawtooth",
       volume: 0.18,
@@ -75,4 +80,9 @@ export function playCue(cue: ModeCue) {
 /** Wakes audio during a click, so later cues can play. */
 export function unlockAudio() {
   audio();
+}
+
+export function stopCues() {
+  if (context) void context.close();
+  context = null;
 }
