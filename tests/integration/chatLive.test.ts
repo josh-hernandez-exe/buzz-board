@@ -107,6 +107,28 @@ async function chatRoom() {
 }
 
 describe("chat live signal", () => {
+  it("pushes permission and posting policy changes without a message", async () => {
+    const room = await chatRoom();
+    const player = await watch(room.asGuest(room.one));
+    try {
+      await room.admin.chat.moderation.setPolicy({
+        channelKey: "game",
+        staffOnly: true,
+        slowModeSeconds: 10,
+      });
+      await eventually(player.latest, (p) => p.channels[0]?.staffOnly === true);
+      expect(player.latest().channels[0]).toMatchObject({
+        staffOnly: true,
+        slowModeSeconds: 10,
+      });
+      await room.admin.chat.setUsage({ mode: "teamChat", enabled: false });
+      await eventually(player.latest, (p) => p.channels.length === 1);
+      expect(player.latest().channels.map((c) => c.key)).toEqual(["game"]);
+    } finally {
+      await player.stop();
+    }
+  });
+
   it("starts with the viewer's channels and posting state, and never carries text", async () => {
     const room = await chatRoom();
     await room.one.player.chat.send({

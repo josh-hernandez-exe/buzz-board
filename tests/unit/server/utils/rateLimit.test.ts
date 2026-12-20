@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const fake = vi.hoisted(() => ({
   isReady: false,
+  eval: vi.fn<() => Promise<number>>(),
   incr: vi.fn<(key: string) => Promise<number>>(),
   expire: vi.fn(async () => true),
   ttl: vi.fn(async () => 5),
@@ -40,7 +41,7 @@ const limits = {
 
 describe("server start", () => {
   it("waits for the first connection instead of refusing the first chat message", async () => {
-    fake.incr.mockResolvedValue(1);
+    fake.eval.mockResolvedValue(0);
     const pending = takeChatAllowance({
       gameId: "g",
       actorKey: "player:p",
@@ -54,6 +55,7 @@ describe("server start", () => {
 describe("rate limits while Redis is unavailable", () => {
   beforeEach(() => {
     fake.isReady = false;
+    fake.eval.mockReset();
     fake.incr.mockReset();
   });
 
@@ -63,7 +65,7 @@ describe("rate limits while Redis is unavailable", () => {
     ).resolves.toEqual({ allowed: false, reason: "unavailable" });
 
     fake.isReady = true;
-    fake.incr.mockRejectedValue(new Error("connection lost"));
+    fake.eval.mockRejectedValue(new Error("connection lost"));
     await expect(
       takeChatAllowance({ gameId: "g", actorKey: "player:p", limits }),
     ).resolves.toEqual({ allowed: false, reason: "unavailable" });
@@ -85,22 +87,19 @@ describe("rate limits while Redis is unavailable", () => {
 describe("chat allowance", () => {
   beforeEach(() => {
     fake.isReady = true;
-    fake.incr.mockReset();
+    fake.eval.mockReset();
   });
 
-  it("checks the game-wide ceiling before the sender's own limits", async () => {
-    fake.incr.mockImplementation(async (key) =>
-      key.includes(":game:") ? 51 : 1,
-    );
+  it("checks all chat limits with one request and reports game pressure", async () => {
+    fake.eval.mockResolvedValue(-1);
     await expect(
       takeChatAllowance({ gameId: "g", actorKey: "player:p", limits }),
     ).resolves.toEqual({ allowed: false, reason: "gameBusy" });
+    expect(fake.eval).toHaveBeenCalledTimes(1);
   });
 
   it("reports how long to wait after a burst", async () => {
-    fake.incr.mockImplementation(async (key) =>
-      key.includes(":burst:") ? 6 : 1,
-    );
+    fake.eval.mockResolvedValue(5);
     await expect(
       takeChatAllowance({ gameId: "g", actorKey: "player:p", limits }),
     ).resolves.toEqual({

@@ -45,6 +45,8 @@ For a multi-answer question with buzzer-selected turns, choose **Ranked Answers 
 
 Owners and co-hosts can opt in to [projecting new Everyone chat on the audience display](./docs/systems/chat.md#audience-projection). Team chat stays private, and the public display is read-only. Each projected message shows its sender as a player number and team ("Player 3 · Team 2"), or as a display name and team once the host chooses **Sender on display → Display name and team**; staff show as "Organizer".
 
+On the host desk, **Chat → Estimate usage** models a game without reading billing data. **Apply Economy** switches off chat and projection, including sender names. Re-enable just Everyone on demand, or allow team chat and automatic wide-screen chat separately. See [game flow](./docs/game-flow/README.md#chat-and-economy) and the [performance specification and results](./docs/live-usage-spec.md).
+
 Owners and co-hosts can [randomly assign all current participants to balanced teams](./src/help/articles/teams-and-names.md#can-hosts-randomly-assign-teams), with confirmation and an optional player-switching lock applied atomically.
 
 [Ranked Answers](./src/help/articles/ranked-answers.md) hosts prepare boards in Ranked Answers, then run them on **Play**. For fixed turns and buzz races, the current team, speaker, live buzzer, answer rows and undo are on one screen.

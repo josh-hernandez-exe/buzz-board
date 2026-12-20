@@ -65,17 +65,20 @@ bun --no-env-file scripts/sql-usage/run.ts down
 3. Keep the number of viewers, open screens, chat activity and timing identical. Use a fresh equivalent game for a write. Take three samples and compare medians. Also measure an idle interval of equal length to identify background reads. A feature that adds an idle timer can cost more than its button click.
 4. `report` prints JSON on stdout. Redirect to a file in the ignored `load-results/` directory to keep a local baseline. Record the commit, workload and elapsed time with it. `sql.topLevel` is client SQL including transaction boundaries; `delta` is current minus `--before`. `nested` includes internal work such as foreign-key checks. Don't add it to the client count. `topQueries` shows opaque local fingerprints, verbs and counts, never SQL parameters or chat. If `evictions` is nonzero, shorten the sample and retry. Redis counts omit `PING`, `INFO` and `CONFIG RESETSTAT`.
 
+`redis` is Redis's **server commandstats**, not a count of client requests. Each chat allowance uses one `EVAL`. Its internal `INCR`, `EXPIRE` and occasional `TTL` calls also appear in commandstats. Don't count both as network requests. Other limits still issue direct commands. Provider billing can include script work or subscriber deliveries, so check the provider's meter separately. The script requires a Redis-compatible endpoint that can evaluate all three existing keys together. Verify that support before rollout; blocked scripting refuses chat, not buzzes.
+
 **Isolation.** The [launcher](../scripts/sql-usage/run.ts) rejects Vercel, CI, production mode and inherited database or Redis targets. Use a clean shell; do not source an environment file. It creates a temporary Next project without the checkout's environment files or build cache and uses an allowlist of child settings. Both Prisma URL variables are pinned to loopback. The lab uses local font substitutes and Webpack. It has no remote switch and is excluded from Vercel uploads.
 
 The [Compose overlay](../scripts/sql-usage/compose.yml) adds `pg_stat_statements` only to a separate `buzz-board-sql-usage` project using the [disposable test services](../docker-compose.test.yml). The lab requires exclusive use of `127.0.0.1:55432` and `127.0.0.1:56379`. **Do not run integration, browser or load tests alongside it**: they can reset or contaminate the database. If ports are occupied, stop your own conflicting services first. `reset` affects only this project's counters. PostgreSQL is observed from a different database so repeated reports do not increase the measured count.
 
 ### Plan games per month
 
-`plan` is offline. Supply total messages, not messages per player. A nonzero message count or `--projection` implies chat; `--chat` alone models open chat with no sends. Use `--used` for operations already consumed across the workspace, including other environments. Prefer `--measured` with a representative **whole-game** top-level count, not a single action or a compressed minute with no idle allowance.
+`plan` is offline. Supply total messages, not messages per player. A nonzero message count, `--readers` or `--projection` implies chat; `--chat` alone models open chat with no sends. `--teams` is the number of player team channels (0 for Everyone only, at most 8). `--readers` is the number opening chat, from 1 to the player count; omitting it assumes everyone. Use `--used` for operations already consumed across the workspace, including other environments. Prefer `--measured` with a representative **whole-game** top-level count, not a single action or a compressed minute with no idle allowance.
 
 ```bash
 bun --no-env-file scripts/sql-usage/run.ts plan --players 50 --minutes 60 --messages 50 --used 25000
 bun --no-env-file scripts/sql-usage/run.ts plan --players 50 --instances 2 --messages 50 --projection
+bun --no-env-file scripts/sql-usage/run.ts plan --players 50 --teams 0 --readers 10 --messages 10
 bun --no-env-file scripts/sql-usage/run.ts plan --measured 30000 --used 25000
 ```
 
@@ -85,28 +88,31 @@ The calculator reserves 20% of the original allowance: `floor(max(0, 0.8 * allow
 
 | Players | Chat | Estimated top-level SQL | Free example (200k) | Starter example (1M) |
 | ---: | --- | ---: | ---: | ---: |
-| 10 | Off | 12,025 | 13 | 66 |
-| 10 | 10 messages | 18,253 | 8 | 43 |
-| 50 | Off | 13,145 | 12 | 60 |
-| 50 | 50 messages | 26,813 | 5 | 29 |
-| 50 | 50 messages, projected | 32,181 | 4 | 24 |
-| 100 | Off | 14,545 | 11 | 55 |
-| 100 | 100 messages | 48,313 | 3 | 16 |
+| 10 | Off | 6,800 | 23 | 117 |
+| 10 | 10 messages | 8,038 | 19 | 99 |
+| 50 | Off | 7,600 | 21 | 105 |
+| 50 | 10 Everyone messages, 10 readers, team chat off | 8,858 | 18 | 90 |
+| 50 | 50 messages | 10,678 | 14 | 74 |
+| 50 | 50 messages, projected | 12,396 | 12 | 64 |
+| 100 | Off | 8,600 | 18 | 93 |
+| 100 | 100 messages | 15,228 | 10 | 52 |
 
-The model uses the [local measurements](./archive/database-runtime.md), not the [earlier static assumptions](./archive/database-usage.md):
+The [model](../src/utils/gameUsage.ts) uses the [refactor measurements](./live-usage-spec.md#fixed-games), not the [earlier static assumptions](./archive/database-usage.md). It estimates the same amount of play over a longer period, not 60 copies of the compressed game.
 
-- Start with R4's 13,145 top-level statements. Adjust by 28 per player above or below 50 (25 for a join with listeners plus 3 for the stream). The fixed-action test found flat SQL from 5 to 100 players. For a second process, assume 12.65 extra statements per change and join. These are the supported ranges, not limits on the game.
-- For chat, assume all players open two channels (3 to subscribe and 8 per channel), then 6 per summary after each change or send plus 72 per minute per process. Count 17 per send and 8 per recipient, assuming 80% team messages with evenly sized teams and 20% Everyone. Projection adds one read per change and join, 84 per minute and 7 per Everyone send on one display.
-- At one minute the model estimates 22,565 and 44,065 for the 50- and 100-player chat runs, versus 22,776 and 45,367 observed. This is a calibration check, not independent validation. Reconnects, browser refocus, host panel refetches, uneven teams and different game modes need separate measurement. Recalibrate after changing the read paths.
+- R4 measured 7,534 before the final buzzer batching change and 7,301 afterwards. Budget 7,600, plus or minus 20 per player relative to 50 for joining and opening the game stream. This is an approximation, not a separate measurement at each roster size. A second process adds four reads per change and join plus another chat summary feed if open.
+- Budget 8 statements per reader opening team chat or 6 for Everyone only. Each process with readers adds a summary per change and send plus 12 per minute. Add 16 per send and 5 per group of up to five readers in its audience, rounding groups up. Assume 20% Everyone and 80% evenly split across teams, or 100% Everyone with no team channels. The final runs saw 851 and 3,202 channel requests but only 177 and 553 message-window queries. Grouping depends on timing, identical cursors and routing. Staggered readers can each require their own query group.
+- One projected display adds one privacy read per change and join, two reads per Everyone send and 24 per minute. The 12 and 24 idle rates were checked separately over one minute each. They assume first-buzz mode, not queue mode.
+- At one minute the model returns 9,970 and 14,520 for R5 and R8, versus 9,021 and 12,737 measured. These are calibration checks, not independent validation. Estimates for fewer readers, smaller games and longer durations are extrapolations. Reconnects, browser refocus, staff panels, uneven teams, other modes and more than two server processes need separate measurement. Use the lab to recalibrate after changing read paths.
 
-### Proposals for spending less
+### Choosing a usage profile
 
-1. **Use existing host controls first.** Leave chat and projection off when not needed. For announcements, set Everyone to staff-only or use slow mode. These reduce sends, not the idle cost of open streams. Consider a per-game **Economy** preset with chat off by default, opt-in team chat, projection off and click-to-open chat on wide screens. Keep overrides visible; do not auto-disable features mid-game.
-2. **Validate relation joins before shipping.** The local experiment cut top-level R5 statements from 22,776 to 15,420. Compare query time, CPU, bytes, score correctness and stream latency as well as counts. A preview feature on the local driver is not proof of the same gain on Prisma Postgres.
-3. **Reduce unnecessary chat reads.** Test fetching only the visible channel, showing unread indicators for the rest and avoiding status invalidations on message-only pulses. Keep removals, team changes, mute expiry and missed-notification recovery correct. Benchmark longer idle refresh intervals before changing them.
-4. **Offer a host-side estimate, not a live database meter.** Reuse calibrated coefficients in an offline pre-game estimate with expected players, duration and messages. Show how each toggle changes the range. Workspace limits belong to the operator; a game host should not receive billing credentials or other games' usage.
+On the desk, open **Chat → Estimate usage**. The [calculator](../src/utils/gameUsage.ts) is the only code shared with the lab. It uses the selected settings, one process and zero prior usage. The host sees neither billing credentials nor other games' consumption.
 
-The lab changes no hosted settings, gameplay rules or permissions. Don't cache away per-update access checks: the measured SQL was batched, and immediate revocation matters.
+- **Buzzer only:** Apply Economy, then leave the host Chat tab. A host who keeps the panel open still has a chat subscription.
+- **Announcements:** re-enable chat after Economy. Leave projection off and set Everyone to staff-only. Leave `--teams 0` in the model and estimate actual readers. Slow mode and staff-only reduce sends, not open-stream costs.
+- **Active chat:** re-enable team channels when appropriate. Replacing team messages with the same number of Everyone messages can increase reads. Re-enable automatic desktop chat only when the side panel is useful.
+
+The preset does not erase history or change the buzzer, and never runs automatically. See the [specification and measurements](./live-usage-spec.md) before making further changes.
 
 ## Load runner
 

@@ -9,6 +9,7 @@ import { helpHref } from "@/help/manifest";
 import { api, type RouterOutputs } from "@/trpc/react";
 import { can, type StaffRoleName } from "@/utils/capabilities";
 import { CHAT_LIMITS, chatByteLength } from "@/utils/chatLimits";
+import { UsageEstimate } from "./UsageEstimate";
 
 type As = "player" | "staff";
 type ChannelView = RouterOutputs["chat"]["channel"];
@@ -39,9 +40,10 @@ export function ChatPanel({
   staffRole?: StaffRoleName;
 }) {
   const { pulse, status: liveStatus } = useChatLive(as);
-  const statusQuery = api.chat.status.useQuery({ as });
+  const statusQuery = api.chat.status.useQuery({ as }, { gcTime: 0 });
   const [selected, setSelected] = useState("game");
   const [showAll, setShowAll] = useState(false);
+  const [seen, setSeen] = useState<Record<string, number>>({});
 
   const canModerate =
     as === "staff" && !!staffRole && can(staffRole, "moderateChat");
@@ -53,10 +55,12 @@ export function ChatPanel({
     pulse?.projectionEnabled ?? status?.projectionEnabled ?? false;
   const projectionNames =
     pulse?.projectionNames ?? status?.projectionNames ?? false;
-  const channels = status?.channels ?? [];
-  // Team channels exist only in team games, the only games whose projected
-  // senders include a team.
-  const withTeam = channels.some((c) => c.key !== "game");
+  const channels = (status?.channels ?? []).flatMap((c) => {
+    if (!pulse) return [c];
+    const live = pulse.channels.find((entry) => entry.key === c.key);
+    return live ? [{ ...c, ...live }] : [];
+  });
+  const withTeam = status?.isTeamGame ?? false;
   // A player moved to another team falls back to Everyone at once.
   const channelKey = channels.some((c) => c.key === selected)
     ? selected
@@ -69,6 +73,10 @@ export function ChatPanel({
 
   const readOnly = pulse?.readOnly ?? status.readOnly;
   const muted = pulse ? pulse.muted : status.muted;
+  const rememberChannel = () => {
+    if (channel && !showAll)
+      setSeen((previous) => ({ ...previous, [channel.key]: channel.revision }));
+  };
   const blocked = readOnly
     ? "This game has finished, so chat is read-only."
     : muted
@@ -88,6 +96,9 @@ export function ChatPanel({
           projectionEnabled={projectionEnabled}
           projectionNames={projectionNames}
           withTeam={withTeam}
+          onDemand={pulse?.onDemand ?? status.onDemand}
+          teamChat={pulse?.teamChat ?? status.teamChat}
+          teams={channels.length - 1}
         />
       )}
       {!enabled ? (
@@ -122,6 +133,7 @@ export function ChatPanel({
                 role="tab"
                 aria-selected={!showAll && c.key === channelKey}
                 onClick={() => {
+                  rememberChannel();
                   setShowAll(false);
                   setSelected(c.key);
                 }}
@@ -132,6 +144,12 @@ export function ChatPanel({
                 }`}
               >
                 {c.label}
+                {(showAll || c.key !== channelKey) &&
+                  c.revision >
+                    (seen[c.key] ??
+                      status.channels.find((entry) => entry.key === c.key)
+                        ?.revision ??
+                      0) && <span className="ml-1 text-xs">Updated</span>}
               </button>
             ))}
             {canModerate && (
@@ -139,7 +157,10 @@ export function ChatPanel({
                 type="button"
                 role="tab"
                 aria-selected={showAll}
-                onClick={() => setShowAll(true)}
+                onClick={() => {
+                  rememberChannel();
+                  setShowAll(true);
+                }}
                 className={`rounded-full px-3 py-1 text-sm ${
                   showAll
                     ? "bg-primary text-primary-foreground"
@@ -194,11 +215,17 @@ function ChatToggle({
   projectionEnabled,
   projectionNames,
   withTeam,
+  onDemand,
+  teamChat,
+  teams,
 }: {
   enabled: boolean;
   projectionEnabled: boolean;
   projectionNames: boolean;
   withTeam: boolean;
+  onDemand: boolean;
+  teamChat: boolean;
+  teams: number;
 }) {
   const utils = api.useUtils();
   const [saving, setSaving] = useState<boolean | null>(null);
@@ -206,6 +233,10 @@ function ChatToggle({
     null,
   );
   const [savingNames, setSavingNames] = useState<boolean | null>(null);
+  const [savingUsage, setSavingUsage] = useState<{
+    mode: "teamChat" | "onDemand";
+    enabled: boolean;
+  } | null>(null);
   const names = api.chat.setProjectionNames.useMutation({
     onSuccess: () => utils.chat.status.invalidate(),
     onSettled: () => setSavingNames(null),
@@ -219,8 +250,22 @@ function ChatToggle({
     onSuccess: () => utils.chat.status.invalidate(),
     onSettled: () => setSavingProjection(null),
   });
+  const usage = api.chat.setUsage.useMutation({
+    onSuccess: () => utils.chat.status.invalidate(),
+    onSettled: () => setSavingUsage(null),
+  });
+  function saveUsage(mode: "teamChat" | "onDemand", enabled: boolean) {
+    setSavingUsage({ mode, enabled });
+    usage.mutate({ mode, enabled });
+  }
+  const savingAny =
+    usage.isPending ||
+    saving !== null ||
+    savingProjection !== null ||
+    savingNames !== null;
   return (
-    <div className="flex flex-col gap-1">
+    <fieldset disabled={savingAny} className="flex min-w-0 flex-col gap-2">
+      <legend className="mb-1 font-semibold">Chat settings</legend>
       <label className="flex items-center gap-2 font-medium">
         <input
           type="checkbox"
@@ -233,6 +278,28 @@ function ChatToggle({
         />
         Chat for this game
       </label>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={
+            savingUsage?.mode === "onDemand" ? savingUsage.enabled : onDemand
+          }
+          onChange={(e) => saveUsage("onDemand", e.target.checked)}
+        />
+        Open chat on demand on wide screens
+      </label>
+      {withTeam && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={
+              savingUsage?.mode === "teamChat" ? savingUsage.enabled : teamChat
+            }
+            onChange={(e) => saveUsage("teamChat", e.target.checked)}
+          />
+          Team chat for players
+        </label>
+      )}
       <label className="flex items-center gap-2 font-medium">
         <input
           type="checkbox"
@@ -267,10 +334,34 @@ function ChatToggle({
         While both settings are on, anyone with the display link can read new
         Everyone messages. Team chat is never projected.
       </p>
+      <details className="rounded-lg border p-2 text-sm">
+        <summary className="cursor-pointer font-medium">Estimate usage</summary>
+        <UsageEstimate
+          enabled={enabled}
+          projection={projectionEnabled}
+          teams={withTeam && teamChat ? teams : 0}
+          onDemand={onDemand}
+        />
+      </details>
+      <p className="text-muted-foreground text-sm">
+        Economy turns off chat, projection, display names and player team
+        channels. If you turn chat back on, players open Everyone on demand.
+        History is kept.
+      </p>
+      <Button
+        className="self-start"
+        size="sm"
+        variant="secondary"
+        onClick={() => usage.mutate({ mode: "economy" })}
+      >
+        Apply Economy
+      </Button>
       <ErrorNotice
-        error={setEnabled.error ?? projection.error ?? names.error}
+        error={
+          usage.error ?? setEnabled.error ?? projection.error ?? names.error
+        }
       />
-    </div>
+    </fieldset>
   );
 }
 
@@ -376,7 +467,10 @@ function ChannelMessages({
   canModerate: boolean;
 }) {
   const [limit, setLimit] = useState<number>(CHAT_LIMITS.initialMessages);
-  const query = api.chat.channel.useQuery({ as, channelKey, limit });
+  const query = api.chat.channel.useQuery(
+    { as, channelKey, limit },
+    { gcTime: 0, staleTime: 0 },
+  );
   const end = useRef<HTMLLIElement>(null);
   const newest = query.data?.messages.at(-1)?.sequence;
 
@@ -564,7 +658,7 @@ function ModerationActions({
 }
 
 function AllChannels() {
-  const recent = api.chat.moderation.recent.useQuery();
+  const recent = api.chat.moderation.recent.useQuery(undefined, { gcTime: 0 });
   if (recent.error) return <ErrorNotice error={recent.error} />;
   if (!recent.data)
     return <p className="text-muted-foreground text-sm">Loading…</p>;

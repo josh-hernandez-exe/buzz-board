@@ -21,6 +21,7 @@ import {
   sendMessage,
   setChannelPolicy,
   setChatEnabled,
+  setChatUsage,
   setChatProjection,
   setChatProjectionNames,
   unmuteActor,
@@ -39,7 +40,7 @@ import {
   endWhenGameDeleted,
   liveFeeds,
 } from "@/server/utils/events";
-import { CHAT_LIMITS, type ChatActor } from "@/utils/chatRules";
+import { CHAT_LIMITS, chatUsage, type ChatActor } from "@/utils/chatRules";
 
 const requestIdSchema = z
   .string()
@@ -93,7 +94,9 @@ const chatProcedure = publicProcedure
       actor = {
         kind: "player",
         gameUserId: player.id,
-        gameTeamId: player.gameTeamId,
+        gameTeamId: chatUsage(gameSession.settings).teamChat
+          ? player.gameTeamId
+          : null,
       };
     } else if (input.as !== "player" && staffRole && userId) {
       actor = { kind: "staff", userId, role: staffRole };
@@ -275,6 +278,21 @@ export const chatRouter = createTRPCRouter({
       if (result.changed) {
         await emitUpdatedGameState({ gameId: ctx.gameSession.id });
       }
+      return result;
+    }),
+
+  setUsage: protectedGameAdminProcedure
+    .input(
+      z.discriminatedUnion("mode", [
+        z.object({ mode: z.literal("economy") }),
+        z.object({ mode: z.literal("teamChat"), enabled: z.boolean() }),
+        z.object({ mode: z.literal("onDemand"), enabled: z.boolean() }),
+      ]),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const gameId = ctx.gameSession.id;
+      const result = await control(setChatUsage(gameId, input));
+      if (result.changed) await emitUpdatedGameState({ gameId });
       return result;
     }),
 

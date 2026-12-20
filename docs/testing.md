@@ -98,6 +98,8 @@ Two tests are expected to differ there, by design: the development sign-in page 
 
 `tests/spike/` holds measurements, not pass/fail tests: stream counts per page (`RUN_SPIKES=1 bunx playwright test tests/spike`) and a two-instance fan-out run (`bun tests/spike/twoInstance.ts`, after a production build). Their reports go to `test-results/`; current scaling findings are summarized in [load-scaling](./load-scaling.md).
 
+For changes to live reads, chat, rate limits or player subscriptions, compare the same interaction in the [local SQL usage lab](./operations.md#sql-usage-lab) and follow the [production-build latency checks](./live-usage-spec.md#repeatable-verification). Never profile the hosted development or production database. Stop the lab before tests that reuse its loopback ports.
+
 `RUN_SPIKES=1 bunx playwright test tests/spike/playerScores.spec.ts` opens and closes the score widget ten times per roster size on one phone-sized page. It records click-to-layout times, checks the highest scorer from the end of the seeded roster, and verifies zero extra API calls and the single member stream. Use a fresh disposable database as above. This is a UI cost check, not a concurrent load run.
 
 `tests/spike/editorResponsiveness.spec.ts` times the Category Grid editor with a synthetic bank at the current content limits (200 questions, near 1 MiB, an 8 × 10 grid, and four images per clue). Measure a production build: build, run `next start --port 3100` with the test services' environment, then `E2E_PORT=3100 RUN_SPIKES=1 bunx playwright test tests/spike/editorResponsiveness`. The report is written to `test-results/editor-responsiveness.json`.

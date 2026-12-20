@@ -67,7 +67,7 @@ The member live stream (`chat.live`) carries a **pulse** (channel keys with revi
 | [ChatChannel](../database.md#chatchannel) | One row per channel, created lazily on first read or send | `key` (`game` or `team:<gameTeamId>`), unique `(gameId, key)`; `gameTeamId`; `staffOnly`; `slowModeSeconds`; `pinnedMessageId`; `lastSequence`; `clearedThroughSequence`; `revision`; `modifiedRevision` |
 | [ChatMessage](../database.md#chatmessage) | One row per message | `sequence`; `actorKey`; `requestId`; `bodyHash`; `body` (null once removed or expired); `removedAt`, `removedById`, `expiredAt` |
 | [ChatMute](../database.md#chatmute) | A game-wide mute | unique `(gameId, actorKey)`; `until` (null means until unmuted) |
-| [Game](../database.md#game) | `chatEnabled` (default false), independent `chatProjectionAfterSequence` (default null) and `chatProjectionNamesAfterSequence` (default null: anonymous senders) | Changed by `setChatEnabled`, `setChatProjection` and `setChatProjectionNames` |
+| [Game](../database.md#game) | `chatEnabled` (default false), independent `chatProjectionAfterSequence` (default null) and `chatProjectionNamesAfterSequence` (default null: anonymous senders), `settings.chatOnDemand` and `settings.teamChatOff` (absent means false) | Changed by `setChatEnabled`, `setChatProjection`, `setChatProjectionNames` and `setChatUsage` |
 | [GameOperation](../database.md#gameoperation) | Moderation receipts `chat.remove`, `chat.mute`, `chat.unmute`, `chat.clear` | `result` holds target, channel, optional `reason` |
 
 ### Channels and keys
@@ -121,11 +121,11 @@ Removal and expiry both clear `body` and replace `bodyHash` with the literal `re
 
 | Role | Reads | Posts | Moderates |
 | --- | --- | --- | --- |
-| Player, team game, on a team | `game` and own team's channel | Both, subject to the checks below | No |
+| Player, team game, on a team | `game` and own team's channel unless `teamChatOff` | Only readable channels, subject to the checks below | No |
 | Player, team game, no team yet | `game` only | `game` | No |
 | Player, individual game | `game` only | `game` | No |
 | Owner, co-host, moderator | `game` and every team channel | Every channel; staff ignore `staffOnly`, slow mode and the finished state, but not mutes or rate limits | Owner, co-host and moderator all hold `moderateChat` |
-| Owner, co-host | Same | Same | Plus turn chat or audience projection on or off, and choose how projected senders are shown (`runGame`) |
+| Owner, co-host | Same | Same | Plus chat, Economy, on-demand layout, player team channels, projection and sender labels (`runGame`) |
 | Anonymous, removed player, another game's member | No member channel access; anyone with the display link can see the audience projection when enabled | Nothing | No |
 
 Capabilities come from [capabilities.ts](../../src/utils/capabilities.ts). Who may mute whom (`canMute`): every staff role can mute players; owner and co-host can also mute co-hosts and moderators; nobody can mute the owner or themselves.
@@ -136,12 +136,12 @@ Post decision, in the order `sendMessage` evaluates it. Stage 1 runs before the 
 flowchart TD
   A["send"] --> B{"Body valid?<br/>non-empty, no control characters, at most 2,000 bytes"}
   B -->|no| E1["invalidMessage"]
-  B -->|yes| C{"Same game, actor and requestId already stored?"}
+  B -->|yes| D{"Actor can read this channel?"}
+  D -->|no| E3["channelNotFound"]
+  D -->|yes| C{"Same game, actor and requestId already stored?"}
   C -->|"same channel and text, or redacted"| R["Return original, replayed true"]
   C -->|"other channel or text"| E2["requestIdReused"]
-  C -->|no| D{"Actor can read this channel?"}
-  D -->|no| E3["channelNotFound"]
-  D -->|yes| F{"Redis allowance"}
+  C -->|no| F{"Redis allowance"}
   F -->|"Redis unreachable"| E4["chatUnavailable"]
   F -->|"game over 50 a second"| E5["chatBusy"]
   F -->|"burst or minute exceeded"| E6["chatTooFast"]
@@ -154,7 +154,9 @@ Stage 2 runs inside the transaction, holding the shared chat lock:
 flowchart TD
   G["Transaction, shared chat lock"] --> H{"Chat enabled?"}
   H -->|no| X1["chatDisabled"]
-  H -->|yes| P{"Player posting to projected Everyone without seeing the notice?"}
+  H -->|yes| T{"Player posting to a disabled team channel?"}
+  T -->|yes| X3["channelNotFound"]
+  T -->|no| P{"Player posting to projected Everyone without seeing the notice?"}
   P -->|yes| PX["projectionNoticeRequired"]
   P -->|no| PN{"Player posting to Everyone while names are projected, without seeing the names notice?"}
   PN -->|yes| PNX["projectionNamesNoticeRequired"]
@@ -187,9 +189,9 @@ sequenceDiagram
   C->>R: channelKey, body, requestId (one ID per draft)
   R->>R: derive actor from credential, as picks identity
   R->>S: sendMessage
-  S->>S: normalize body, hash it
+  S->>S: normalize body, hash it, check channel access
   S->>D: look up (gameId, actorKey, requestId)
-  S->>K: takeChatAllowance (burst, minute, game per second)
+  S->>K: one EVAL for burst, minute and game per second
   K-->>S: allowed
   S->>D: BEGIN, shared chat lock
   S->>D: check enabled, finished, channel, staff-only, mute, slow mode
@@ -202,7 +204,7 @@ sequenceDiagram
 ```
 
 - The client creates one `requestId` per draft and keeps it until the text changes or the send succeeds, so a retry of the same text cannot post twice.
-- A retry with the same ID returns the original *as it is now* (a message removed since stays removed); `replayed: true` suppresses a second emit. The replay lookup runs before the rate limit, so a retry is answered even while Redis is down. A concurrent retry that loses the race hits the `(gameId, actorKey, requestId)` unique constraint, rolls back its sequence increment, and answers from `replay()`.
+- A retry with the same ID **in a still-readable channel** returns the original *as it is now* (a message removed since stays removed); `replayed: true` suppresses a second emit. The replay lookup runs before the rate limit, so a retry is answered even while Redis is down. A concurrent retry that loses the race hits the `(gameId, actorKey, requestId)` unique constraint, rolls back its sequence increment, and answers from `replay()`.
 - Same ID with a different channel or text is `requestIdReused`. For a redacted message the stored hash is gone, so any retry of that ID in the same channel gets the tombstone.
 - The shared chat lock (`lockChatGate`, a PostgreSQL advisory lock named `chat:<gameId>`) lets sends run together but excludes mute, policy, chat on/off and finish, so no send slips past a mute that has committed. Sends never take the game row lock, so they don't queue behind buzzes or scores.
 - A database busy condition (no pooled connection in time, lock timeout, deadlock) returns `chatBusy` with nothing saved; retry with the same ID.
@@ -218,7 +220,7 @@ sequenceDiagram
   participant D as PostgreSQL
   L-->>V: pulse, channels with revisions, rosterRevision
   V->>V: chatPulseChanges(previous, pulse)
-  alt only a channel revision moved
+  alt only a visible channel revision moved
     V->>Q: channelKey, since revision and afterSequence
     Q->>D: channel row, messages after afterSequence
     alt revision at or past modifiedRevision and afterSequence inside the window
@@ -228,6 +230,8 @@ sequenceDiagram
       Q-->>V: appendOnly false, complete view
       V->>V: replace the held view
     end
+  else hidden channel changed
+    V->>V: Mark Updated, fetch on open
   else rosterRevision moved
     V->>Q: no since, invalidate and refetch whole views
   end
@@ -242,17 +246,22 @@ What `recentMessages` returns:
 - Otherwise a complete view (`appendOnly: false`). That covers: no `since` (first open, any plain refetch), a removal, pin, unpin, clear, policy change or retention erasure since the held revision, a revision from the future (forged or stale after a restore), and a held newest message that has fallen out of the window.
 - Always, in either shape: the channel `revision`, label, `staffOnly`, `slowModeSeconds`, the pinned message (if visible) and `hasOlder`.
 
+The actor must pass `canRead` before joining a [4 ms group](../../src/server/db/groupReads.ts) keyed by game, channel, paging cursor, incremental revision and sequence, and limit. Remove the group **before** starting SQL. Only rows and author labels are shared. `isOwn`, staff-only fields and retention are computed separately for each caller. There is no stored result or Redis cache. Joined reads resolve author labels together and team names without a query per team.
+
 `mergeChannelView` also ignores any response whose `revision` is below the held one, so a slow reply overtaken by a newer one cannot resurrect removed text. `extend` in [ChatLive](../../src/app/_components/client/ChatLive/index.tsx) runs one fetch per channel at a time and runs one more if a pulse arrived meanwhile.
 
 When the pulse tells the client to fetch (`chatPulseChanges`):
 
 | Condition | Client action |
 | --- | --- |
-| First pulse the hook sees (page load or mount) | Refetch every channel as a whole view |
-| A channel's revision differs from the last pulse | Incremental fetch of that channel |
+| First pulse the hook sees (page load or mount) | Invalidate whole views, fetching active ones only |
+| A channel's revision differs from the last pulse | Incremental fetch if active, otherwise show Updated and fetch on open |
 | `rosterRevision` differs | Whole-view refetch of every open channel, so author headers refresh |
 | A channel is missing from the new pulse | Drop its cached messages at once |
-| Every pulse | Refresh `chat.status` (and, for staff, the moderation lists) |
+| Roster or channel set changed | Refresh `chat.status` for current labels |
+| Staff list changes | Staff refresh the merged timeline on channel changes and the mute list on roster or mute revision changes |
+
+The pulse also supplies `staffOnly`, `slowModeSeconds`, `onDemand` and `teamChat`. Only staff receive the digest of active mute keys and expiries, so a mute or expiry updates their list without refetching on each message. `chat.status` gets labels, channels and the viewer's mute in one joined read. The browser discards inactive channel queries and ignores a late incremental response if the underlying view changed.
 
 The hook keeps `previous` for its whole life, so after a reconnect the first pulse is compared with the last one seen before the drop: a revision that moved while offline triggers a fetch. The `rosterRevision` carries a per-process random prefix, so reconnecting to a different server process refetches everything.
 
@@ -297,6 +306,7 @@ All of these are staff-only (`staffProcedure("moderateChat")`) except the chat a
 | Mute | `moderation.mute` | Game and chat (exclusive) | Upserts the one `ChatMute` row for the key. `minutes` 1 to 1,440, default 10, or `null` for until unmuted. Re-muting replaces `until` | `chat.mute` |
 | Unmute | `moderation.unmute` | Game | Deletes the row | `chat.unmute` (only if a row existed) |
 | Chat on or off | `setEnabled` | Game and chat (exclusive) | Flips `Game.chatEnabled`. Earlier messages are kept; sends are refused. Emits on the **game** topic because `chatEnabled` is part of the game state | None |
+| Usage | `setUsage` | Game and chat (exclusive) | `onDemand` and `teamChat` update `Game.settings` without overwriting other keys. `economy` sets both `chatOnDemand` and `teamChatOff`, disables chat and clears both projection cutoffs in one save. Retained messages remain. Emits on the game topic only on change. | None |
 | Project Everyone | `setProjection` | Game and chat (exclusive) | On: record current Everyone sequence (0 before first send). Off: clear projection cutoff. Repeating the same setting is a no-op | None |
 | Sender on display | `setProjectionNames` | Game and chat (exclusive) | `enabled: true` ("Display name and team"): record current Everyone sequence as the names cutoff. `false` ("Player number and team", the default): clear it. Repeating the same setting is a no-op. Emits on the projection and chat topics | None |
 | All channels | `moderation.recent` | None | Newest 100 (max 200) messages across channels by time, each tagged with its channel | n/a |
@@ -337,7 +347,7 @@ Chat uses the same bus as game state ([live-updates.md](./live-updates.md)) but 
 
 `rosterRevision` comes from `HeaderRevisions` (in process memory). It changes when something shown in existing message headers changes (a player's name or team, a removal, a team name, a staff role) and **not** when a player joins, because a new player has written nothing yet; otherwise every join would make every viewer refetch every channel ([load-scaling.md](../load-scaling.md)).
 
-The chat stream is open only while `ChatPanel` is mounted: on the host desk while the Chat tab is shown, and on the player page when chat is on and the screen is wide, or the Chat tab is selected. `ops:cleanup` runs in a separate process and publishes nothing, so open viewers learn of an erasure from the feed's 5-second re-check, which sees the bumped revisions.
+The chat stream is open only while `ChatPanel` is mounted: on the host desk while the Chat tab is shown, and on the player page when chat is on and either the Chat tab is selected or automatic wide-screen chat is visible. `ops:cleanup` runs in a separate process and publishes nothing, so open viewers learn of an erasure from the feed's 5-second re-check, which sees the bumped revisions.
 
 ## Limits
 
@@ -358,6 +368,8 @@ All numbers are in [chatLimits.ts](../../src/utils/chatLimits.ts) (`CHAT_LIMITS`
 | Retention | 7 days | `cleanupChat`, read-time hiding |
 
 The Redis counters are `buzz-board:chat:<gameId>:burst:<actorKey>`, `…:minute:<actorKey>` and `…:game:<epochSecond>`. Unlike join limits, which let requests through when Redis is down, chat **fails closed** (`chatUnavailable`). A message refused later by mute or slow mode has already used up allowance.
+
+One `EVAL` increments all three counters and sets expiry on first use. It checks the game ceiling first, then burst and minute, repairing a missing expiry on a blocked sender window. This reduces client requests, not the underlying increments. The configured Redis endpoint must support Lua and all three keys in one script (not a cross-slot cluster). A rejected script refuses the send and logs a warning; the buzzer does not call it.
 
 ## Retention
 
@@ -388,10 +400,11 @@ Messages are mapped in [errors.ts](../../src/server/api/errors.ts) with Help lin
 - A host who is both player and staff must choose the identity with `as`; the desk sends `staff`, the player page `player`.
 - The sender's own view refreshes through the mutation's invalidation (a whole-view fetch) as well as through the pulse.
 - A player moved to another team sees the new team's whole history (including earlier messages) and loses the old channel's cache at once.
-- Replays are answered before the read-access check, but only return the caller's own message.
+- Replays require current channel access and only return the caller's own message. They do not consume another rate-limit allowance when the original receipt is found.
 
 ## Changing this subsystem
 
+- Keep team visibility consistent in request identity, send checks, status and live pulses. Verify active and hidden channels, Economy and moderation in the [browser journey](../../tests/e2e/chat.spec.ts). Never cache viewer permissions or share a projected message between callers.
 - Keep the anonymous query and stream on the same allowlist: body and sender label only. Exercise both, role gates, disabled windows, retention, moderation, the names cutoff and sender labels in [chatProjection.test.ts](../../tests/integration/chatProjection.test.ts), the label rules in [chatRules.test.ts](../../tests/unit/utils/chatRules.test.ts), the `projectionEnabled` and `projectionNames` pulse fields (which keep an open composer's notice current) in [chatLive.test.ts](../../tests/integration/chatLive.test.ts), and the player warning, sender line and open display in [chat.spec.ts](../../tests/e2e/chat.spec.ts).
 - New or changed limit: edit `CHAT_LIMITS` (the UI, the Help fact panel in [FactPanels](../../src/app/_components/server/FactPanels/index.tsx) and cleanup follow), and the rate-limit rows in [operations.md](../operations.md#rate-limits).
 - Schema change: Prisma migration, [database.md](../database.md), and the load runner if it reads the fields.

@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { err, ok, type Result } from "neverthrow";
 
 import type { StaffRoleName } from "@/utils/capabilities";
+import type { GameSettings } from "@/types";
+import type { Prisma } from "@/generated/prisma/client";
 import { CHAT_LIMITS } from "@/utils/chatLimits";
 
 export { CHAT_LIMITS } from "@/utils/chatLimits";
@@ -45,20 +47,28 @@ export function actorKey(actor: ChatActor): string {
 export const GAME_CHANNEL_KEY = "game";
 export const teamChannelKey = (gameTeamId: string) => `team:${gameTeamId}`;
 
+export function chatUsage(settings: Prisma.JsonValue) {
+  const options = settings as GameSettings | null;
+  return {
+    onDemand: options?.chatOnDemand === true,
+    teamChat: options?.teamChatOff !== true,
+  };
+}
+
 /**
  * The channels an actor can read: everyone sees the game channel; in team
  * games players also see their current team's channel and staff see every
  * team's.
  */
 export function channelKeysForActor(
-  game: { isTeamGame: boolean; teamIds: readonly string[] },
+  game: { isTeamGame: boolean; teamIds: readonly string[]; teamChat?: boolean },
   actor: ChatActor,
 ): string[] {
   if (!game.isTeamGame) return [GAME_CHANNEL_KEY];
   if (actor.kind === "staff") {
     return [GAME_CHANNEL_KEY, ...game.teamIds.map(teamChannelKey)];
   }
-  return actor.gameTeamId
+  return game.teamChat !== false && actor.gameTeamId
     ? [GAME_CHANNEL_KEY, teamChannelKey(actor.gameTeamId)]
     : [GAME_CHANNEL_KEY];
 }

@@ -1026,7 +1026,8 @@ async function settledOutcome({
       };
     }
   }
-  const gameUser = await defaultDb.gameUser.findFirst({
+  // The unique player ID lets Prisma batch simultaneous losing buzzes.
+  const gameUser = await defaultDb.gameUser.findUnique({
     where: { id: gameUserId, gameId, removedAt: null },
     select: {
       gameTeam: { select: { id: true, buzzerState: true } },
@@ -1094,8 +1095,18 @@ export async function getBuzzWinner(
       : null;
   }
 
+  return firstBuzzWinner(gameId, game.buzzerWindow, client, eligible);
+}
+
+export async function firstBuzzWinner(
+  gameId: string,
+  window: number,
+  client: PrismaClient | GameTx,
+  eligible?: string[],
+): Promise<BuzzWinner | null> {
   const current = await client.buzzClaim.findUnique({
-    where: { gameId_window: { gameId, window: game.buzzerWindow } },
+    where: { gameId_window: { gameId, window } },
+    select: { gameUserId: true, gameTeamId: true },
   });
   if (current) {
     return !eligible || eligible.includes(current.gameTeamId)
@@ -1126,16 +1137,12 @@ export type QueueEntryView = {
 
 /** The current question's queue (queue mode), in order. */
 export async function getBuzzQueue(
-  gameId: string,
+  game: { id: string; buzzerWindow: number; buzzerMode: BuzzerMode },
   client: PrismaClient | GameTx = defaultDb,
 ): Promise<QueueEntryView[]> {
-  const game = await client.game.findUnique({
-    where: { id: gameId },
-    select: { buzzerWindow: true, buzzerMode: true },
-  });
-  if (game?.buzzerMode !== BuzzerMode.queue) return [];
+  if (game.buzzerMode !== BuzzerMode.queue) return [];
   return client.buzzQueueEntry.findMany({
-    where: { gameId, window: game.buzzerWindow },
+    where: { gameId: game.id, window: game.buzzerWindow },
     orderBy: { position: "asc" },
     select: {
       id: true,

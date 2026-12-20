@@ -4,10 +4,16 @@ Each game has a text chat, which the host turns on. Everyone in the game can use
 
 Chat is off in new games. On the host desk, open the **Chat** tab and turn on **Chat for this game**. Owners and co-hosts can turn it on or off at any time; turning it off keeps earlier messages but stops new ones.
 
+On a phone, select **Chat** to open it. On wide screens, chat normally opens beside the buzzer. Turn on **Open chat on demand on wide screens** to use the Chat tab there too. **Updated** means something changed in a channel you aren't viewing. Open it to see the latest messages.
+
+**Apply Economy** turns off chat, audience projection, projected names and player team channels. It also sets chat to open on demand. To start with just Everyone, apply Economy and turn **Chat for this game** back on. Turn on **Team chat for players** to restore access to current team history. Organizers can still moderate those channels while player access is off.
+
+**Estimate usage** compares possible games, not your actual bill. Enter expected players, minutes and the total messages for the whole game. With on-demand chat, estimate how many players will open it. Sending everything to Everyone can cost more than splitting the same messages between small teams.
+
 ## Who can see my messages?
 
 - **Everyone** is seen by every player and organizer. If the host or a co-host turns on **Project Everyone chat on the audience display**, anyone with that display link can also read **new** Everyone messages. Look for the warning above the message box before sending.
-- **Your team's channel** is seen by your current team and the organizers. If you move to another team, you see that team's channel instead, including its earlier messages, and you no longer see your old team's.
+- **Your team's channel**, when enabled, is seen by your current team and the organizers. If you move to another team, you see that team's channel instead, including its earlier messages, and you no longer see your old team's.
 - Organizers (owner, co-hosts and moderators) post as **Organizer** with their role, never with their account name.
 
 Chat is for this game only. Don't post private details such as recovery links, passwords or addresses.

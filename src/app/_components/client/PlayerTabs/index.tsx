@@ -11,6 +11,7 @@ import {
   TabsTrigger,
 } from "@/app/_components/ui/tabs";
 import { cn } from "@/app/_lib/utils";
+import { helpHref } from "@/help/manifest";
 import { useMediaQuery } from "@/utils/useMediaQuery";
 
 /**
@@ -33,23 +34,25 @@ export function PlayerTabs({
   info: ReactNode;
 }) {
   const isLg = useMediaQuery("(min-width: 64rem)");
-  const chatOn = useLiveGameState().data?.game.chatEnabled ?? false;
+  const game = useLiveGameState().data?.game;
+  const chatOn = game?.chatEnabled ?? false;
+  const automatic = chatOn && !game?.settings.chatOnDemand;
   const [tab, setTab] = useState<string>(defaultTab);
   const chatOpen = tab === "chat";
-  const side = chatOn && isLg;
+  const side = automatic && isLg;
 
   return (
     <div
       className={cn(
         "mx-auto flex w-full max-w-xl flex-col gap-6",
-        chatOn && "lg:max-w-none",
+        automatic && "lg:max-w-none",
       )}
     >
       {header}
       <div
         className={cn(
           "grid w-full items-start gap-2",
-          chatOn && "lg:grid-cols-2 lg:gap-6",
+          automatic && "lg:grid-cols-2 lg:gap-6",
         )}
       >
         <Tabs value={tab} onValueChange={setTab} className="w-full min-w-0">
@@ -64,7 +67,7 @@ export function PlayerTabs({
             )}
             <TabsTrigger
               value="chat"
-              className={cn("flex-1", chatOn && "lg:hidden")}
+              className={cn("flex-1", automatic && "lg:hidden")}
             >
               Chat
             </TabsTrigger>
@@ -77,7 +80,23 @@ export function PlayerTabs({
           </TabsContent>
           {team && <TabsContent value="team-switcher">{team}</TabsContent>}
           <TabsContent value="chat">
-            {chatOn && (
+            {!chatOn && (
+              <p
+                data-testid="chat-off"
+                className="text-muted-foreground text-sm"
+              >
+                Chat is turned off for this game. The host can turn it on.{" "}
+                <a
+                  className="underline"
+                  href={helpHref("chat", "how-do-i-turn-chat-on")}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  About chat
+                </a>
+              </p>
+            )}
+            {automatic && (
               <p className="text-muted-foreground hidden p-4 text-center lg:block">
                 Chat is beside this panel.
               </p>
@@ -89,10 +108,10 @@ export function PlayerTabs({
           className={cn(
             "min-w-0",
             chatOpen ? "block" : "hidden",
-            chatOn && "lg:sticky lg:top-4 lg:block",
+            automatic && "lg:sticky lg:top-4 lg:block",
           )}
         >
-          {(side || chatOpen) && <ChatPanel as="player" />}
+          {chatOn && (side || chatOpen) && <ChatPanel as="player" />}
         </div>
       </div>
     </div>

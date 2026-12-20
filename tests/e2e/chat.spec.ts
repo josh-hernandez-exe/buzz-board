@@ -91,6 +91,16 @@ test("players chat live, team chat stays private, and the host moderates", async
 
   // Organizers post as "Organizer", never with their account name.
   await desk.getByRole("tab", { name: "Everyone" }).click();
+  const backgroundReads: string[] = [];
+  ana.page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.pathname.includes("chat.status") ||
+      (url.pathname.includes("chat.channel") &&
+        url.searchParams.get("input")?.includes('"channelKey":"game"'))
+    )
+      backgroundReads.push(url.pathname);
+  });
   await say(desk, "Welcome to the quiz!");
   const welcome = messages(ben.page).filter({
     hasText: "Welcome to the quiz!",
@@ -98,6 +108,10 @@ test("players chat live, team chat stays private, and the host moderates", async
   await expect(welcome).toContainText("Organizer");
   await expect(welcome).toContainText("Owner");
   await expect(welcome).not.toContainText("Host Hana");
+  await expect(
+    ana.page.getByRole("tab", { name: /Everyone.*Updated/ }),
+  ).toBeVisible();
+  expect(backgroundReads).toEqual([]);
 
   // Remove: the text disappears for everyone.
   await desk
@@ -111,6 +125,8 @@ test("players chat live, team chat stays private, and the host moderates", async
 
   // Mute: Ana can't post, but the Buzzer tab still works for her.
   await ana.page.getByRole("tab", { name: "Everyone" }).click();
+  await expect(ana.page.getByText("Welcome to the quiz!")).toBeVisible();
+  await expect(ana.page.getByText("Hello everyone")).toHaveCount(0);
   await say(ana.page, "Sorry!");
   await desk
     .getByRole("button", { name: "Mute Ana for 10 minutes" })
@@ -134,6 +150,41 @@ test("players chat live, team chat stays private, and the host moderates", async
   ).toBe(true);
 
   // One game stream plus one chat stream per page, no more.
+  await expect
+    .poll(() => ana.streams.open())
+    .toEqual(["chat.live", "gameGeneral.gameState"]);
+
+  await desk.getByRole("button", { name: "Apply Economy" }).click();
+  await expect(desk.getByLabel("Chat for this game")).not.toBeChecked();
+  await expect
+    .poll(() => ana.streams.open())
+    .toEqual(["gameGeneral.gameState"]);
+  await desk.getByLabel("Chat for this game").check();
+  await expect(desk.getByRole("tab", { name: "Everyone" })).toBeVisible();
+  await expect(ana.page.getByRole("region", { name: "Chat" })).toHaveCount(0);
+  await desk.getByText("Estimate usage", { exact: true }).click();
+  const estimate = desk.getByText(/SQL statements per game/);
+  await expect(estimate).toBeVisible();
+  const allReaders = await estimate.innerText();
+  await desk.getByLabel(/Players reading chat/).fill("51");
+  await expect(desk.getByText(/Use whole numbers in range/)).toBeVisible();
+  await desk.getByLabel(/Players reading chat/).fill("10");
+  await expect(estimate).not.toHaveText(allReaders);
+  await openChat(ana.page);
+  await expect(ana.page.getByRole("tab", { name: "Everyone" })).toBeVisible();
+  await expect(ana.page.getByRole("tab", { name: "Team: Team 1" })).toHaveCount(
+    0,
+  );
+  await desk.getByLabel("Team chat for players").check();
+  await expect(
+    ana.page.getByRole("tab", { name: "Team: Team 1" }),
+  ).toBeVisible();
+  await ana.page.getByRole("tab", { name: "Buzzer" }).click();
+  await expect
+    .poll(() => ana.streams.open())
+    .toEqual(["gameGeneral.gameState"]);
+  await desk.getByLabel("Open chat on demand on wide screens").uncheck();
+  await expect(ana.page.getByRole("region", { name: "Chat" })).toBeVisible();
   await expect
     .poll(() => ana.streams.open())
     .toEqual(["chat.live", "gameGeneral.gameState"]);

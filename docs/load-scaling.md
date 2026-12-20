@@ -5,11 +5,38 @@ How Buzz Board behaves as one game grows from 10 to 100 to 1,000 players, measur
 - **Server:** one production build (`next start`) on Node, with PostgreSQL and Redis in Docker.
 - **Load generator:** the [load runner](./operations.md#load-runner), a single Bun process on the same machine.
 
-Every number below shares those 4 vCPUs between the server, the database and the generator, so read them for their shape, not as a promise for other hardware. Everything except [Prisma 7](#prisma-7) was measured with Prisma 6. Raw reports are written to `load-results/` (git-ignored). Compare any of them with:
+These runs share the machine between the server, the database and the generator, so read them for their shape, not as a promise for other hardware. The October measurements used Prisma 6; see [Prisma 7](#prisma-7) and the [live usage comparison](#live-usage-comparison) for later runs. Raw reports are written to `load-results/` (git-ignored). Compare any of them with:
 
 ```bash
 bun scripts/load/compare.ts load-results/<dir>/*.json
 ```
+
+## Live usage comparison
+
+On 20 December 2026 the [live usage specification](./live-usage-spec.md) tested `scale-100`, seed 1, `--hold-scale 0.34`: 60 s ramp, 61 s hold and 30 s drain. One local production server, six teams, three staff desks, one display, 100 bots, peak 207 streams. Bots still watched **both** channels to isolate server changes from the browser's active-channel optimization. This is not the three-minute study below.
+
+The first comparison was heavily contended. The original server saw 97% machine CPU busy, 151 ms peak generator lag, one unexpected refused send, 79,660 top-level statements and hold p95 buzz / delivery of 5,299 / 6,381 ms. Joined and grouped reads improved that to 21,614 statements and 1,298 / 1,381 ms at 86% busy, but missed the 1,200 ms buzz goal. The losing-buzz path still issued 1,646 individual player/team reads. Switching its filtered player lookup to a unique ID let Prisma batch simultaneous requests without weakening the locked winner check.
+
+We tested that final build, rebuilt the original revision from a clean source archive and immediately repeated the final build. The table shows those three lower-contention runs, with the baseline first. Latencies are **hold p50 / p95 / p99 in ms**; SQL and HTTP counts cover the whole run.
+
+| Metric | Original | Final A | Final B |
+| --- | ---: | ---: | ---: |
+| Buzz acknowledgement | 397 / 1,506 / 1,635 | 158 / 333 / 384 | 164 / 236 / 267 |
+| Chat send acknowledgement | 71 / 623 / 998 | 15 / 187 / 243 | 14 / 176 / 225 |
+| Chat visible delivery | 571 / 1,176 / 1,651 | 249 / 439 / 558 | 234 / 395 / 483 |
+| Independent probe | 71 / 364 / 550 | 4 / 34 / 77 | 4 / 44 / 68 |
+| Observed / expected hold deliveries | 7,412 / 7,415 | 7,494 / 7,507 | 5,566 / 5,570 |
+| Accepted sends / channel fetches | 354 / 10,004 | 356 / 10,590 | 352 / 8,778 |
+| Top-level / all SQL | 113,726 / 115,035 | 21,523 / 22,836 | 19,427 / 20,732 |
+| HTTP requests / SQL per request | 12,527 / 9.08 | 13,169 / 1.63 | 11,361 / 1.71 |
+| Whole-run SQL per accepted send, including gameplay | 321.3 | 60.5 | 55.2 |
+| Machine busy / run queue / peak generator lag (ms) | 41% / 3.62 / 38 | 29% / 2.62 / 25 | 27% / 2.54 / 31 |
+| Server / PostgreSQL CPU ms per request | 5.770 / 0.911 | 3.263 / 0.355 | 3.327 / 0.341 |
+| Received bytes per stream event | 1,713 | 1,926 | 2,047 |
+
+All three had zero unexpected errors, 16 wins matching 16 claims, 100 denied privacy probes and all seven data invariants passing. Every accepted message was stored. The runner observed over 99.8% of expected hold deliveries in each run, **not** 100%. It samples recipients when sending and records an accepted send only after acknowledgement; membership changes, moderation and timing can affect observation. The reports do not establish the cause of each gap.
+
+Final SQL fell 81.1–82.9% relative to the quieter baseline. Bytes per event rose, and timing, recipients and host pressure varied despite an identical seed. Don't attribute the entire latency gain to code. For equal-work SQL and Redis results use the [fixed games](./live-usage-spec.md#fixed-games). Neither these tests nor the [offline calculator](./operations.md#plan-games-per-month) establish hosted costs or support for 1,000 simultaneous players.
 
 ## Player score widget
 

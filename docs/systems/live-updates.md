@@ -19,7 +19,7 @@ The design rests on three rules:
 2. **Read once, share.** Each process keeps one loader per game and feed. However many streams are open, a change costs one read, and every stream is handed the same snapshot object.
 3. **Send each viewer only what changed.** The player list (the largest part) is sent in full once per stream, then as small deltas. Chat goes further: the stream carries only revision numbers and the browser fetches new messages itself.
 
-There is **no polling** in the app: no `refetchInterval` exists, and the only timer is the chat feed's server-side 5-second re-check. There is no separate "presence" feature (who is online, last seen); "roster" means the player list in the game state. A page opens one member stream (the game state) and, while chat is visible, one chat stream.
+The live feeds are not browser polls. Chat and active audience projection each have a five-second server-side recovery check. There is no separate "presence" feature (who is online, last seen); "roster" means the player list in the game state. A page opens one member stream (the game state) and, while chat is visible, one chat stream.
 
 ## Architecture
 
@@ -82,7 +82,7 @@ Emits are made **by the routers after the transaction has committed**, not by th
 | [public.ts](../../src/server/api/routers/public.ts) | Join, recovery redemption (a recovered player's old device is then cut off by the next update) |
 | [user.ts](../../src/server/api/routers/user.ts) | Game delete (ends every stream), invitation accepted |
 | [rankedAnswers.ts](../../src/server/api/routers/rankedAnswers.ts), [categoryGrid.ts](../../src/server/api/routers/categoryGrid.ts), [sequentialQuiz.ts](../../src/server/api/routers/sequentialQuiz.ts) | Mode actions |
-| [chat.ts](../../src/server/api/routers/chat.ts) | Chat topic after a new message or moderation (`announce`); game topic when chat is switched on or off |
+| [chat.ts](../../src/server/api/routers/chat.ts) | Chat topic after a new message or moderation (`announce`); game topic when chat or usage settings change, including Economy |
 
 `notify` never throws. A failed publish is logged and never reported as a failed save. The callers' `try`/`isErr` handling is therefore defensive only: `emitUpdatedGameState` always returns ok. The router awaits `notify`, so a response waits for the Redis publish; the publisher fails fast during an outage, and the first publish after a process starts waits at most 1 second for the initial connection.
 
@@ -159,11 +159,11 @@ There is **no per-role projection of the game state**. Each stream's snapshot co
 | --- | --- | --- | --- | --- |
 | Member state | `getPrivateGameState` | Every player and staff member of the game, the same snapshot | Game settings, join code, status, `chatEnabled`, `captainsOnly`, teams with scores, captain and buzzer state, every non-removed player (name, number, team, rename flags, `nameVersion`, avatar URL), buzz winner and queue, the mode's public view | Chat text, tokens, account names, hidden mode content (`publicGameModeView` strips it; a quiz only says which teams answered) |
 | Audience state | `getPublicGameState` | Anyone with the game ID | Game name, status, join code only while joining is open and the game isn't finished, teams with player counts and scores, queue without player IDs, the mode's public view, and [opt-in projected Everyone messages](./chat.md#audience-projection) (body and a sender label such as `Player 3 · Team 2`) | Actor keys or IDs, a sender's name unless the host chose names, private channels or chat metadata |
-| Chat pulse | `loadChatSummary`, then `projectChatPulse` per viewer | Player or staff | Per viewer: readable channel keys and revisions, `enabled`, `readOnly`, `muted`, `rosterRevision` | Message text |
+| Chat pulse | `loadChatSummary`, then `projectChatPulse` per viewer | Player or staff | Readable keys, revisions, posting rules, projection, layout, `teamChat`, `enabled`, `readOnly`, `muted`, `rosterRevision` and a staff-only mute list revision | Message text |
 
 Per stream, on top of the shared snapshot ([gameGeneral.ts](../../src/server/api/routers/gameGeneral.ts)):
 
-- `streamAccess` re-checks access **before every update**, one indexed query per stream per update: a player must still exist, not be removed, and hold the current credential (its `tokenHash` is compared, else "recovered on another device"); staff must still hold a role ("Your role in this game was removed."). If the game is gone, the error is the deleted-game `NOT_FOUND` instead of `FORBIDDEN`. Open streams therefore lose access on the next change, not only at connect.
+- `streamAccess` re-checks access **before every update**. Each stream has an indexed lookup, but Prisma can batch simultaneous player lookups into one SQL statement. A player must still exist, not be removed, and hold the current credential (its `tokenHash` is compared, else "recovered on another device"); staff must still hold a role ("Your role in this game was removed."). If the game is gone, the error is the deleted-game `NOT_FOUND` instead of `FORBIDDEN`. Open streams therefore lose access on the next change, not only at connect.
 - A snapshot that does not list the joining player yet is skipped: shared reads can start slightly before the join committed.
 - The roster update is built for this stream ([next section](#roster-tracking-and-presence)).
 
@@ -305,6 +305,8 @@ Remaining scale factors visible in the code:
 | Audience stream | No per-update access check; it never carries private data |
 
 ## Changing this subsystem
+
+- Use joined reads for the snapshot, not one query per related table. Keep projection's separate allowlist read, timed revalidation and per-update access checks. [Queued reads](../../src/server/db/groupReads.ts) group player request game rows and identical chat windows, not the notification path itself. Verify [latency and SQL together](../live-usage-spec.md).
 
 - **New mutation:** emit after the transaction commits (`emitUpdatedGameState`, or `emitChatChanged` for chat only), in the router. A change that nobody emits is invisible until the next one.
 - **New state in `PrivateGameState` or `PublicGameState`:** keep it identical for every viewer of that feed. For anything viewer-specific or large, use the chat pattern (a small pulse plus an access-checked fetch). Never put private data in a snapshot that goes to everyone in the game; the member snapshot reaches every player.

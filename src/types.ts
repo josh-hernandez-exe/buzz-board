@@ -10,6 +10,8 @@ import type { PublicGameModeView } from "@/utils/modes";
 
 export type GameSettings = {
   freezeTeams?: boolean;
+  chatOnDemand?: boolean;
+  teamChatOff?: boolean;
   /**
    * The host's own "Points per tap" choices (src/utils/scoreSteps.ts).
    * Never sent to players: it can repeat hidden row values.

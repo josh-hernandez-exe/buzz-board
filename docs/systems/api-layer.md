@@ -172,6 +172,7 @@ Helpers at the top of [gameAdmin.ts](../../src/server/api/routers/gameAdmin.ts):
 | `live` (subscription) | `chatProcedure` | `liveFeeds.chat` with `projectChatPulse`; re-checks membership and drops identical pulses |
 | `send` | `chatProcedure` | `sendMessage` (`requestId` required, chat rate limit); `emitChatChanged` unless replayed |
 | `setEnabled` | `runGame` | `setChatEnabled` |
+| `setUsage` | `runGame` | `setChatUsage`: `economy`, or `teamChat` / `onDemand` with `enabled`. A change notifies the game topic after commit. |
 | `setProjection` | `runGame` | `setChatProjection` sets a fresh Everyone cutoff; the anonymous public game-state loader projects each message's body and sender label only |
 | `setProjectionNames` | `runGame` | `setChatProjectionNames` sets (on) or clears (off) the names cutoff; announces with `emitProjectionChanged` and `emitChatChanged` |
 | `moderation.recent`, `mutes` | `moderateChat` | `mergedRecent`, `listMutes` |
@@ -268,6 +269,7 @@ When Redis is down the two kinds of limit behave differently, on purpose:
 
 - `takeRateLimit` **fails open**: joins, recovery links and quiz answers are allowed. A limit must never stop a game.
 - `takeChatAllowance` **fails closed**: the send is refused with `chatUnavailable` (`SERVICE_UNAVAILABLE`), because without counters nothing bounds a flood of messages.
+- A single Redis `EVAL` counts all three chat windows with atomic first expiry. It returns zero, a positive retry time or -1 for game pressure. Check scripting support and the [Redis constraints](./chat.md#limits) before switching providers. Ordinary join limits do not use the script.
 
 Signed-in procedures are keyed by account rather than address, so an office sharing one address can accept many invitations while one account cannot guess at them. The over-limit response is `TOO_MANY_REQUESTS` "Too many attempts from this network. Wait N seconds and try again." (an account-keyed limit says "from this account"). Because `unknownCode` is only taken after a miss, a network that has guessed too many codes still joins a real game within the `join` budget.
 

@@ -23,6 +23,12 @@ stateDiagram-v2
 
 The rules for each transition, and what else changes with it, are in [game lifecycle](../systems/game-lifecycle.md). The status values are in [the database reference](../database.md#enums).
 
+## Chat and Economy
+
+Owners and co-hosts can compare **Estimate usage** on the Chat tab before play. It is a local calculation, not a reading of anyone's account. **Apply Economy** turns off chat, projection, named senders and player team channels in one save, and sets wide screens to open chat on demand. No feature switches itself off during a game.
+
+Turning **Chat for this game** back on after Economy allows Everyone only. Players choose Chat to open it. Switching tabs closes that stream. Staff can still moderate team history; re-enabling **Team chat for players** restores a player's current team channel with its retained history. More Everyone messages can cost more than the same number sent to small teams. See [Chat Help](../../src/help/articles/chat.md).
+
 ## One question with the buzzer
 
 This is the default way to play, with no game mode. It is the same in first-buzz and queue mode until the host marks the answer.

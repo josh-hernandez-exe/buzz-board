@@ -5,6 +5,8 @@
 import { Prisma } from "@/generated/prisma/client";
 import { mergeChannelView, sinceFor } from "@/utils/chatChannelMerge";
 import { randomUUID } from "node:crypto";
+import { createClient } from "redis";
+import { takeChatAllowance } from "@/server/utils/rateLimit";
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -54,6 +56,58 @@ async function addHelper(gameId: string, role: "admin" | "moderator") {
 }
 
 describe("chat basics", () => {
+  it("applies Economy atomically, keeps history and enforces the team override", async () => {
+    const { admin, guests, say, gameTeams, game } = await chatGame();
+    const guest = guests[0]!;
+    const channelKey = team(gameTeams[0]!.id);
+    const requestId = rid();
+    await say(guest, "private", channelKey, requestId);
+    await admin.chat.setProjection({ enabled: true });
+    await admin.chat.setProjectionNames({ enabled: true });
+    await db.game.update({
+      where: { id: game.id },
+      data: { settings: { freezeTeams: true, scoreSteps: [10, 20] } },
+    });
+    const moderator = await addHelper(game.id, "moderator");
+    const cohost = await addHelper(game.id, "admin");
+    const preset = { mode: "economy" } as const;
+    await expect(moderator.desk.chat.setUsage(preset)).rejects.toThrow();
+    await expect(guest.player.chat.setUsage(preset)).rejects.toThrow();
+    await cohost.desk.chat.setUsage(preset);
+    expect(await admin.chat.setUsage(preset)).toEqual({ changed: false });
+    expect(await admin.chat.status({})).toMatchObject({
+      enabled: false,
+      projectionEnabled: false,
+      projectionNames: false,
+      onDemand: true,
+      teamChat: false,
+    });
+    expect(
+      (await db.game.findUniqueOrThrow({ where: { id: game.id } })).settings,
+    ).toMatchObject({ freezeTeams: true, scoreSteps: [10, 20] });
+    await admin.chat.setEnabled({ enabled: true });
+    expect(
+      (await guest.player.chat.status({})).channels.map((c) => c.key),
+    ).toEqual([GAME]);
+    await expect(guest.player.chat.channel({ channelKey })).rejects.toThrow();
+    await expect(say(guest, "blocked", channelKey)).rejects.toThrow();
+    await expect(
+      say(guest, "private", channelKey, requestId),
+    ).rejects.toThrow();
+    expect(
+      (await moderator.desk.chat.channel({ channelKey })).messages[0]?.body,
+    ).toBe("private");
+    await say(guest, "public");
+    await admin.chat.setUsage({ mode: "teamChat", enabled: true });
+    expect(
+      (await guest.player.chat.channel({ channelKey })).messages[0]?.body,
+    ).toBe("private");
+    expect(await admin.chat.status({})).toMatchObject({
+      onDemand: true,
+      teamChat: true,
+    });
+  });
+
   it("is off by default and on only when a host enables it", async () => {
     const { game, admin } = await createGame();
     const guest = await joinAsGuest(game.code);
@@ -154,6 +208,23 @@ describe("chat basics", () => {
 });
 
 describe("incremental refetch", () => {
+  it("projects concurrent readers separately, including ownership, staff fields and cursors", async () => {
+    const { guests, say, admin } = await chatGame();
+    await say(guests[0]!, "first");
+    await say(guests[1]!, "second");
+    const [own, other, staff, shorter] = await Promise.all([
+      guests[0]!.player.chat.channel({ channelKey: GAME }),
+      guests[1]!.player.chat.channel({ channelKey: GAME }),
+      admin.chat.channel({ channelKey: GAME }),
+      admin.chat.channel({ channelKey: GAME, limit: 1 }),
+    ]);
+    expect(own.messages[0]?.isOwn).toBe(true);
+    expect(other.messages[0]?.isOwn).toBe(false);
+    expect(other.messages[0]).not.toHaveProperty("actorKey");
+    expect(staff.messages[0]).toHaveProperty("actorKey");
+    expect(shorter.messages.map((m) => m.body)).toEqual(["second"]);
+  });
+
   it("returns only new messages when nothing else changed, and a full view otherwise", async () => {
     const { guests, say, admin } = await chatGame();
     const [p1, p2] = guests;
@@ -762,6 +833,42 @@ describe("recent window", () => {
 });
 
 describe("rate limits", () => {
+  it("keeps fixed windows, checks the game first and repairs a lost expiry", async () => {
+    const gameId = rid();
+    const actorKey = "player:test";
+    const key = `buzz-board:chat:${gameId}:burst:${actorKey}`;
+    const limits = {
+      burstSeconds: 10,
+      burstMessages: 1,
+      perMinute: 2,
+      gamePerSecond: 50,
+    };
+    const take = () => takeChatAllowance({ gameId, actorKey, limits });
+    const redis = createClient({ url: process.env.KV_URL });
+    await redis.connect();
+    try {
+      expect(await take()).toEqual({ allowed: true });
+      expect(await redis.ttl(key)).toBeGreaterThan(0);
+      await redis.expire(key, 3);
+      const blocked = await take();
+      expect(blocked).toMatchObject({ reason: "tooFast" });
+      expect(await redis.ttl(key)).toBeLessThanOrEqual(3);
+      await redis.persist(key);
+      expect(await take()).toMatchObject({
+        reason: "tooFast",
+        retryAfterSeconds: 10,
+      });
+      expect(await redis.ttl(key)).toBeGreaterThan(0);
+      limits.gamePerSecond = 0;
+      expect(await take()).toEqual({ allowed: false, reason: "gameBusy" });
+      limits.gamePerSecond = 50;
+      await redis.del(key);
+      expect(await take()).toMatchObject({ reason: "tooFast" });
+    } finally {
+      await redis.quit();
+    }
+  });
+
   it("slows down a flood from one person but not their buzzer", async () => {
     const { guests, say, admin } = await chatGame();
     const results = await Promise.allSettled(

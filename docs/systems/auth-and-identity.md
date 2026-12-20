@@ -144,6 +144,8 @@ flowchart TD
 - One person can be both staff and player (an account that joined its own game). Chat then picks the player unless the call sends `as: "staff"`, and picks staff only when the call does not send `as: "player"`.
 - The audience is not a role in code. It is a caller with no game session, or one who only calls public procedures. The public scoreboard ([scoreboard/public](../../src/app/game/[gameId]/scoreboard/public/page.tsx)) needs only the game id.
 - Audience access does not grant chat membership. Only an owner or co-host (`runGame`) may opt in to anonymous, read-only projection of **new Everyone messages** via `chat.setProjection`, labelled `Player N` (plus team) by default or by display name after `chat.setProjectionNames`; private channel queries, writes and moderation still require a game identity. See [the projection allowlist](./chat.md#audience-projection).
+- `chat.setUsage` also requires `runGame`. Player identity gives access to a team channel only with current membership and player team chat enabled. A staff identity still sees all channels.
+- [gameAuth](../../src/server/auth/game.ts) groups player-token requests by game ID for 4 ms **before** reading the game. It never shares a credential, permission result or session between requests. Each caller still validates its own credential, expiry, removal and staff membership. Never reuse a started query for a later arrival.
 
 ### What each procedure type accepts
 

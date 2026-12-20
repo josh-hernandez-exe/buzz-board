@@ -338,6 +338,7 @@ sequenceDiagram
 - **Auth:** `chatProcedure` accepts either identity and resolves it fresh. A host who is also a player picks which voice with `as`, so they never post as the wrong one.
 - **Team channels** require a team in a game with team player grouping. The channel row is created on first use.
 - **Moderation** (`chat.moderation.*`) needs the `moderateChat` capability: owner, co-host and moderator.
+- **Usage controls** (`chat.setUsage`) need `runGame`. Turning off player team chat removes team keys from player status and pulses and denies channel queries, sends and replays. Organizers retain moderation access. The estimate is computed in the browser; no billing information or other games' usage crosses this boundary.
 - **Audience projection** (`chat.setProjection`, and `chat.setProjectionNames` for how senders are labelled) needs `runGame`: owner and co-host, not moderators or players. When names are on, a player's Everyone send must confirm the composer showed the names notice (`projectionNamesNoticeShown`), or it is refused unsaved.
 - **Data:** [`ChatChannel`](./database.md#chatchannel), [`ChatMessage`](./database.md#chatmessage), [`ChatMute`](./database.md#chatmute). See [chat](./systems/chat.md).
 
@@ -395,7 +396,7 @@ The fixed table is in [capabilities.ts](../src/utils/capabilities.ts). It is the
 
 | Capability | Owner | Co-host | Moderator |
 | --- | :-: | :-: | :-: |
-| `runGame`: buzzer, scores, teams, settings, status, modes, chat, its separate audience projection switch and the projected sender label | ✅ | ✅ | |
+| `runGame`: buzzer, scores, teams, settings, status, modes, chat, Economy, player team chat, on-demand layout, projection and the projected sender label | ✅ | ✅ | |
 | `moveRoster`: move players between teams, set captains | ✅ | ✅ | ✅ |
 | `moderateNames`: rename players and teams, lock renaming | ✅ | ✅ | ✅ |
 | `moderateChat`: remove, mute, pin, clear, set chat policy | ✅ | ✅ | ✅ |

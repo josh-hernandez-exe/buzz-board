@@ -5,9 +5,10 @@ import { getQueryKey } from "@trpc/react-query";
 import { useRef } from "react";
 
 import { api, type RouterOutputs } from "@/trpc/react";
+import type { ChatPulse } from "@/server/chat/chatLive";
 import { mergeChannelView, sinceFor } from "@/utils/chatChannelMerge";
 import { CHAT_LIMITS } from "@/utils/chatLimits";
-import { chatPulseChanges, type ChatPulseLike } from "@/utils/chatPulse";
+import { chatPulseChanges } from "@/utils/chatPulse";
 
 type ChannelView = RouterOutputs["chat"]["channel"];
 type ChannelInput = {
@@ -28,7 +29,7 @@ type ChannelInput = {
 export function useChatLive(as: "player" | "staff", enabled = true) {
   const utils = api.useUtils();
   const queryClient = useQueryClient();
-  const previous = useRef<ChatPulseLike | undefined>(undefined);
+  const previous = useRef<ChatPulse | undefined>(undefined);
   const inFlight = useRef(new Set<string>());
   const dirty = useRef(new Set<string>());
 
@@ -48,10 +49,17 @@ export function useChatLive(as: "player" | "staff", enabled = true) {
     try {
       do {
         dirty.current.delete(channelKey);
-        const cached = queryClient.getQueriesData<ChannelView>({
+        const cached = queryClient.getQueryCache().findAll({
           queryKey: getQueryKey(api.chat.channel, { as, channelKey }, "query"),
+          type: "active",
         });
-        for (const [key, held] of cached) {
+        for (const query of cached) {
+          const key = query.queryKey;
+          // Invalidating an initial fetch can reuse its pre-pulse response.
+          // Let any full read finish first, then catch up from that revision.
+          if (query.state.fetchStatus === "fetching") await query.promise;
+          if (!query.isActive()) continue;
+          const held = queryClient.getQueryData<ChannelView>(key);
           const input = (key[1] as { input?: ChannelInput } | undefined)?.input;
           if (!input || !held) {
             void queryClient.invalidateQueries({ queryKey: key });
@@ -61,7 +69,16 @@ export function useChatLive(as: "player" | "staff", enabled = true) {
             ...input,
             since: sinceFor(held),
           });
-          queryClient.setQueryData<ChannelView>(key, (current) =>
+          // A full refresh or loss of access can overtake this request.
+          // Never recreate a dropped view with a late response.
+          const current = queryClient.getQueryData<ChannelView>(key);
+          if (current !== held) {
+            if (current && current.revision < fetched.revision)
+              dirty.current.add(channelKey);
+            continue;
+          }
+          queryClient.setQueryData<ChannelView>(
+            key,
             mergeChannelView(
               current,
               fetched,
@@ -84,10 +101,17 @@ export function useChatLive(as: "player" | "staff", enabled = true) {
     {
       enabled,
       onData(pulse) {
-        const changes = chatPulseChanges(previous.current, pulse);
+        const last = previous.current;
+        const changes = chatPulseChanges(last, pulse);
         previous.current = pulse;
         for (const channelKey of changes.drop) {
-          void utils.chat.channel.reset({ as, channelKey });
+          queryClient.removeQueries({
+            queryKey: getQueryKey(
+              api.chat.channel,
+              { as, channelKey },
+              "query",
+            ),
+          });
         }
         for (const channelKey of changes.refetch) {
           // Names or roles changed: headers of held messages may be out of
@@ -98,10 +122,23 @@ export function useChatLive(as: "player" | "staff", enabled = true) {
             void extend(channelKey);
           }
         }
-        // Every pulse means something this viewer can see changed (channels,
-        // mute, read-only), so their status and staff lists are refreshed.
-        void utils.chat.status.invalidate({ as });
-        if (as === "staff") void utils.chat.moderation.invalidate();
+        // Posting rules come from the pulse. Only a roster or membership
+        // change needs fresh labels; a message never changes the mute list.
+        if (
+          changes.rosterChanged ||
+          changes.drop.length ||
+          last?.channels.length !== pulse.channels.length
+        )
+          void utils.chat.status.invalidate({ as });
+        if (as === "staff") {
+          if (changes.refetch.length || changes.drop.length)
+            void utils.chat.moderation.recent.invalidate();
+          if (
+            changes.rosterChanged ||
+            last?.muteRevision !== pulse.muteRevision
+          )
+            void utils.chat.moderation.mutes.invalidate();
+        }
       },
     },
   );

@@ -81,9 +81,11 @@ The unique `(gameId, window)` index is the backstop: even if the guarded update 
 
 The **durable record** is the `BuzzClaim` row. `GameTeam.buzzerState` is the working copy the UI reads. `getBuzzWinner` reads the claim for the current window, and falls back to a `selected` team with no claim (state left by code from before claims existed) reported with no player.
 
+Live snapshots pass the already-read game mode and window to `getBuzzQueue` (no query in first-buzz mode). The member snapshot uses the first answering or correct entry of that ordered queue, or `firstBuzzWinner` for a first-buzz window. This avoids rereading the window and keeps the winner and displayed queue together. Transactional judging still checks eligibility on its own client.
+
 ### What is not atomic, and why that is safe
 
-- `settledOutcome` reads **without** a transaction or the lock (committed state only). It answers: a retried claim (same `requestId`), a team already `rejected`, a team already `selected`, a finished game, a closed buzzer. These are the answers a locked request would give at that moment, and they can only turn a would-be loser into an immediate refusal. They never create a winner.
+- `settledOutcome` reads **without** a transaction or the lock (committed state only). A unique player lookup with game and removal filters lets Prisma batch simultaneous requests without caching results. It answers: a retried claim (same `requestId`), a team already `rejected`, a team already `selected`, a finished game, a closed buzzer. These are the answers a locked request would give at that moment, and they can only turn a would-be loser into an immediate refusal. They never create a winner.
 - The captain pre-check runs before the transaction so a teammate's buzz does not close the window. It is repeated under the lock, because the captain or the rule may have changed.
 
 ### Redis and the per-process claim coalescing

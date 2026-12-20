@@ -117,11 +117,30 @@ export type ChatAllowance =
   | { allowed: false; reason: "gameBusy" }
   | { allowed: false; reason: "unavailable" };
 
-async function count(connection: RedisClient, key: string, seconds: number) {
-  const value = await connection.incr(key);
-  if (value === 1) await connection.expire(key, seconds);
-  return value;
-}
+// Preserve the existing window keys across deploys. Increment and first expiry
+// are atomic, including for simultaneous sends on different app instances.
+const CHAT_WINDOW = `
+  local function count(key, seconds)
+    local n = redis.call('INCR', key)
+    if n == 1 then redis.call('EXPIRE', key, seconds) end
+    return n
+  end
+  local burst = count(KEYS[1], ARGV[1])
+  local minute = count(KEYS[2], 60)
+  local game = count(KEYS[3], 2)
+  if game > tonumber(ARGV[4]) then return -1 end
+  local function retry(key, seconds)
+    local ttl = redis.call('TTL', key)
+    if ttl < 0 then
+      redis.call('EXPIRE', key, seconds)
+      return tonumber(seconds)
+    end
+    return math.max(1, ttl)
+  end
+  if burst > tonumber(ARGV[2]) then return retry(KEYS[1], ARGV[1]) end
+  if minute > tonumber(ARGV[3]) then return retry(KEYS[2], 60) end
+  return 0
+`;
 
 /**
  * Counts one chat message against the sender's burst and per-minute limits
@@ -148,26 +167,28 @@ export async function takeChatAllowance({
     if (!connection.isReady) return { allowed: false, reason: "unavailable" };
     const prefix = `buzz-board:chat:${gameId}`;
     const second = Math.floor(Date.now() / 1000);
-    const [burst, minute, game] = await Promise.all([
-      count(connection, `${prefix}:burst:${actorKey}`, limits.burstSeconds),
-      count(connection, `${prefix}:minute:${actorKey}`, 60),
-      count(connection, `${prefix}:game:${second}`, 2),
-    ]);
-    if (game > limits.gamePerSecond)
-      return { allowed: false, reason: "gameBusy" };
-    if (burst > limits.burstMessages || minute > limits.perMinute) {
-      const ttl = await connection.ttl(
-        burst > limits.burstMessages
-          ? `${prefix}:burst:${actorKey}`
-          : `${prefix}:minute:${actorKey}`,
-      );
-      return {
-        allowed: false,
-        reason: "tooFast",
-        retryAfterSeconds: Math.max(1, ttl),
-      };
-    }
-    return { allowed: true };
+    const result = await connection.eval(CHAT_WINDOW, {
+      keys: [
+        `${prefix}:burst:${actorKey}`,
+        `${prefix}:minute:${actorKey}`,
+        `${prefix}:game:${second}`,
+      ],
+      arguments: [
+        limits.burstSeconds,
+        limits.burstMessages,
+        limits.perMinute,
+        limits.gamePerSecond,
+      ].map(String),
+    });
+    if (result === 0) return { allowed: true };
+    if (result === -1) return { allowed: false, reason: "gameBusy" };
+    if (
+      typeof result !== "number" ||
+      !Number.isSafeInteger(result) ||
+      result < 1
+    )
+      throw new Error("Unexpected Redis chat limit response");
+    return { allowed: false, reason: "tooFast", retryAfterSeconds: result };
   } catch (error) {
     logger.warn("Chat rate limit unavailable; refusing send", String(error));
     return { allowed: false, reason: "unavailable" };

@@ -113,7 +113,7 @@ Services unwrap the double result with a local `flatten()` (`Result<Result<T, E>
 Chat has a second lock so message traffic does not queue behind game writes. `lockChatGate(tx, gameId, "shared" | "exclusive")` takes a transaction-scoped PostgreSQL advisory lock keyed on `hashtextextended('chat:<gameId>', 0)`:
 
 - A send takes it **shared**. Sends do not block each other, and do not touch the game row, so buzzes and scores never wait for chat. Because `sendMessage` does not use `withGameLock`, it runs in a plain `db.$transaction` and maps `isBusyError` to `chatBusy`.
-- Anything that decides whether a send is allowed takes it **exclusive**, inside `withGameLock`: `muteActor`, `setChannelPolicy`, `setChatEnabled` and `finishGame` (chat closes for players at the same moment). No send can interleave with them.
+- Anything that decides whether a send is allowed takes it **exclusive**, inside `withGameLock`: `muteActor`, `setChannelPolicy`, `setChatEnabled`, `setChatUsage`, projection changes and `finishGame` (chat closes for players at the same moment). No send can interleave with them.
 
 ## Services that take the lock
 
@@ -128,7 +128,7 @@ Every function below runs its writes inside `withGameLock` for the game it chang
 | [sequentialQuizService](../../src/server/modes/sequentialQuizService.ts) | `submitTeamAnswer` |
 | [identityService](../../src/server/identity/identityService.ts) | `linkPlayerToAccount`, `createRecoveryLink`, `redeemRecovery` |
 | [buzzerService](../../src/server/buzzer/buzzerService.ts) | `hostAction` (open, pause, reset, set mode, judge), `moveInHistory` (undo, redo), `claimFirstBuzz` (`lockFirst: false`), `queueBuzzIn`. `releaseTeamsFromQueue(tx)` runs in the caller's transaction |
-| [chatService](../../src/server/chat/chatService.ts) | `removeMessage`, `muteActor`, `unmuteActor`, `setChannelPolicy`, `pinMessage`, `clearHistory`, `setChatEnabled` (mute, policy and enable also take the exclusive chat gate) |
+| [chatService](../../src/server/chat/chatService.ts) | `removeMessage`, `muteActor`, `unmuteActor`, `setChannelPolicy`, `pinMessage`, `clearHistory`, `setChatEnabled`, `setChatUsage`, `setChatProjection`, `setChatProjectionNames` |
 | [gameService](../../src/server/games/gameService.ts) | `joinGame` (next player index and team balance), `finishGame`, `reopenGame`, `setJoiningOpen`, `setTeamAssignment`, `deleteGame` |
 | [staffService](../../src/server/staff/staffService.ts) | `acceptStaffInvite`, `setStaffRole`, `removeStaff` |
 | [gameAdmin router](../../src/server/api/routers/gameAdmin.ts) | `removeTeam` (inline `withGameLock` plus `releaseTeamsFromQueue`) |
@@ -318,6 +318,8 @@ sequenceDiagram
 - **A process crash between commit and emit** loses only the notification; the data is saved, and viewers catch up on their next change or reconnect.
 
 ## Changing this subsystem
+
+- [groupReads](../../src/server/db/groupReads.ts) shares queued, viewer-independent reads only until dispatch. Never group writes, locks or actor-specific results. With Prisma's `relationJoins` preview, nested relations may use joins by default, including inside transactions. Regenerate the client and run transaction and concurrency tests when changing the generator.
 
 - New write path on a game: run it in `withGameLock`, put the receipt check and version check before the writes, return domain errors before writing, and add a concurrent-retry test beside the existing ones in [tests/integration](../../tests/integration/).
 - New retryable operation: choose a receipt (`GameOperation` with a stable `action` and payload hash) or a feature-specific unique key; decide what a different actor or payload means (`requestIdReused`), and document it in the tables above.

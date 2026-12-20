@@ -45,6 +45,7 @@ flowchart LR
 | [operations.md](./operations.md) | Scheduled cleanup, the load runner and what to do when something is wrong. |
 | [testing.md](./testing.md) | Test folders, naming, commands and the safety check for test databases. |
 | [load-scaling.md](./load-scaling.md) | Measured behaviour at 10, 100 and 1,000 players. |
+| [live-usage-spec.md](./live-usage-spec.md) | SQL, Redis and latency acceptance criteria, design review, comparative measurements and rollback. |
 | [vercel-migration-plan.md](./vercel-migration-plan.md) | Plan for moving to and rolling back a Vercel deployment. A plan, not a completed rehearsal. |
 | [licensing.md](./licensing.md) | Licence options for the code and content. |
 | [archive/](./archive/README.md) | Historical reports and design decisions, not kept in step with the code. |

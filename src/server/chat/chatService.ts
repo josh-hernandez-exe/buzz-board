@@ -10,6 +10,7 @@ import {
 import { err, ok, type Result } from "neverthrow";
 
 import { db } from "@/server/db";
+import { groupReads } from "@/server/db/groupReads";
 import {
   lockChatGate,
   isBusyError,
@@ -19,11 +20,13 @@ import {
 } from "@/server/db/gameTransaction";
 import { staffRoleFor } from "@/server/staff/staffService";
 import { takeChatAllowance } from "@/server/utils/rateLimit";
+import type { GameSettings } from "@/types";
 import { ROLE_LABEL, type StaffRoleName } from "@/utils/capabilities";
 import {
   actorKey,
   canMute,
   channelKeysForActor,
+  chatUsage,
   CHAT_LIMITS,
   GAME_CHANNEL_KEY,
   hashBody,
@@ -94,27 +97,6 @@ function isUniqueViolation(error: unknown) {
   );
 }
 
-/** Keys of the channels an actor can read, for a game's player grouping. */
-export async function channelKeysFor(
-  gameId: string,
-  actor: ChatActor,
-): Promise<string[]> {
-  const game = await db.game.findUniqueOrThrow({
-    where: { id: gameId },
-    select: {
-      playerGrouping: true,
-      gameTeams: { select: { id: true }, orderBy: { index: "asc" } },
-    },
-  });
-  return channelKeysForActor(
-    {
-      isTeamGame: game.playerGrouping === PlayerGrouping.team,
-      teamIds: game.gameTeams.map((team) => team.id),
-    },
-    actor,
-  );
-}
-
 /**
  * Whether an actor may read a channel, from current membership: a player
  * moved to another team loses their old team's channel at once.
@@ -135,7 +117,14 @@ async function resolveChannel(
     where: { gameId_key: { gameId, key } },
   });
   if (existing) return existing;
+  return createChannel(client, gameId, key);
+}
 
+async function createChannel(
+  client: GameTx | typeof db,
+  gameId: string,
+  key: string,
+) {
   let gameTeamId: string | null = null;
   if (key !== GAME_CHANNEL_KEY) {
     const teamId = key.startsWith("team:") ? key.slice(5) : "";
@@ -159,6 +148,7 @@ async function resolveChannel(
     ON CONFLICT ("gameId", key) DO NOTHING`;
   return client.chatChannel.findUnique({
     where: { gameId_key: { gameId, key } },
+    include: { gameTeam: { select: { name: true } } },
   });
 }
 
@@ -176,39 +166,39 @@ async function activeMute(
   return mute;
 }
 
-/** Builds author labels for many messages with one query per kind. */
+/** Resolve only the authors in this window, without caching membership. */
 async function authorsFor(gameId: string, keys: string[]) {
+  const authors = new Map<string, ChatAuthor>();
+  if (!keys.length) return authors;
   const playerIds = keys
     .filter((k) => k.startsWith("player:"))
     .map((k) => k.slice(7));
   const staffIds = keys
     .filter((k) => k.startsWith("staff:"))
     .map((k) => k.slice(6));
-  const [players, game] = await Promise.all([
-    db.gameUser.findMany({
-      where: { id: { in: playerIds }, gameId },
-      select: {
-        id: true,
-        name: true,
-        removedAt: true,
-        gameTeam: { select: { name: true } },
-      },
-    }),
-    db.game.findUniqueOrThrow({
-      where: { id: gameId },
-      select: {
-        playerGrouping: true,
-        createdById: true,
-        gameAdmins: {
-          where: { userId: { in: staffIds } },
-          select: { userId: true, role: true },
+  const game = await db.game.findUniqueOrThrow({
+    relationLoadStrategy: "join",
+    where: { id: gameId },
+    select: {
+      gameUsers: {
+        where: { id: { in: playerIds } },
+        select: {
+          id: true,
+          name: true,
+          removedAt: true,
+          gameTeam: { select: { name: true } },
         },
       },
-    }),
-  ]);
+      playerGrouping: true,
+      createdById: true,
+      gameAdmins: {
+        where: { userId: { in: staffIds } },
+        select: { userId: true, role: true },
+      },
+    },
+  });
 
-  const authors = new Map<string, ChatAuthor>();
-  for (const player of players) {
+  for (const player of game.gameUsers) {
     authors.set(`player:${player.id}`, {
       kind: "player",
       // Removed players get a neutral label, never their old name.
@@ -344,9 +334,9 @@ export async function sendMessage({
     return ok({ message: message!, replayed: true, affectsProjection: false });
   };
 
+  if (!canRead(actor, channelKey)) return err({ kind: "channelNotFound" });
   const earlier = await replay();
   if (earlier) return earlier;
-  if (!canRead(actor, channelKey)) return err({ kind: "channelNotFound" });
 
   const allowance = await takeChatAllowance({
     gameId,
@@ -380,6 +370,7 @@ export async function sendMessage({
           where: { id: gameId },
           select: {
             status: true,
+            settings: true,
             chatEnabled: true,
             chatProjectionAfterSequence: true,
             chatProjectionNamesAfterSequence: true,
@@ -387,6 +378,12 @@ export async function sendMessage({
         });
         if (!game) return err({ kind: "gameNotFound", gameId });
         if (!game.chatEnabled) return err({ kind: "chatDisabled" });
+        if (
+          actor.kind === "player" &&
+          channelKey !== GAME_CHANNEL_KEY &&
+          !chatUsage(game.settings).teamChat
+        )
+          return err({ kind: "channelNotFound" });
         const affectsProjection =
           channelKey === GAME_CHANNEL_KEY &&
           game.chatProjectionAfterSequence !== null;
@@ -504,28 +501,12 @@ export type ChannelView = {
   messages: ChatMessageView[];
 };
 
-async function channelLabel(gameId: string, key: string) {
+function channelLabel(key: string, teamName?: string) {
   if (key === GAME_CHANNEL_KEY) return "Everyone";
-  const team = await db.gameTeam.findFirst({
-    where: { id: key.slice(5), gameId },
-    select: { name: true },
-  });
-  return team ? `Team: ${team.name}` : "Team";
+  return teamName === undefined ? "Team" : `Team: ${teamName}`;
 }
 
-/**
- * The newest messages in one channel the actor can read, from the bounded
- * recent window. `beforeSequence` pages back within that window only.
- */
-export async function recentMessages({
-  gameId,
-  actor,
-  channelKey,
-  beforeSequence,
-  since,
-  limit = CHAT_LIMITS.initialMessages,
-  now = new Date(),
-}: {
+type ChannelRequest = {
   gameId: string;
   actor: ChatActor;
   channelKey: string;
@@ -537,10 +518,69 @@ export async function recentMessages({
   since?: { revision: number; afterSequence: number };
   limit?: number;
   now?: Date;
-}): Promise<Result<ChannelView, ChatError>> {
+};
+
+const readWindow = groupReads<Awaited<ReturnType<typeof loadWindow>>>();
+
+export async function recentMessages(
+  input: ChannelRequest,
+): Promise<Result<ChannelView, ChatError>> {
+  const {
+    gameId,
+    actor,
+    channelKey,
+    beforeSequence,
+    since,
+    limit,
+    now = new Date(),
+  } = input;
   if (!canRead(actor, channelKey)) return err({ kind: "channelNotFound" });
-  const channel = await resolveChannel(db, gameId, channelKey);
-  if (!channel) return err({ kind: "channelNotFound" });
+  const key = JSON.stringify([
+    gameId,
+    channelKey,
+    beforeSequence,
+    since?.revision,
+    since?.afterSequence,
+    limit,
+  ]);
+  const window = await readWindow(key, () => loadWindow(input));
+  if (!window) return err({ kind: "channelNotFound" });
+  const { channel, rows, pinnedRow, authors, windowStartsAfter, appendOnly } =
+    window;
+  // Everything viewer-specific, including redaction and isOwn, stays outside the group.
+  const views = rows.map((row) => toView(row, channelKey, authors, actor, now));
+  const pinned = pinnedRow
+    ? toView(pinnedRow, channelKey, authors, actor, now)
+    : null;
+  return ok({
+    appendOnly,
+    key: channel.key,
+    label: channelLabel(channel.key, channel.gameTeam?.name),
+    staffOnly: channel.staffOnly,
+    slowModeSeconds: channel.slowModeSeconds,
+    revision: channel.revision,
+    pinned: pinned?.state === "visible" ? pinned : null,
+    windowStartsAfter,
+    hasOlder:
+      (views[0]?.sequence ?? channel.lastSequence + 1) - 1 > windowStartsAfter,
+    messages: views,
+  });
+}
+
+async function loadWindow({
+  gameId,
+  channelKey,
+  beforeSequence,
+  since,
+  limit = CHAT_LIMITS.initialMessages,
+}: Omit<ChannelRequest, "actor" | "now">) {
+  const existing = await db.chatChannel.findUnique({
+    relationLoadStrategy: "join",
+    where: { gameId_key: { gameId, key: channelKey } },
+    include: { gameTeam: { select: { name: true } } },
+  });
+  const channel = existing ?? (await createChannel(db, gameId, channelKey));
+  if (!channel) return null;
 
   const windowStartsAfter = Math.max(
     channel.clearedThroughSequence,
@@ -574,27 +614,10 @@ export async function recentMessages({
         })
       : null;
 
-  const views = await viewsOf(
-    gameId,
-    pinnedRow ? [...rows, pinnedRow] : rows,
-    actor,
-    now,
-    channelKey,
-  );
-  const pinned = pinnedRow ? views.pop()! : null;
-  return ok({
-    appendOnly,
-    key: channel.key,
-    label: await channelLabel(gameId, channel.key),
-    staffOnly: channel.staffOnly,
-    slowModeSeconds: channel.slowModeSeconds,
-    revision: channel.revision,
-    pinned: pinned?.state === "visible" ? pinned : null,
-    windowStartsAfter,
-    hasOlder:
-      (views[0]?.sequence ?? channel.lastSequence + 1) - 1 > windowStartsAfter,
-    messages: views,
-  });
+  const keys = new Set(rows.map((row) => row.actorKey));
+  if (pinnedRow) keys.add(pinnedRow.actorKey);
+  const authors = await authorsFor(gameId, [...keys]);
+  return { channel, rows, pinnedRow, authors, windowStartsAfter, appendOnly };
 }
 
 /**
@@ -614,7 +637,12 @@ export async function mergedRecent({
 }) {
   const channels = await db.chatChannel.findMany({
     where: { gameId },
-    select: { id: true, key: true, clearedThroughSequence: true },
+    select: {
+      id: true,
+      key: true,
+      clearedThroughSequence: true,
+      gameTeam: { select: { name: true } },
+    },
   });
   if (channels.length === 0) return [];
   const rows = await db.chatMessage.findMany({
@@ -630,10 +658,9 @@ export async function mergedRecent({
   });
   rows.reverse();
   const views = await viewsOf(gameId, rows, actor, now);
-  const labels = new Map<string, string>();
-  for (const key of new Set(views.map((v) => v.channelKey))) {
-    labels.set(key, await channelLabel(gameId, key));
-  }
+  const labels = new Map(
+    channels.map((c) => [c.key, channelLabel(c.key, c.gameTeam?.name)]),
+  );
   return views.map((view) => ({
     ...view,
     channelLabel: labels.get(view.channelKey) ?? view.channelKey,
@@ -650,46 +677,69 @@ export async function chatStatus({
   actor: ChatActor;
   now?: Date;
 }) {
-  const [game, mute, keys] = await Promise.all([
-    db.game.findUniqueOrThrow({
-      where: { id: gameId },
-      select: {
-        chatEnabled: true,
-        chatProjectionAfterSequence: true,
-        chatProjectionNamesAfterSequence: true,
-        status: true,
-      },
-    }),
-    activeMute(db, gameId, actorKey(actor), now),
-    channelKeysFor(gameId, actor),
-  ]);
-  const channels = await db.chatChannel.findMany({
-    where: { gameId, key: { in: keys } },
+  const game = await db.game.findUniqueOrThrow({
+    relationLoadStrategy: "join",
+    where: { id: gameId },
     select: {
-      key: true,
-      staffOnly: true,
-      slowModeSeconds: true,
-      revision: true,
+      settings: true,
+      playerGrouping: true,
+      gameTeams: {
+        select: { id: true, name: true },
+        orderBy: { index: "asc" },
+      },
+      chatMutes: {
+        where: {
+          actorKey: actorKey(actor),
+          OR: [{ until: null }, { until: { gt: now } }],
+        },
+        select: { until: true },
+      },
+      chatChannels: {
+        select: {
+          key: true,
+          staffOnly: true,
+          slowModeSeconds: true,
+          revision: true,
+        },
+      },
+      chatEnabled: true,
+      chatProjectionAfterSequence: true,
+      chatProjectionNamesAfterSequence: true,
+      status: true,
     },
   });
+  const usage = chatUsage(game.settings);
+  const isTeamGame = game.playerGrouping === PlayerGrouping.team;
+  const keys = channelKeysForActor(
+    {
+      isTeamGame,
+      teamIds: game.gameTeams.map((t) => t.id),
+      teamChat: usage.teamChat,
+    },
+    actor,
+  );
+  const teams = new Map(
+    game.gameTeams.map((t) => [teamChannelKey(t.id), t.name]),
+  );
+  const channels = new Map(game.chatChannels.map((c) => [c.key, c]));
   return {
+    ...usage,
+    isTeamGame,
     enabled: game.chatEnabled,
     projectionEnabled: game.chatProjectionAfterSequence !== null,
     projectionNames: game.chatProjectionNamesAfterSequence !== null,
     readOnly: game.status === GameStatus.finished && actor.kind === "player",
-    muted: mute ? { until: mute.until } : null,
-    channels: await Promise.all(
-      keys.map(async (key) => {
-        const channel = channels.find((c) => c.key === key);
-        return {
-          key,
-          label: await channelLabel(gameId, key),
-          staffOnly: channel?.staffOnly ?? false,
-          slowModeSeconds: channel?.slowModeSeconds ?? 0,
-          revision: channel?.revision ?? 0,
-        };
-      }),
-    ),
+    muted: game.chatMutes[0] ?? null,
+    channels: keys.map((key) => {
+      const channel = channels.get(key);
+      return {
+        key,
+        label: channelLabel(key, teams.get(key)),
+        staffOnly: channel?.staffOnly ?? false,
+        slowModeSeconds: channel?.slowModeSeconds ?? 0,
+        revision: channel?.revision ?? 0,
+      };
+    }),
   };
 }
 
@@ -1112,6 +1162,60 @@ export async function setChatProjectionNames(gameId: string, enabled: boolean) {
       },
     });
     return { changed: updated.count > 0 };
+  });
+}
+
+export async function setChatUsage(
+  gameId: string,
+  change:
+    { mode: "economy" } | { mode: "teamChat" | "onDemand"; enabled: boolean },
+) {
+  return withGameLock(gameId, async (tx) => {
+    await lockChatGate(tx, gameId, "exclusive");
+    const game = await tx.game.findUniqueOrThrow({
+      where: { id: gameId },
+      select: {
+        settings: true,
+        chatEnabled: true,
+        chatProjectionAfterSequence: true,
+        chatProjectionNamesAfterSequence: true,
+      },
+    });
+    const current = chatUsage(game.settings);
+    const economy = change.mode === "economy";
+    const onDemand =
+      economy ||
+      (change.mode === "onDemand" ? change.enabled : current.onDemand);
+    const teamChat =
+      !economy &&
+      (change.mode === "teamChat" ? change.enabled : current.teamChat);
+    if (
+      current.onDemand === onDemand &&
+      current.teamChat === teamChat &&
+      !(
+        economy &&
+        (game.chatEnabled ||
+          game.chatProjectionAfterSequence !== null ||
+          game.chatProjectionNamesAfterSequence !== null)
+      )
+    )
+      return { changed: false };
+    await tx.game.update({
+      where: { id: gameId },
+      data: {
+        settings: {
+          ...(game.settings as GameSettings),
+          chatOnDemand: onDemand,
+          teamChatOff: !teamChat,
+        },
+        ...(economy && {
+          chatEnabled: false,
+          chatProjectionAfterSequence: null,
+          chatProjectionNamesAfterSequence: null,
+        }),
+      },
+    });
+    return { changed: true };
   });
 }
 

@@ -12,6 +12,12 @@ function lab(args: string[], extra: Record<string, string> = {}) {
   );
 }
 
+function estimate(...args: string[]) {
+  const run = lab(["plan", ...args]);
+  expect(run.status).toBe(0);
+  return Number(/(\d+) top-level statements/.exec(run.stdout)?.[1]);
+}
+
 describe("local SQL usage lab", () => {
   it.each([
     ["VERCEL", "1"],
@@ -47,19 +53,25 @@ describe("local SQL usage lab", () => {
   });
 
   it("distinguishes idle chat from no chat and charges for the extra hour only when open", () => {
-    const estimate = (...args: string[]) => {
-      const run = lab(["plan", ...args]);
-      expect(run.status).toBe(0);
-      return Number(/(\d+) top-level statements/.exec(run.stdout)?.[1]);
-    };
     expect(estimate("--minutes", "120")).toBe(estimate());
     expect(estimate("--chat", "--minutes", "120") - estimate("--chat")).toBe(
-      4320,
+      720,
     );
+  });
+
+  it("models the audience of a send, including Everyone-only games and on-demand readers", () => {
+    const chat = (...args: string[]) => estimate("--messages", "50", ...args);
+    const normal = chat();
+    expect(chat("--teams", "0")).toBeGreaterThan(normal);
+    expect(chat("--readers", "10")).toBeLessThan(normal);
+    expect(chat("--projection")).toBeGreaterThan(normal);
+    expect(chat("--instances", "2")).toBeGreaterThan(normal);
   });
 
   it.each([
     ["--players", "101"],
+    ["--players", "10", "--readers", "11"],
+    ["--teams", "9"],
     ["--measured", "0"],
     ["--measured", "42", "--chat"],
   ])(

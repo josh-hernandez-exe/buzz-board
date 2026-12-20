@@ -4,6 +4,7 @@ import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { estimateGameSql, gamesRemaining } from "../../src/utils/gameUsage";
 
 import {
   DEFAULT_TEST_DATABASE_URL,
@@ -15,6 +16,8 @@ const { values } = parseArgs({
   args,
   options: {
     players: { type: "string" },
+    readers: { type: "string" },
+    teams: { type: "string" },
     minutes: { type: "string" },
     messages: { type: "string" },
     instances: { type: "string" },
@@ -60,40 +63,38 @@ function plan() {
       0,
       1_000_000,
     );
-    const chat =
-      values.chat === true || values.projection === true || messages > 0;
-    const changes = 13 * 16;
-    const core =
-      13145 +
-      28 * (players - 50) +
-      (instances - 1) * 12.65 * (changes + players);
-    const chatCost = chat
-      ? 19 * players +
-        instances * (6 * (changes + messages) + 72 * minutes) +
-        messages * (17 + 8 * players * (0.2 + 0.8 / 8))
-      : 0;
-    const projection = values.projection
-      ? changes + players + 84 * minutes + 7 * 0.2 * messages
-      : 0;
-    statements = Math.ceil(core + chatCost + projection);
-    console.log(
-      JSON.stringify({
-        players,
-        minutes,
-        instances,
-        messages,
-        chat: Boolean(chat),
-        projection: Boolean(values.projection),
-      }),
+    const teams = numberOption("teams", values.teams ?? "8", 0, 8);
+    const readers = numberOption(
+      "readers",
+      values.readers ?? String(players),
+      1,
+      players,
     );
+    const projection = Boolean(values.projection);
+    const chat =
+      values.chat === true ||
+      projection ||
+      messages > 0 ||
+      values.readers !== undefined;
+    const scenario = {
+      players,
+      minutes,
+      instances,
+      messages,
+      chat,
+      projection,
+      teams,
+      readers,
+    };
+    statements = estimateGameSql(scenario);
+    console.log(JSON.stringify(scenario));
   }
   console.log(
     `Planning estimate only: ${statements} top-level statements/game; ${used} operations already used. Holding back 20% of each monthly allowance.`,
   );
   for (const allowance of [200_000, 1_000_000]) {
-    const available = Math.max(0, allowance * 0.8 - used);
     console.log(
-      `${allowance} operations: ${Math.floor(available / statements)} whole games remaining`,
+      `${allowance} operations: ${gamesRemaining(allowance, statements, used)} whole games remaining`,
     );
   }
 }
@@ -292,7 +293,7 @@ if (command === "plan" && values.before === undefined) {
     Object.keys(values).some((k) => command !== "report" || k !== "before")
   ) {
     throw new Error(
-      "Use dev, reset, report [--before N], down or plan [--players N --messages N --minutes N --instances N --chat --projection --used N | --measured N --used N]",
+      "Use dev, reset, report [--before N], down or plan [--players N --messages N --minutes N --instances N --teams N --readers N --chat --projection --used N | --measured N --used N]",
     );
   }
   if (

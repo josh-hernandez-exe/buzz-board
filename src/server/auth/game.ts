@@ -2,6 +2,7 @@ import type { Game, GameAdmin, GameUser } from "@/generated/prisma/client";
 import { cookies } from "next/headers";
 
 import { db } from "@/server/db";
+import { groupReads } from "@/server/db/groupReads";
 import { checkCredential } from "@/server/auth/gameCredential";
 import { logger } from "@/logger";
 import {
@@ -92,6 +93,8 @@ type GameAuthReturn = Game & {
   gameUser: GameUser | undefined | null;
 };
 
+const readGame = groupReads<Game | null>();
+
 /**
  * Find any game user info
  *
@@ -136,7 +139,10 @@ export async function gameAuth({
     nonBlank(cookieStore.get(gameCredentialCookieName(gameId))?.value) ??
     nonBlank(cookieStore.get(LEGACY_CREDENTIAL_COOKIE)?.value);
 
-  const game = await db.game.findUnique({ where: { id: gameId } });
+  // Fan-out from the same game shares only the game row. The individual
+  // credential lookups below still run for every request (batched by Prisma).
+  const load = () => db.game.findUnique({ where: { id: gameId } });
+  const game = await (gameUserToken ? readGame(gameId, load) : load());
 
   if (!game) {
     logger.warn("Game not found during auth.");

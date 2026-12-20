@@ -4,7 +4,7 @@ import { readProjectedChat } from "@/server/chat/projectedChat";
 import type { Result } from "neverthrow";
 
 import { parseScoreMap } from "@/server/scores/scoreMath";
-import { getBuzzQueue, getBuzzWinner } from "@/server/buzzer/buzzerService";
+import { firstBuzzWinner, getBuzzQueue } from "@/server/buzzer/buzzerService";
 import { publicGameModeView } from "@/utils/modes";
 import { bankSchema } from "@/utils/categoryGrid/content";
 import { questionKey, type QuizState } from "@/utils/sequentialQuiz/engine";
@@ -26,8 +26,10 @@ export async function getPublicGameState({
   gameId: Game["id"];
 }): Promise<Result<PublicGameState, Error>> {
   const game = await db.game.findUnique({
+    relationLoadStrategy: "join",
     select: {
       id: true,
+      buzzerWindow: true,
       name: true,
       playerGrouping: true,
       isBuzzerListening: true,
@@ -106,7 +108,7 @@ export async function getPublicGameState({
       numPlayers: gameTeam._count.gameUsers,
       score: scoreboardState[gameTeam.id] ?? 0,
     })),
-    buzzQueue: (await getBuzzQueue(gameId)).map((e) => ({
+    buzzQueue: (await getBuzzQueue(game)).map((e) => ({
       position: e.position,
       gameTeamId: e.gameTeamId,
       status: e.status,
@@ -124,6 +126,7 @@ export async function getPublicGameState({
 
 export async function getPrivateGameState({ gameId }: { gameId: Game["id"] }) {
   const game = await db.game.findUnique({
+    relationLoadStrategy: "join",
     select: {
       id: true,
       buzzerWindow: true,
@@ -208,14 +211,23 @@ export async function getPrivateGameState({ gameId }: { gameId: Game["id"] }) {
 
   const scoreboardState = parseScoreMap(game.scoreboard?.currentState?.state);
 
-  const buzzWinner = await getBuzzWinner(gameId);
+  const buzzQueue = await getBuzzQueue(game);
+  const holder = buzzQueue.find(
+    (e) => e.status === "answering" || e.status === "correct",
+  );
+  const buzzWinner =
+    game.buzzerMode === "first"
+      ? await firstBuzzWinner(gameId, game.buzzerWindow, db)
+      : holder
+        ? { gameUserId: holder.gameUserId, gameTeamId: holder.gameTeamId }
+        : null;
   // Every member receives this state; the host's tap amounts stay on the desk.
   const { scoreSteps: _hostOnly, ...settings } =
     (game.settings as GameSettings | null) ?? {};
 
   const data: PrivateGameState = {
     buzzWinner,
-    buzzQueue: await getBuzzQueue(gameId),
+    buzzQueue,
     mode: publicGameModeView(
       game.gameMode,
       await answeredTeams(gameId, game.gameMode),

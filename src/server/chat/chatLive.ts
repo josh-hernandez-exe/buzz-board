@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import { PlayerGrouping, GameStatus } from "@/generated/prisma/client";
 import { err, ok, type Result } from "neverthrow";
@@ -10,6 +10,7 @@ import type { StaffRoleName } from "@/utils/capabilities";
 import {
   actorKey,
   channelKeysForActor,
+  chatUsage,
   type ChatActor,
 } from "@/utils/chatRules";
 
@@ -20,6 +21,10 @@ import {
  * normal access-checked queries.
  */
 export type ChatSummary = {
+  teamChat: boolean;
+  onDemand: boolean;
+  policies: Map<string, { staffOnly: boolean; slowModeSeconds: number }>;
+  muteRevision: string;
   isTeamGame: boolean;
   teamIds: string[];
   enabled: boolean;
@@ -47,12 +52,20 @@ export type ChatSummary = {
  * own posting state. Bounded by the number of teams, never message bodies.
  */
 export type ChatPulse = {
+  teamChat: boolean;
+  onDemand: boolean;
+  muteRevision?: string;
   enabled: boolean;
   projectionEnabled: boolean;
   projectionNames: boolean;
   readOnly: boolean;
   muted: { until: Date | null } | null;
-  channels: { key: string; revision: number }[];
+  channels: {
+    key: string;
+    revision: number;
+    staffOnly: boolean;
+    slowModeSeconds: number;
+  }[];
   rosterRevision: string;
 };
 
@@ -116,8 +129,10 @@ export async function loadChatSummary(
   gameId: string,
 ): Promise<Result<ChatSummary, Error>> {
   const game = await db.game.findUnique({
+    relationLoadStrategy: "join",
     where: { id: gameId },
     select: {
+      settings: true,
       playerGrouping: true,
       status: true,
       chatEnabled: true,
@@ -137,8 +152,19 @@ export async function loadChatSummary(
         select: { userId: true, role: true },
         orderBy: { userId: "asc" },
       },
-      chatChannels: { select: { key: true, revision: true } },
-      chatMutes: { select: { actorKey: true, until: true } },
+      chatChannels: {
+        select: {
+          key: true,
+          revision: true,
+          staffOnly: true,
+          slowModeSeconds: true,
+        },
+      },
+      chatMutes: {
+        where: { OR: [{ until: null }, { until: { gt: new Date() } }] },
+        orderBy: { actorKey: "asc" },
+        select: { actorKey: true, until: true },
+      },
     },
   });
   if (!game) return err(new GameNotFoundError(gameId));
@@ -164,6 +190,11 @@ export async function loadChatSummary(
   });
 
   return ok({
+    ...chatUsage(game.settings),
+    policies: new Map(game.chatChannels.map((c) => [c.key, c])),
+    muteRevision: createHash("sha256")
+      .update(JSON.stringify(game.chatMutes))
+      .digest("base64url"),
     isTeamGame: game.playerGrouping === PlayerGrouping.team,
     teamIds: game.gameTeams.map((t) => t.id),
     enabled: game.chatEnabled,
@@ -215,6 +246,9 @@ export function projectChatPulse(
       : { until: mute === null ? null : new Date(mute) };
 
   return ok({
+    teamChat: summary.teamChat,
+    onDemand: summary.onDemand,
+    ...(viewer.kind === "staff" && { muteRevision: summary.muteRevision }),
     enabled: summary.enabled,
     projectionEnabled: summary.projectionEnabled,
     projectionNames: summary.projectionNames,
@@ -223,6 +257,8 @@ export function projectChatPulse(
     channels: channelKeysForActor(summary, actor).map((key) => ({
       key,
       revision: summary.revisions[key] ?? 0,
+      staffOnly: summary.policies.get(key)?.staffOnly ?? false,
+      slowModeSeconds: summary.policies.get(key)?.slowModeSeconds ?? 0,
     })),
     rosterRevision: summary.rosterRevision,
   });
