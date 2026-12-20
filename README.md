@@ -206,6 +206,8 @@ Unit and component tests live in `tests/unit/`, mirroring the `src/` folder stru
 
 Load testing uses real bots over the app's HTTP and live streams, locally only: `bun run load -- --profile smoke-10 --dry-run` shows the plan first. See [docs/operations.md](./docs/operations.md#load-runner) for profiles, safety interlocks and how to read the report.
 
+To measure a feature without touching the hosted database, run `bun --no-env-file scripts/sql-usage/run.ts dev`. The [local SQL usage lab](./docs/operations.md#sql-usage-lab) includes disposable Docker services, a seeded local app, before/after counters and an offline game-capacity calculator. It never runs as part of the normal app.
+
 
 ## Deployment
 

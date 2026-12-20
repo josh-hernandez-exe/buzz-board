@@ -1,0 +1,259 @@
+Top 30 by calls: count | normalized SQL prefix (maximum 120 characters).
+See database-runtime.md for R5, the experimental repeat (JR5) and counting rules.
+Distinct fingerprints can share the same truncated prefix.
+
+R1 (8810 calls)
+453 | SELECT "public"."Game"."id", "public"."Game"."buzzerWindow", "public"."Game"."buzzerMode"::text FROM "public"."Game" WHE
+449 | SELECT "public"."Game"."id", "public"."Game"."name", "public"."Game"."code", "public"."Game"."isBuzzerListening", "publi
+386 | SELECT "public"."GameMode"."id", "public"."GameMode"."kind", "public"."GameMode"."status", "public"."GameMode"."content"
+386 | SELECT "public"."Scoreboard"."id", "public"."Scoreboard"."currentStateId", "public"."Scoreboard"."gameId" FROM "public".
+386 | SELECT "public"."ScoreboardState"."id", "public"."ScoreboardState"."state" FROM "public"."ScoreboardState" WHERE "public
+333 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."index", "public"."GameUser"."gameId",
+319 | SELECT "public"."Game"."id", "public"."Game"."name", "public"."Game"."format"::text, "public"."Game"."isBuzzerListening"
+319 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name", "public"."GameTeam"."index", "public"."GameTeam"."buzzerSta
+262 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name" FROM "public"."GameTeam" WHERE ("public"."GameTeam"."id" = $
+220 | SELECT "public"."Game"."id", "public"."Game"."format"::text, "public"."Game"."createdById" FROM "public"."Game" WHERE ("
+220 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."userId", "public"."GameAdmin"."role"::text, "public"."GameAdmin"
+203 | SELECT "public"."Game"."id", "public"."Game"."createdById" FROM "public"."Game" WHERE ("public"."Game"."id" = $1 AND $4=
+201 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."gameId" FROM "public"."GameAdmin" WHERE ("public"."GameAdmin"."u
+192 | SELECT "public"."ChatChannel"."id", "public"."ChatChannel"."gameId", "public"."ChatChannel"."key", "public"."ChatChannel
+189 | BEGIN
+189 | COMMIT
+160 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name" FROM "public"."GameTeam" WHERE "public"."GameTeam"."id" IN (
+160 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."removedAt", "public"."GameUser"."gameT
+150 | SELECT "public"."GameUser"."id", "public"."GameUser"."gameTeamId", "public"."GameUser"."gameId" FROM "public"."GameUser"
+148 | SELECT "public"."ChatMessage"."id", "public"."ChatMessage"."gameId", "public"."ChatMessage"."channelId", "public"."ChatM
+137 | SELECT "public"."Game"."id", "public"."Game"."status"::text, "public"."Game"."isBuzzerListening", "public"."Game"."buzze
+137 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."buzzerState"::text FROM "public"."GameTeam" WHERE "public"."GameTe
+121 | SELECT "public"."BuzzClaim"."id", "public"."BuzzClaim"."gameId", "public"."BuzzClaim"."window", "public"."BuzzClaim"."ga
+120 | SELECT $2 FROM ONLY "public"."Game" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+103 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."userId", "public"."GameAdmin"."gameId", "public"."GameAdmin"."ro
+103 | SELECT "public"."Session"."id", "public"."Session"."sessionToken", "public"."Session"."userId", "public"."Session"."expi
+103 | SELECT "public"."User"."id", "public"."User"."name", "public"."User"."email", "public"."User"."emailVerified", "public".
+95 | SELECT "public"."ChatChannel"."id", "public"."ChatChannel"."key", "public"."ChatChannel"."revision", "public"."ChatChann
+95 | SELECT "public"."ChatMute"."id", "public"."ChatMute"."actorKey", "public"."ChatMute"."until", "public"."ChatMute"."gameI
+95 | SELECT "public"."Game"."id", "public"."Game"."format"::text, "public"."Game"."status"::text, "public"."Game"."chatEnable
+
+R2 (6411 calls)
+453 | SELECT "public"."Game"."id", "public"."Game"."buzzerWindow", "public"."Game"."buzzerMode"::text FROM "public"."Game" WHE
+386 | SELECT "public"."GameMode"."id", "public"."GameMode"."kind", "public"."GameMode"."status", "public"."GameMode"."content"
+386 | SELECT "public"."Scoreboard"."id", "public"."Scoreboard"."currentStateId", "public"."Scoreboard"."gameId" FROM "public".
+386 | SELECT "public"."ScoreboardState"."id", "public"."ScoreboardState"."state" FROM "public"."ScoreboardState" WHERE "public
+319 | SELECT "public"."Game"."id", "public"."Game"."name", "public"."Game"."format"::text, "public"."Game"."isBuzzerListening"
+319 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name", "public"."GameTeam"."index", "public"."GameTeam"."buzzerSta
+254 | SELECT "public"."Game"."id", "public"."Game"."name", "public"."Game"."code", "public"."Game"."isBuzzerListening", "publi
+203 | SELECT "public"."Game"."id", "public"."Game"."createdById" FROM "public"."Game" WHERE ("public"."Game"."id" = $1 AND $4=
+201 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."gameId" FROM "public"."GameAdmin" WHERE ("public"."GameAdmin"."u
+173 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."index", "public"."GameUser"."gameId",
+155 | SELECT "public"."GameUser"."id", "public"."GameUser"."gameTeamId", "public"."GameUser"."gameId" FROM "public"."GameUser"
+153 | BEGIN
+153 | COMMIT
+142 | SELECT "public"."Game"."id", "public"."Game"."status"::text, "public"."Game"."isBuzzerListening", "public"."Game"."buzze
+142 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."buzzerState"::text FROM "public"."GameTeam" WHERE "public"."GameTe
+121 | SELECT "public"."BuzzClaim"."id", "public"."BuzzClaim"."gameId", "public"."BuzzClaim"."window", "public"."BuzzClaim"."ga
+82 | SELECT $2 FROM ONLY "public"."Game" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+81 | SELECT set_config($2, $1, $3)
+68 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."userId", "public"."GameAdmin"."gameId", "public"."GameAdmin"."ro
+68 | SELECT "public"."Session"."id", "public"."Session"."sessionToken", "public"."Session"."userId", "public"."Session"."expi
+68 | SELECT "public"."User"."id", "public"."User"."name", "public"."User"."email", "public"."User"."emailVerified", "public".
+68 | SELECT id FROM "Game" WHERE id = $1 FOR NO KEY UPDATE
+67 | SELECT "public"."BuzzClaim"."id", "public"."BuzzClaim"."gameId", "public"."BuzzClaim"."window", "public"."BuzzClaim"."ga
+67 | SELECT "public"."Game"."id", "public"."Game"."buzzerWindow", "public"."Game"."name", "public"."Game"."format"::text, "pu
+67 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name", "public"."GameTeam"."index", "public"."GameTeam"."buzzerSta
+67 | SELECT "public"."GameUser"."id", "public"."GameUser"."gameTeamId" FROM "public"."GameUser" WHERE ("public"."GameUser"."r
+67 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."index", "public"."GameUser"."gameTeamI
+66 | SELECT "public"."GameMode"."id", "public"."GameMode"."state" FROM "public"."GameMode" WHERE ("public"."GameMode"."gameId
+65 | SELECT "public"."ChatChannel"."id", "public"."ChatChannel"."key", "public"."ChatChannel"."revision", "public"."ChatChann
+65 | SELECT "public"."ChatMute"."id", "public"."ChatMute"."actorKey", "public"."ChatMute"."until", "public"."ChatMute"."gameI
+
+R3 (13163 calls)
+673 | SELECT $2 FROM ONLY "public"."Game" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+584 | SELECT "public"."Game"."id", "public"."Game"."name", "public"."Game"."code", "public"."Game"."isBuzzerListening", "publi
+572 | SELECT "public"."Game"."id", "public"."Game"."buzzerWindow", "public"."Game"."buzzerMode"::text FROM "public"."Game" WHE
+434 | SELECT $2 FROM ONLY "public"."User" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+362 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."index", "public"."GameUser"."gameId",
+351 | SELECT "public"."GameUser"."id", "public"."GameUser"."gameTeamId", "public"."GameUser"."gameId" FROM "public"."GameUser"
+312 | SELECT "public"."BuzzClaim"."id", "public"."BuzzClaim"."gameId", "public"."BuzzClaim"."window", "public"."BuzzClaim"."ga
+312 | SELECT "public"."BuzzClaim"."id", "public"."BuzzClaim"."gameId", "public"."BuzzClaim"."window", "public"."BuzzClaim"."ga
+312 | SELECT "public"."Game"."id", "public"."Game"."status"::text, "public"."Game"."isBuzzerListening", "public"."Game"."buzze
+312 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."buzzerState"::text FROM "public"."GameTeam" WHERE "public"."GameTe
+262 | BEGIN
+262 | COMMIT
+260 | INSERT INTO "public"."GameOperation" ("id","gameId","requestId","action","actorUserId","payloadHash","result","createdAt
+260 | SELECT "public"."Game"."id", "public"."Game"."buzzerWindow", "public"."Game"."name", "public"."Game"."format"::text, "pu
+260 | SELECT "public"."Game"."id", "public"."Game"."createdById" FROM "public"."Game" WHERE ("public"."Game"."id" = $1 AND $4=
+260 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."gameId" FROM "public"."GameAdmin" WHERE ("public"."GameAdmin"."u
+260 | SELECT "public"."GameMode"."id", "public"."GameMode"."kind", "public"."GameMode"."status", "public"."GameMode"."content"
+260 | SELECT "public"."GameOperation"."id", "public"."GameOperation"."gameId", "public"."GameOperation"."requestId", "public".
+260 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name", "public"."GameTeam"."index", "public"."GameTeam"."buzzerSta
+260 | SELECT "public"."GameUser"."id", "public"."GameUser"."gameTeamId" FROM "public"."GameUser" WHERE ("public"."GameUser"."r
+260 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."index", "public"."GameUser"."gameTeamI
+260 | SELECT "public"."Scoreboard"."id", "public"."Scoreboard"."currentStateId", "public"."Scoreboard"."gameId" FROM "public".
+260 | SELECT "public"."ScoreboardState"."id", "public"."ScoreboardState"."state" FROM "public"."ScoreboardState" WHERE "public
+260 | SELECT set_config($2, $1, $3)
+221 | SELECT "public"."GameTeam"."id" FROM "public"."GameTeam" WHERE ("public"."GameTeam"."gameId" = $1 AND "public"."GameTeam
+221 | SELECT id FROM "Game" WHERE id = $1 FOR NO KEY UPDATE
+209 | SELECT "public"."GameUser"."id", "public"."GameUser"."removedAt", "public"."GameUser"."tokenHash" FROM "public"."GameUse
+209 | SELECT "public"."User"."id", "public"."User"."image" FROM "public"."User" WHERE "public"."User"."id" IN ($1,$2,$3,$4,$5,
+209 | SELECT $2 FROM ONLY "public"."ScoreboardState" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+172 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."userId", "public"."GameAdmin"."gameId", "public"."GameAdmin"."ro
+
+R4 (14728 calls)
+832 | SELECT "public"."Game"."id", "public"."Game"."buzzerWindow", "public"."Game"."buzzerMode"::text FROM "public"."Game" WHE
+673 | SELECT $2 FROM ONLY "public"."Game" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+584 | SELECT "public"."Game"."id", "public"."Game"."name", "public"."Game"."code", "public"."Game"."isBuzzerListening", "publi
+520 | SELECT "public"."GameMode"."id", "public"."GameMode"."kind", "public"."GameMode"."status", "public"."GameMode"."content"
+520 | SELECT "public"."Scoreboard"."id", "public"."Scoreboard"."currentStateId", "public"."Scoreboard"."gameId" FROM "public".
+520 | SELECT "public"."ScoreboardState"."id", "public"."ScoreboardState"."state" FROM "public"."ScoreboardState" WHERE "public
+434 | SELECT 1 FROM ONLY "public"."User" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+362 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."index", "public"."GameUser"."gameId",
+351 | SELECT "public"."GameUser"."id", "public"."GameUser"."gameTeamId", "public"."GameUser"."gameId" FROM "public"."GameUser"
+312 | SELECT "public"."BuzzClaim"."id", "public"."BuzzClaim"."gameId", "public"."BuzzClaim"."window", "public"."BuzzClaim"."ga
+312 | SELECT "public"."BuzzClaim"."id", "public"."BuzzClaim"."gameId", "public"."BuzzClaim"."window", "public"."BuzzClaim"."ga
+312 | SELECT "public"."Game"."id", "public"."Game"."status"::text, "public"."Game"."isBuzzerListening", "public"."Game"."buzze
+312 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."buzzerState"::text FROM "public"."GameTeam" WHERE "public"."GameTe
+262 | BEGIN
+262 | COMMIT
+260 | INSERT INTO "public"."GameOperation" ("id","gameId","requestId","action","actorUserId","payloadHash","result","createdAt
+260 | SELECT "public"."Game"."id", "public"."Game"."buzzerWindow", "public"."Game"."name", "public"."Game"."format"::text, "pu
+260 | SELECT "public"."Game"."id", "public"."Game"."createdById" FROM "public"."Game" WHERE ("public"."Game"."id" = $1 AND 1=1
+260 | SELECT "public"."Game"."id", "public"."Game"."name", "public"."Game"."format"::text, "public"."Game"."isBuzzerListening"
+260 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."gameId" FROM "public"."GameAdmin" WHERE ("public"."GameAdmin"."u
+260 | SELECT "public"."GameOperation"."id", "public"."GameOperation"."gameId", "public"."GameOperation"."requestId", "public".
+260 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name", "public"."GameTeam"."index", "public"."GameTeam"."buzzerSta
+260 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name", "public"."GameTeam"."index", "public"."GameTeam"."buzzerSta
+260 | SELECT "public"."GameUser"."id", "public"."GameUser"."gameTeamId" FROM "public"."GameUser" WHERE ("public"."GameUser"."r
+260 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."index", "public"."GameUser"."gameTeamI
+260 | SELECT set_config(?, $1, true)
+221 | SELECT "public"."GameTeam"."id" FROM "public"."GameTeam" WHERE ("public"."GameTeam"."gameId" = $1 AND "public"."GameTeam
+221 | SELECT id FROM "Game" WHERE id = $1 FOR NO KEY UPDATE
+209 | SELECT "public"."GameUser"."id", "public"."GameUser"."removedAt", "public"."GameUser"."tokenHash" FROM "public"."GameUse
+209 | SELECT "public"."User"."id", "public"."User"."image" FROM "public"."User" WHERE "public"."User"."id" IN ($1,$2,$3,$4,$5,
+
+R6 (29470 calls)
+1535 | SELECT "public"."Game"."id", "public"."Game"."name", "public"."Game"."code", "public"."Game"."isBuzzerListening", "publi
+1348 | SELECT "public"."Game"."id", "public"."Game"."buzzerWindow", "public"."Game"."buzzerMode"::text FROM "public"."Game" WHE
+1313 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."index", "public"."GameUser"."gameId",
+910 | SELECT "public"."ChatChannel"."id", "public"."ChatChannel"."gameId", "public"."ChatChannel"."key", "public"."ChatChannel
+901 | SELECT "public"."Game"."id", "public"."Game"."format"::text, "public"."Game"."createdById" FROM "public"."Game" WHERE ("
+901 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."userId", "public"."GameAdmin"."role"::text, "public"."GameAdmin"
+851 | SELECT "public"."ChatMessage"."id", "public"."ChatMessage"."gameId", "public"."ChatMessage"."channelId", "public"."ChatM
+801 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name" FROM "public"."GameTeam" WHERE "public"."GameTeam"."id" IN (
+801 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."removedAt", "public"."GameUser"."gameT
+778 | SELECT "public"."GameMode"."id", "public"."GameMode"."kind", "public"."GameMode"."status", "public"."GameMode"."content"
+778 | SELECT "public"."Scoreboard"."id", "public"."Scoreboard"."currentStateId", "public"."Scoreboard"."gameId" FROM "public".
+778 | SELECT "public"."ScoreboardState"."id", "public"."ScoreboardState"."state" FROM "public"."ScoreboardState" WHERE "public
+732 | SELECT $2 FROM ONLY "public"."Game" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+570 | SELECT "public"."BuzzClaim"."id", "public"."BuzzClaim"."gameId", "public"."BuzzClaim"."window", "public"."BuzzClaim"."ga
+554 | SELECT "public"."ChatChannel"."id", "public"."ChatChannel"."key", "public"."ChatChannel"."revision", "public"."ChatChann
+554 | SELECT "public"."ChatMute"."id", "public"."ChatMute"."actorKey", "public"."ChatMute"."until", "public"."ChatMute"."gameI
+554 | SELECT "public"."Game"."id", "public"."Game"."format"::text, "public"."Game"."status"::text, "public"."Game"."chatEnable
+554 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."userId", "public"."GameAdmin"."role"::text, "public"."GameAdmin"
+554 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name", "public"."GameTeam"."gameId" FROM "public"."GameTeam" WHERE
+554 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."gameTeamId", "public"."GameUser"."game
+518 | SELECT "public"."Game"."id", "public"."Game"."buzzerWindow", "public"."Game"."name", "public"."Game"."format"::text, "pu
+518 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name", "public"."GameTeam"."index", "public"."GameTeam"."buzzerSta
+518 | SELECT "public"."GameUser"."id", "public"."GameUser"."gameTeamId" FROM "public"."GameUser" WHERE ("public"."GameUser"."r
+518 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."index", "public"."GameUser"."gameTeamI
+440 | SELECT "public"."GameTeam"."id" FROM "public"."GameTeam" WHERE ("public"."GameTeam"."gameId" = $1 AND "public"."GameTeam
+434 | SELECT 1 FROM ONLY "public"."User" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+419 | SELECT "public"."GameUser"."id", "public"."GameUser"."removedAt", "public"."GameUser"."tokenHash" FROM "public"."GameUse
+418 | SELECT "public"."User"."id", "public"."User"."image" FROM "public"."User" WHERE "public"."User"."id" IN ($1,$2,$3,$4,$5,
+351 | SELECT "public"."GameUser"."id", "public"."GameUser"."gameTeamId", "public"."GameUser"."gameId" FROM "public"."GameUser"
+312 | BEGIN
+
+R7 (24930 calls)
+1535 | SELECT "public"."Game"."id", "public"."Game"."name", "public"."Game"."code", "public"."Game"."isBuzzerListening", "publi
+1313 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."index", "public"."GameUser"."gameId",
+910 | SELECT "public"."ChatChannel"."id", "public"."ChatChannel"."gameId", "public"."ChatChannel"."key", "public"."ChatChannel
+901 | SELECT "public"."Game"."id", "public"."Game"."format"::text, "public"."Game"."createdById" FROM "public"."Game" WHERE ("
+901 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."userId", "public"."GameAdmin"."role"::text, "public"."GameAdmin"
+855 | SELECT "public"."Game"."id", "public"."Game"."buzzerWindow", "public"."Game"."buzzerMode"::text FROM "public"."Game" WHE
+851 | SELECT "public"."ChatMessage"."id", "public"."ChatMessage"."gameId", "public"."ChatMessage"."channelId", "public"."ChatM
+801 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name" FROM "public"."GameTeam" WHERE "public"."GameTeam"."id" IN (
+801 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."removedAt", "public"."GameUser"."gameT
+732 | SELECT $2 FROM ONLY "public"."Game" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+543 | SELECT "public"."GameMode"."id", "public"."GameMode"."kind", "public"."GameMode"."status", "public"."GameMode"."content"
+543 | SELECT "public"."Scoreboard"."id", "public"."Scoreboard"."currentStateId", "public"."Scoreboard"."gameId" FROM "public".
+543 | SELECT "public"."ScoreboardState"."id", "public"."ScoreboardState"."state" FROM "public"."ScoreboardState" WHERE "public
+434 | SELECT $2 FROM ONLY "public"."User" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+351 | SELECT "public"."GameUser"."id", "public"."GameUser"."gameTeamId", "public"."GameUser"."gameId" FROM "public"."GameUser"
+312 | BEGIN
+312 | COMMIT
+312 | SELECT "public"."BuzzClaim"."id", "public"."BuzzClaim"."gameId", "public"."BuzzClaim"."window", "public"."BuzzClaim"."ga
+312 | SELECT "public"."BuzzClaim"."id", "public"."BuzzClaim"."gameId", "public"."BuzzClaim"."window", "public"."BuzzClaim"."ga
+312 | SELECT "public"."Game"."id", "public"."Game"."status"::text, "public"."Game"."isBuzzerListening", "public"."Game"."buzze
+312 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."buzzerState"::text FROM "public"."GameTeam" WHERE "public"."GameTe
+301 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name" FROM "public"."GameTeam" WHERE ("public"."GameTeam"."id" = $
+283 | SELECT "public"."Game"."id", "public"."Game"."name", "public"."Game"."format"::text, "public"."Game"."isBuzzerListening"
+283 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name", "public"."GameTeam"."index", "public"."GameTeam"."buzzerSta
+283 | SELECT g."format" = $5 AS "teamGame", COALESCE(( SELECT json_agg(json_build_object( $6, m.body, $7, g."chatProjectionNam
+279 | SELECT "public"."ChatChannel"."id", "public"."ChatChannel"."key", "public"."ChatChannel"."revision", "public"."ChatChann
+279 | SELECT "public"."ChatMute"."id", "public"."ChatMute"."actorKey", "public"."ChatMute"."until", "public"."ChatMute"."gameI
+279 | SELECT "public"."Game"."id", "public"."Game"."format"::text, "public"."Game"."status"::text, "public"."Game"."chatEnable
+279 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."userId", "public"."GameAdmin"."role"::text, "public"."GameAdmin"
+279 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name", "public"."GameTeam"."gameId" FROM "public"."GameTeam" WHERE
+
+R8 (47267 calls)
+4086 | SELECT "public"."Game"."id", "public"."Game"."name", "public"."Game"."code", "public"."Game"."isBuzzerListening", "publi
+3814 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."index", "public"."GameUser"."gameId",
+3311 | SELECT "public"."ChatChannel"."id", "public"."ChatChannel"."gameId", "public"."ChatChannel"."key", "public"."ChatChannel
+3302 | SELECT "public"."Game"."id", "public"."Game"."format"::text, "public"."Game"."createdById" FROM "public"."Game" WHERE ("
+3302 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."userId", "public"."GameAdmin"."role"::text, "public"."GameAdmin"
+3202 | SELECT "public"."ChatMessage"."id", "public"."ChatMessage"."gameId", "public"."ChatMessage"."channelId", "public"."ChatM
+3102 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name" FROM "public"."GameTeam" WHERE "public"."GameTeam"."id" IN (
+3102 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."removedAt", "public"."GameUser"."gameT
+1102 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name" FROM "public"."GameTeam" WHERE ("public"."GameTeam"."id" = $
+982 | SELECT "public"."Game"."id", "public"."Game"."buzzerWindow", "public"."Game"."buzzerMode"::text FROM "public"."Game" WHE
+832 | SELECT $2 FROM ONLY "public"."Game" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+620 | SELECT "public"."GameMode"."id", "public"."GameMode"."kind", "public"."GameMode"."status", "public"."GameMode"."content"
+620 | SELECT "public"."Scoreboard"."id", "public"."Scoreboard"."currentStateId", "public"."Scoreboard"."gameId" FROM "public".
+620 | SELECT "public"."ScoreboardState"."id", "public"."ScoreboardState"."state" FROM "public"."ScoreboardState" WHERE "public
+434 | SELECT $2 FROM ONLY "public"."User" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+412 | BEGIN
+412 | COMMIT
+362 | SELECT "public"."BuzzClaim"."id", "public"."BuzzClaim"."gameId", "public"."BuzzClaim"."window", "public"."BuzzClaim"."ga
+351 | SELECT "public"."GameUser"."id", "public"."GameUser"."gameTeamId", "public"."GameUser"."gameId" FROM "public"."GameUser"
+338 | SELECT "public"."ChatChannel"."id", "public"."ChatChannel"."key", "public"."ChatChannel"."revision", "public"."ChatChann
+338 | SELECT "public"."ChatMute"."id", "public"."ChatMute"."actorKey", "public"."ChatMute"."until", "public"."ChatMute"."gameI
+338 | SELECT "public"."Game"."id", "public"."Game"."format"::text, "public"."Game"."status"::text, "public"."Game"."chatEnable
+338 | SELECT "public"."GameAdmin"."id", "public"."GameAdmin"."userId", "public"."GameAdmin"."role"::text, "public"."GameAdmin"
+338 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."name", "public"."GameTeam"."gameId" FROM "public"."GameTeam" WHERE
+338 | SELECT "public"."GameUser"."id", "public"."GameUser"."name", "public"."GameUser"."gameTeamId", "public"."GameUser"."game
+312 | SELECT "public"."BuzzClaim"."id", "public"."BuzzClaim"."gameId", "public"."BuzzClaim"."window", "public"."BuzzClaim"."ga
+312 | SELECT "public"."Game"."id", "public"."Game"."status"::text, "public"."Game"."isBuzzerListening", "public"."Game"."buzze
+312 | SELECT "public"."GameTeam"."id", "public"."GameTeam"."buzzerState"::text FROM "public"."GameTeam" WHERE "public"."GameTe
+310 | SELECT "public"."Game"."id", "public"."Game"."buzzerWindow", "public"."Game"."name", "public"."Game"."format"::text, "pu
+310 | SELECT "public"."Game"."id", "public"."Game"."createdById" FROM "public"."Game" WHERE ("public"."Game"."id" = $1 AND $4=
+
+JR5 (17120 calls)
+1535 | SELECT "t0"."id", "t0"."name", "t0"."code", "t0"."isBuzzerListening", "t0"."buzzerWindow", "t0"."buzzerWindowHigh", "t0"
+1313 | SELECT "t0"."id", "t0"."name", "t0"."index", "t0"."gameId", "t0"."gameTeamId", "t0"."userId", "t0"."tokenHash", "t0"."da
+910 | SELECT "t0"."id", "t0"."gameId", "t0"."key", "t0"."gameTeamId", "t0"."staffOnly", "t0"."slowModeSeconds", "t0"."pinnedMe
+901 | SELECT "t0"."id", "t0"."format"::text AS "playerGrouping", "t0"."createdById", "Game_gameAdmins"."__prisma_data__" AS "g
+851 | SELECT "t0"."id", "t0"."gameId", "t0"."channelId", "t0"."sequence", "t0"."actorKey", "t0"."requestId", "t0"."bodyHash",
+832 | SELECT "t0"."id", "t0"."buzzerWindow", "t0"."buzzerMode"::text FROM "public"."Game" AS "t0" WHERE ("t0"."id" = $1 AND 1=
+801 | SELECT "t0"."id", "t0"."name", "t0"."removedAt", "t0"."gameTeamId", "GameUser_gameTeam"."__prisma_data__" AS "gameTeam"
+732 | SELECT 1 FROM ONLY "public"."Game" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+434 | SELECT 1 FROM ONLY "public"."User" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+312 | BEGIN
+312 | COMMIT
+312 | SELECT "t0"."id", "t0"."gameId", "t0"."window", "t0"."gameUserId", "t0"."gameTeamId", "t0"."requestId", "t0"."createdAt"
+312 | SELECT "t0"."id", "t0"."gameId", "t0"."window", "t0"."gameUserId", "t0"."gameTeamId", "t0"."requestId", "t0"."createdAt"
+312 | SELECT "t0"."id", "t0"."gameTeamId", "GameUser_gameTeam"."__prisma_data__" AS "gameTeam", "t0"."gameId", "GameUser_game"
+301 | SELECT "t0"."id", "t0"."name" FROM "public"."GameTeam" AS "t0" WHERE ("t0"."id" = $1 AND "t0"."gameId" = $2) LIMIT $3
+276 | SELECT "t0"."id", "t0"."format"::text AS "playerGrouping", "t0"."status"::text, "t0"."chatEnabled", "t0"."chatProjection
+260 | INSERT INTO "public"."GameOperation" ("id","gameId","requestId","action","actorUserId","payloadHash","result","createdAt
+260 | SELECT "t0"."id", "t0"."buzzerWindow", "t0"."name", "t0"."format"::text AS "playerGrouping", "t0"."code", "t0"."isBuzzer
+260 | SELECT "t0"."id", "t0"."createdById", "Game_gameAdmins"."__prisma_data__" AS "gameAdmins" FROM "public"."Game" AS "t0" L
+260 | SELECT "t0"."id", "t0"."gameId", "t0"."requestId", "t0"."action", "t0"."actorUserId", "t0"."payloadHash", "t0"."result",
+260 | SELECT "t0"."id", "t0"."name", "t0"."format"::text AS "playerGrouping", "t0"."isBuzzerListening", "t0"."buzzerMode"::tex
+260 | SELECT set_config(?, $1, true)
+221 | SELECT "t0"."id" FROM "public"."GameTeam" AS "t0" WHERE ("t0"."gameId" = $1 AND "t0"."buzzerState" = CAST($2::text AS "p
+221 | SELECT id FROM "Game" WHERE id = $1 FOR NO KEY UPDATE
+209 | SELECT "t0"."id", "t0"."removedAt", "t0"."tokenHash" FROM "public"."GameUser" AS "t0" WHERE "t0"."id" IN ($1,$2,$3,$4,$5
+209 | SELECT 1 FROM ONLY "public"."ScoreboardState" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x
+172 | SELECT "t0"."id", "t0"."sessionToken", "t0"."userId", "t0"."expires", "Session_user"."__prisma_data__" AS "user" FROM "p
+172 | SELECT "t0"."id", "t0"."userId", "t0"."gameId", "t0"."role"::text, "t0"."settings", "t0"."createdAt", "t0"."updatedAt" F
+170 | DELETE FROM "public"."BuzzerHistory" WHERE "public"."BuzzerHistory"."gameId" = $1
+170 | SELECT "t0"."id", "t0"."buzzerMode"::text, "t0"."buzzerWindow", "t0"."status"::text FROM "public"."Game" AS "t0" WHERE (

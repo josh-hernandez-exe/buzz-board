@@ -35,6 +35,79 @@ Join, resume, unknown-code, and link-redemption limits are per client address. T
 
 Chat has separate limits: 5 messages per 10 seconds and 30 per minute per person, plus 50 messages per second per game. Unlike join limits, chat sends fail closed while Redis is unavailable. These limits never apply to buzzing or scoring. In development, KeyDB does not support `EXPIRE ... NX`; the limiter starts expiry on the first increment and repairs any counter that has lost its expiry.
 
+## SQL usage lab
+
+Use this instead of testing against a hosted development or preview URL. Treat hosted development and production as **one shared Prisma Postgres budget**. This is an opt-in local process, not a Next.js setting, an admin endpoint or a scheduled task.
+
+### Measure a change
+
+From the repository root with dependencies installed, Bun, Node, a local Docker socket at `/var/run/docker.sock` and Compose v2:
+
+```bash
+# Terminal 1: creates an isolated snapshot of the current source, including uncommitted edits.
+bun --no-env-file scripts/sql-usage/run.ts dev
+
+# Terminal 2: after loading the game and opening the desired screens.
+bun --no-env-file scripts/sql-usage/run.ts reset
+# Perform one action, then allow the streams to settle.
+bun --no-env-file scripts/sql-usage/run.ts report
+# Example: reset, repeat on the changed code, compare with a previous topLevel of 24.
+bun --no-env-file scripts/sql-usage/run.ts reset
+# Perform the same action again.
+bun --no-env-file scripts/sql-usage/run.ts report --before 24
+
+# Stop the app with Ctrl-C in terminal 1, then remove the lab and its data.
+bun --no-env-file scripts/sql-usage/run.ts down
+```
+
+1. Go to `http://127.0.0.1:3390/dev-login` in a separate browser profile. Use the seeded host and sample games, not real identities. Do not expose the port through a tunnel. The terminal can show local development logs; share only the aggregate report.
+2. **Restart `dev` after edits.** There is no hot reload from the original checkout. Ctrl-C removes the temporary app, but preserves the Docker data for `report`. Run `down` between comparisons if the starting state matters. Restarting applies migrations, adds missing sample games and resets counters, not game progress.
+3. Keep the number of viewers, open screens, chat activity and timing identical. Use a fresh equivalent game for a write. Take three samples and compare medians. Also measure an idle interval of equal length to identify background reads. A feature that adds an idle timer can cost more than its button click.
+4. `report` prints JSON on stdout. Redirect to a file in the ignored `load-results/` directory to keep a local baseline. Record the commit, workload and elapsed time with it. `sql.topLevel` is client SQL including transaction boundaries; `delta` is current minus `--before`. `nested` includes internal work such as foreign-key checks. Don't add it to the client count. `topQueries` shows opaque local fingerprints, verbs and counts, never SQL parameters or chat. If `evictions` is nonzero, shorten the sample and retry. Redis counts omit `PING`, `INFO` and `CONFIG RESETSTAT`.
+
+**Isolation.** The [launcher](../scripts/sql-usage/run.ts) rejects Vercel, CI, production mode and inherited database or Redis targets. Use a clean shell; do not source an environment file. It creates a temporary Next project without the checkout's environment files or build cache and uses an allowlist of child settings. Both Prisma URL variables are pinned to loopback. The lab uses local font substitutes and Webpack. It has no remote switch and is excluded from Vercel uploads.
+
+The [Compose overlay](../scripts/sql-usage/compose.yml) adds `pg_stat_statements` only to a separate `buzz-board-sql-usage` project using the [disposable test services](../docker-compose.test.yml). The lab requires exclusive use of `127.0.0.1:55432` and `127.0.0.1:56379`. **Do not run integration, browser or load tests alongside it**: they can reset or contaminate the database. If ports are occupied, stop your own conflicting services first. `reset` affects only this project's counters. PostgreSQL is observed from a different database so repeated reports do not increase the measured count.
+
+### Plan games per month
+
+`plan` is offline. Supply total messages, not messages per player. A nonzero message count or `--projection` implies chat; `--chat` alone models open chat with no sends. Use `--used` for operations already consumed across the workspace, including other environments. Prefer `--measured` with a representative **whole-game** top-level count, not a single action or a compressed minute with no idle allowance.
+
+```bash
+bun --no-env-file scripts/sql-usage/run.ts plan --players 50 --minutes 60 --messages 50 --used 25000
+bun --no-env-file scripts/sql-usage/run.ts plan --players 50 --instances 2 --messages 50 --projection
+bun --no-env-file scripts/sql-usage/run.ts plan --measured 30000 --used 25000
+```
+
+The [Vercel integration](https://vercel.com/marketplace/prisma) links to [Prisma Postgres pricing](https://www.prisma.io/pricing): Free includes 200,000 operations per month and Starter ($10/month) includes 1 million, then $8 per extra million. [Exhausting Free blocks reads and writes](https://www.prisma.io/docs/postgres/faq#what-happens-if-i-exceed-the-included-queries-on-the-free-tier). Check the actual plan, shared consumption and any spend limit before a game. A hard cap can also stop a game in progress.
+
+The calculator reserves 20% of the original allowance: `floor(max(0, 0.8 * allowance - used) / statementsPerGame)`. The following estimates assume no prior usage, one server process, one host, an open display, eight teams, 13 boards, 208 changes, 273 losing buzzes and 60 minutes. These are **planning examples, not guaranteed capacity**. Local `pg` does not reproduce hosted pooling or Accelerate; failed statements may be missing, and development rendering, retries, other traffic and serverless instance counts can differ.
+
+| Players | Chat | Estimated top-level SQL | Free example (200k) | Starter example (1M) |
+| ---: | --- | ---: | ---: | ---: |
+| 10 | Off | 12,025 | 13 | 66 |
+| 10 | 10 messages | 18,253 | 8 | 43 |
+| 50 | Off | 13,145 | 12 | 60 |
+| 50 | 50 messages | 26,813 | 5 | 29 |
+| 50 | 50 messages, projected | 32,181 | 4 | 24 |
+| 100 | Off | 14,545 | 11 | 55 |
+| 100 | 100 messages | 48,313 | 3 | 16 |
+
+The model uses the [local measurements](./archive/database-runtime.md), not the [earlier static assumptions](./archive/database-usage.md):
+
+- Start with R4's 13,145 top-level statements. Adjust by 28 per player above or below 50 (25 for a join with listeners plus 3 for the stream). The fixed-action test found flat SQL from 5 to 100 players. For a second process, assume 12.65 extra statements per change and join. These are the supported ranges, not limits on the game.
+- For chat, assume all players open two channels (3 to subscribe and 8 per channel), then 6 per summary after each change or send plus 72 per minute per process. Count 17 per send and 8 per recipient, assuming 80% team messages with evenly sized teams and 20% Everyone. Projection adds one read per change and join, 84 per minute and 7 per Everyone send on one display.
+- At one minute the model estimates 22,565 and 44,065 for the 50- and 100-player chat runs, versus 22,776 and 45,367 observed. This is a calibration check, not independent validation. Reconnects, browser refocus, host panel refetches, uneven teams and different game modes need separate measurement. Recalibrate after changing the read paths.
+
+### Proposals for spending less
+
+1. **Use existing host controls first.** Leave chat and projection off when not needed. For announcements, set Everyone to staff-only or use slow mode. These reduce sends, not the idle cost of open streams. Consider a per-game **Economy** preset with chat off by default, opt-in team chat, projection off and click-to-open chat on wide screens. Keep overrides visible; do not auto-disable features mid-game.
+2. **Validate relation joins before shipping.** The local experiment cut top-level R5 statements from 22,776 to 15,420. Compare query time, CPU, bytes, score correctness and stream latency as well as counts. A preview feature on the local driver is not proof of the same gain on Prisma Postgres.
+3. **Reduce unnecessary chat reads.** Test fetching only the visible channel, showing unread indicators for the rest and avoiding status invalidations on message-only pulses. Keep removals, team changes, mute expiry and missed-notification recovery correct. Benchmark longer idle refresh intervals before changing them.
+4. **Offer a host-side estimate, not a live database meter.** Reuse calibrated coefficients in an offline pre-game estimate with expected players, duration and messages. Show how each toggle changes the range. Workspace limits belong to the operator; a game host should not receive billing credentials or other games' usage.
+
+The lab changes no hosted settings, gameplay rules or permissions. Don't cache away per-update access checks: the measured SQL was batched, and immediate revocation matters.
+
 ## Load runner
 
 [scripts/load/run.ts](../scripts/load/run.ts) drives real bots against the app's real HTTP/tRPC/SSE endpoints. Each bot joins with its own token and holds the same two streams as a player page (game state and chat). It chats through the real invalidation-plus-fetch path and buzzes when the buzzer opens. Four more clients act as owner (coordinator), co-host, moderator and audience display.

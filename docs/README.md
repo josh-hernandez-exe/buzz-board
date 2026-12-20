@@ -29,6 +29,7 @@ flowchart LR
 | Write or run tests | [Testing](./testing.md) |
 | Change how things look | [Design system](./design-system.md) (including the [logo](./design-system.md#logo-and-brand-assets)) |
 | Know how many players one server handles | [Load scaling](./load-scaling.md) |
+| Measure SQL changes or estimate games per month | [Local SQL usage lab](./operations.md#sql-usage-lab), [original estimates](./archive/database-usage.md) and [local measurements](./archive/database-runtime.md) |
 | Plan a hosted release or rollback | [Vercel update and fallback plan](./vercel-migration-plan.md) |
 | Choose a licence | [Licensing](./licensing.md) |
 
@@ -46,7 +47,7 @@ flowchart LR
 | [load-scaling.md](./load-scaling.md) | Measured behaviour at 10, 100 and 1,000 players. |
 | [vercel-migration-plan.md](./vercel-migration-plan.md) | Plan for moving to and rolling back a Vercel deployment. A plan, not a completed rehearsal. |
 | [licensing.md](./licensing.md) | Licence options for the code and content. |
-| [archive/](./archive/README.md) | History kept for reference, not kept in step with the code: how the logo was generated and chosen. |
+| [archive/](./archive/README.md) | Historical reports and design decisions, not kept in step with the code. |
 
 ## Keeping these up to date
 
