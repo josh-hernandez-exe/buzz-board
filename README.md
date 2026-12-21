@@ -31,11 +31,13 @@ The [T3 Stack](https://create.t3.gg/) is a modular and type-safe full-stack deve
 
 ### Releases
 
-| Version                                                                            | Release                                                                                                                                                                                                                   | Compatibility                                                                                                                               |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| [v5.1.0](https://github.com/josh-hernandez-exe/buzz-board/releases/tag/v5.1.0)     | 2026-12-21 live-usage optimization: fewer live SQL statements and Redis requests, active-channel chat loading, and host economy controls                                                                                  | Backward-compatible application update; no new database migration                                                                           |
-| [v5.0.0](https://github.com/josh-hernandez-exe/buzz-board/releases/tag/v5.0.0)     | Wednesday's 2026-12-16 event release, recorded at `db77e2a`: game modes and desks, split audience displays, scored/queued play, player roster controls, staff roles, chat, and the Prisma/PostgreSQL credential migration | Major release for operators: deploy only after the reviewed additive migrations and the irreversible credential migration have been applied |
-| [v0.4.0.0](https://github.com/josh-hernandez-exe/buzz-board/releases/tag/v0.4.0.0) | Final 2025 production snapshot                                                                                                                                                                                            | Historical source only; not a rollback for the current database                                                                             |
+| Version                                                                            | Commit date | Release                                                                                                                                                                 | Compatibility                                                                                                                               |
+| ---------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| [v5.1.0](https://github.com/josh-hernandez-exe/buzz-board/releases/tag/v5.1.0)     | 2026-12-21  | Live-usage optimization: fewer live SQL statements and Redis requests, active-channel chat loading, and host economy controls                                            | Backward-compatible application update; no new database migration                                                                           |
+| [v5.0.0](https://github.com/josh-hernandez-exe/buzz-board/releases/tag/v5.0.0)     | 2026-12-17  | Event release, recorded at `db77e2a`: game modes and desks, split audience displays, scored/queued play, player roster controls, staff roles, chat, and the Prisma/PostgreSQL credential migration | Major release for operators: deploy only after the reviewed additive migrations and the irreversible credential migration have been applied |
+| [v0.4.0.0](https://github.com/josh-hernandez-exe/buzz-board/releases/tag/v0.4.0.0) | 2025-12-18  | Final 2025 production snapshot                                                                                                                                          | Historical source only; not a rollback for the current database                                                                             |
+
+Dates above and in the changelog are the corresponding commit dates. GitHub release publication dates may be later, especially for historical releases that were documented after the commits were made.
 
 The 5.x line is the maintained release line. `5.0.0` is the major boundary because the deployed data platform changed, including a migration that cannot be rolled back to the old application. `5.1.0` is a minor release because the schema and operator contract remain compatible while adding features and reducing resource use.
 
@@ -313,7 +315,7 @@ These are ideas, not implemented features or release commitments:
 
 ## Change Log
 
-### Version 5.1.0 (Live usage optimization)
+### Version 5.1.0 — 2026-12-21 (Live usage optimization)
 
 - Added an isolated SQL/Redis usage lab and an offline game-capacity planner.
 - Reduced live database reads with joined Prisma relations, shared game snapshots, and short-lived grouping of identical read bursts.
@@ -323,16 +325,16 @@ These are ideas, not implemented features or release commitments:
 - Local 50-player chat SQL fell 60.4%; final 100-player runs met the buzz and chat delivery targets.
 - No schema migration; generated Prisma Client must be refreshed for `relationJoins`.
 
-### Version 5.0.0 (Event platform)
+### Version 5.0.0 — 2026-12-17 (Event platform)
 
-- Released the 2026 event-platform build on 2026-12-16, recorded by commit `db77e2a`.
+- Released the 2026 event-platform build at commit `db77e2a`, dated 2026-12-17.
 - Added Ranked Answers, Category Grid, Sequential Quiz, queued and first-buzz play, team captains, chat, moderation and audience displays.
 - Added separate questions and scores/chat projection windows, live player score tiles, local sound controls and sortable/filterable roster controls.
 - Added staff roles, invitations, recovery flows, guarded local sign-in and seeded sample games.
 - Added score history, game lifecycle controls, typed submissions, live reconnection and multi-process-aware load tooling.
 - Migrated to Prisma 7 and the PostgreSQL adapter, and introduced the hashed-credential migration. Operators must apply the reviewed migration chain before serving this version.
 
-### Version 4.0.0 (Rewrite)
+### Version 4.0.0 — 2025-12-18 (Rewrite)
 
 - Migrated the project to the T3 Stack.
 - Introduced modern technologies: Next.js, Prisma, tRPC, Tailwind CSS, and shadcn.
@@ -342,11 +344,11 @@ These are ideas, not implemented features or release commitments:
 - Enhanced error handling using `neverthrow`.
 - Updated the README with detailed setup and usage instructions.
 
-### Version 3.1
+### Version 3.1 — 2023-12-16
 
 - Dockerized the build.
 
-### Version 3.0
+### Version 3.0 — 2019-06-29
 
 - Python 3 compatiblity
   - Tested with Python 3.6
@@ -356,14 +358,14 @@ These are ideas, not implemented features or release commitments:
     - This allows the project to run without internet.
       - Although inital project setup still requires internet.
 
-### Version 2.1.0
+### Version 2.1.0 — 2017-12-29
 
 - The scoreboard page is configurable inside of the `config.json`. The `example_config.json` should be updated showing how.
   - The poll period (how often the scoreboard makes a `GET` request to the server for new info) is configurable.
   - The refresh threshold can be configurable. The scoreboard tracks the number of times it has made requests to the server, when the count exceeds the threshold, the page is refreshed. This is normally an issue when the page is viewed on a mobile browser.
 - Added admin feature to select team who has buzzed in (team buzzer state `1`), and select all the teams who have buzzed in but got the wrong answer (team buzzer state `2`).
 
-### Version 2.0.0
+### Version 2.0.0 — 2017-03-17
 
 - Several Admin Features have been added.
   - As a result, the configuation data sent from server to client is very different
@@ -371,14 +373,14 @@ These are ideas, not implemented features or release commitments:
     - A set operation for multiple teams is broken down into several additions and subtractions
   - The set operation now changes the scaleFactor to `1.0`
 
-### Version 1.0.2
+### Version 1.0.2 — 2016-12-30
 
 - The scoreboard meta data is no logger written to file and read from file, but now just kept in memory. This has increased the response time of the scoreboard page.
 
-### Version 1.0.1
+### Version 1.0.1 — 2016-07-21
 
 - Made the http server be threaded, note that the class `BaseHTTPServer.HTTPServer` is single threaded
 
-### Version 1.0.0
+### Version 1.0.0 — 2015-12-24
 
 - Initial Release
