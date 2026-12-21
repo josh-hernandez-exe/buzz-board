@@ -10,6 +10,7 @@ Related: [subsystem documents](./systems/README.md) (how each part of the code u
 
 - [Where data lives](#where-data-lives)
 - [How the code reaches the database](#how-the-code-reaches-the-database)
+- [Live query efficiency](#live-query-efficiency)
 - [Relationships](#relationships)
 - [Conventions](#conventions)
 - [Tables](#tables)
@@ -90,6 +91,50 @@ flowchart LR
 - **Connection mode.** A `prisma+postgres:` URL from Prisma Postgres uses Prisma 7's `accelerateUrl` option. Ordinary `postgres://` and `postgresql://` URLs use the `pg` driver adapter, with no query engine binary or process. `DEV_DATABASE_URL`, when set, overrides `DATABASE_URL` for both the app and Prisma CLI; production leaves it unset. The adapter's pool settings and URL parameters (`connection_limit`, `pool_timeout`, `schema`, `pgbouncer`, `sslmode`) are in [game transactions](./systems/game-transactions.md#the-connection-pool). [Load scaling](./load-scaling.md#prisma-7) has the measured CPU and latency impact.
 - **The CLI's settings** are in [prisma.config.ts](../prisma.config.ts): the schema and migrations paths, the development seed (`bun run db:seed`, which Prisma runs only for `prisma db seed`, never for `migrate deploy`, `dev` or `reset`; see [sample games](./systems/auth-and-identity.md#sample-games)), `DATABASE_URL`, and an optional `SHADOW_DATABASE_URL` for `migrate dev`. It reads `.env` itself as Prisma 6 did, expanding `${VAR}` references; variables already set in the environment (CI, `bun --env-file=...`) win. It reads only `.env`, never `.env.local` or `.env.production`, so production migrations still need `bun --env-file=.env.production`. The schema's `datasource` names only the provider.
 - **Raw SQL.** A `$queryRaw` result can't contain a `void` column (Prisma 7 refuses to decode it), so statements run only for their effect, such as `SELECT pg_advisory_xact_lock(...)` or `set_config`, use `$executeRaw`.
+
+## Live query efficiency
+
+The 5.1 optimization release changes **query strategy and request fan-out**, not the relational model. It adds no table, column, enum, index or migration. `Game.settings` continues to store the opt-in chat economy flags, and PostgreSQL remains authoritative. See [the live-usage specification](./live-usage-spec.md) for measurements and [load scaling](./load-scaling.md#live-usage-comparison) for the latency results.
+
+### Before and after
+
+```mermaid
+flowchart LR
+  subgraph Before["5.0 live-read shape"]
+    B1["game state request"] --> B2["nested Prisma reads"]
+    B2 --> B3["extra game, queue and winner reads"]
+    B1 --> B4["chat/status reads"]
+    B4 --> B5["all open channels refresh"]
+    B5 --> B6["INCR / EXPIRE per chat limiter key"]
+  end
+  subgraph After["5.1 live-read shape"]
+    A1["game state request"] --> A2["joined snapshot"]
+    A2 --> A3["reuse window and queue data"]
+    A1 --> A4["shared four-millisecond read groups"]
+    A4 --> A5["only active chat channel"]
+    A5 --> A6["one Redis EVAL for all limiter keys"]
+  end
+```
+
+| Area             | 5.0 shape                                                                                                                  | 5.1 shape                                                                                                                                                                                              | Invariant                                                                                                                                                                             |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nested state     | Prisma could issue additional statements for nested relations, and queue/winner helpers could read the game again          | `relationJoins` plus `relationLoadStrategy: "join"` fetches selected game, roster, score, channel and mode relations in one statement. Helpers reuse the snapshot's `id`, mode, buzzer mode and window | Preserve response shape, relation order, queue/legacy winner rules and score history                                                                                                  |
+| Burst fan-out    | A stream change could cause the same game or channel window to be read once per nearly simultaneous viewer                 | [groupReads.ts](../src/server/db/groupReads.ts) coalesces only identical work for a four-millisecond dispatch window                                                                                   | Remove a pending entry before its query starts. Never share personalized authorization or credential results. A request arriving after dispatch must start its own current read       |
+| Live chat state  | Viewers requested channel and policy information repeatedly and background UI could refresh channels that were not visible | One joined chat summary carries revisions, policies, active mutes and chat-usage flags, with no message bodies. The UI refreshes only the visible channel; inactive channels get an update indicator   | Membership, role and mute permissions are projected from current rows for every viewer. A closed panel or late response cannot restore removed text                                   |
+| Message windows  | A full recent window was fetched after notification                                                                        | Identical channel cursors can share one raw window read, then each viewer is redacted independently. Unchanged revisions and a safe cursor return append-only messages                                 | A changed revision, policy, moderation event, invalid cursor, removal or reconnect gets a complete authorized view                                                                    |
+| Chat limiting    | Sender burst, sender minute and game ceilings required multiple Redis commands                                             | One `EVAL` atomically increments all three fixed windows and returns the retry decision                                                                                                                | Expiry still starts only once and is not extended by retries. Redis script internals still execute the increments and expirations; command-count reduction is not a billing guarantee |
+| Economy controls | Chat-capable views subscribed by default                                                                                   | Hosts can disable chat, projection and sender names, or keep chat available but on demand                                                                                                              | Settings never delete history and never bypass role or team-channel checks. A preset is not a permission model                                                                        |
+
+### Optimization rules
+
+1. **Optimize statements, not correctness.** Keep the per-request membership and staff checks in place. Never cache credentials, viewer permissions, private messages or another viewer's redacted response in Redis or process memory.
+2. **Group interchangeable data, not actors.** A shared game row or channel window is safe only when all viewer-specific filtering, redaction, ownership and moderation decisions happen after the shared read. Do not include the credential lookup in a group.
+3. **Reuse a committed snapshot inside one read path.** Pass the game window and mode to buzzer helpers instead of loading `Game` again. Do not reuse the snapshot across notifications or transactions where a commit could have changed it.
+4. **Make cursor and revision resets explicit.** Incremental chat reads require both an unchanged modification revision and a valid newest sequence. Falls through to a full refresh when a clear, pin, policy, mute, name, removal or reconnect could make the old view unsafe.
+5. **Reduce round trips only on the active privacy path.** Opening a team channel on demand is a deliberate read. Do not add hidden background subscriptions, poll all channels, or treat a hidden tab as a guaranteed savings if the interface still needs that data.
+6. **Count client commands and server work separately.** One Lua `EVAL` lowers network round trips but Redis still executes the script's `INCR`, `EXPIRE` and `TTL` commands. Record provider meters independently.
+7. **Measure before changing SQL shape.** The isolated [SQL usage lab](./operations.md#sql-usage-lab) must run against disposable loopback services. Record top-level statements, nested statements, latency, correctness and error counts; never profile a hosted shared database.
+8. **Treat Prisma upgrades as query-plan changes.** `relationJoins` is a generated-client preview feature, not DDL. Regenerate the client and rerun the integration, browser, build and load gates after Prisma or adapter changes. Roll back the application feature and regenerate the previous client if a provider cannot support the query strategy.
 
 ## Relationships
 

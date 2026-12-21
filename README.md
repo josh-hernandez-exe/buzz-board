@@ -29,7 +29,15 @@ The [T3 Stack](https://create.t3.gg/) is a modular and type-safe full-stack deve
 
 ## Usage
 
-The [2025 production release (v0.4.0.0)](https://github.com/josh-hernandez-exe/buzz-board/releases/tag/v0.4.0.0) pins the final build deployed that year. It is a historical source snapshot, not a rollback for today's database.
+### Releases
+
+| Version                                                                            | Release                                                                                                                                                                                                                   | Compatibility                                                                                                                               |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| [v5.1.0](https://github.com/josh-hernandez-exe/buzz-board/releases/tag/v5.1.0)     | 2026-12-21 live-usage optimization: fewer live SQL statements and Redis requests, active-channel chat loading, and host economy controls                                                                                  | Backward-compatible application update; no new database migration                                                                           |
+| [v5.0.0](https://github.com/josh-hernandez-exe/buzz-board/releases/tag/v5.0.0)     | Wednesday's 2026-12-16 event release, recorded at `db77e2a`: game modes and desks, split audience displays, scored/queued play, player roster controls, staff roles, chat, and the Prisma/PostgreSQL credential migration | Major release for operators: deploy only after the reviewed additive migrations and the irreversible credential migration have been applied |
+| [v0.4.0.0](https://github.com/josh-hernandez-exe/buzz-board/releases/tag/v0.4.0.0) | Final 2025 production snapshot                                                                                                                                                                                            | Historical source only; not a rollback for the current database                                                                             |
+
+The 5.x line is the maintained release line. `5.0.0` is the major boundary because the deployed data platform changed, including a migration that cannot be rolled back to the old application. `5.1.0` is a minor release because the schema and operator contract remain compatible while adding features and reducing resource use.
 
 Players join with a code or link and a nickname; no account is needed. Hosts sign in to create games, share them, run the buzzer and scores, and finish, reopen, duplicate or delete them.
 
@@ -304,6 +312,25 @@ These are ideas, not implemented features or release commitments:
 
 
 ## Change Log
+
+### Version 5.1.0 (Live usage optimization)
+
+- Added an isolated SQL/Redis usage lab and an offline game-capacity planner.
+- Reduced live database reads with joined Prisma relations, shared game snapshots, and short-lived grouping of identical read bursts.
+- Consolidated chat rate limiting into one Redis request while preserving fixed windows and fail-closed chat.
+- Refreshes only the visible chat channel and leaves inactive channels with an update indicator.
+- Added host economy controls to turn off chat, projection and sender names without deleting history.
+- Local 50-player chat SQL fell 60.4%; final 100-player runs met the buzz and chat delivery targets.
+- No schema migration; generated Prisma Client must be refreshed for `relationJoins`.
+
+### Version 5.0.0 (Event platform)
+
+- Released the 2026 event-platform build on 2026-12-16, recorded by commit `db77e2a`.
+- Added Ranked Answers, Category Grid, Sequential Quiz, queued and first-buzz play, team captains, chat, moderation and audience displays.
+- Added separate questions and scores/chat projection windows, live player score tiles, local sound controls and sortable/filterable roster controls.
+- Added staff roles, invitations, recovery flows, guarded local sign-in and seeded sample games.
+- Added score history, game lifecycle controls, typed submissions, live reconnection and multi-process-aware load tooling.
+- Migrated to Prisma 7 and the PostgreSQL adapter, and introduced the hashed-credential migration. Operators must apply the reviewed migration chain before serving this version.
 
 ### Version 1.0.0
 
