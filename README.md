@@ -332,32 +332,19 @@ These are ideas, not implemented features or release commitments:
 - Added score history, game lifecycle controls, typed submissions, live reconnection and multi-process-aware load tooling.
 - Migrated to Prisma 7 and the PostgreSQL adapter, and introduced the hashed-credential migration. Operators must apply the reviewed migration chain before serving this version.
 
-### Version 1.0.0
+### Version 4.0.0 (Rewrite)
 
-- Initial Release
+- Migrated the project to the T3 Stack.
+- Introduced modern technologies: Next.js, Prisma, tRPC, Tailwind CSS, and shadcn.
+- Added support for multiple authentication providers via NextAuth.js.
+- Refactored the backend to use PostgreSQL and KeyDB.
+- Improved UI/UX with Tailwind CSS and reusable components.
+- Enhanced error handling using `neverthrow`.
+- Updated the README with detailed setup and usage instructions.
 
-### Version 1.0.1
+### Version 3.1
 
-- Made the http server be threaded, note that the class `BaseHTTPServer.HTTPServer` is single threaded
-
-### Version 1.0.2
-
-- The scoreboard meta data is no logger written to file and read from file, but now just kept in memory. This has increased the response time of the scoreboard page.
-
-### Version 2.0.0
-
-- Several Admin Features have been added.
-  - As a result, the configuation data sent from server to client is very different
-  - Multiple teams can be sent in an operation
-    - A set operation for multiple teams is broken down into several additions and subtractions
-  - The set operation now changes the scaleFactor to `1.0`
-
-### Version 2.1.0
-
-- The scoreboard page is configurable inside of the `config.json`. The `example_config.json` should be updated showing how.
-  - The poll period (how often the scoreboard makes a `GET` request to the server for new info) is configurable.
-  - The refresh threshold can be configurable. The scoreboard tracks the number of times it has made requests to the server, when the count exceeds the threshold, the page is refreshed. This is normally an issue when the page is viewed on a mobile browser.
-- Added admin feature to select team who has buzzed in (team buzzer state `1`), and select all the teams who have buzzed in but got the wrong answer (team buzzer state `2`).
+- Dockerized the build.
 
 ### Version 3.0
 
@@ -369,16 +356,29 @@ These are ideas, not implemented features or release commitments:
     - This allows the project to run without internet.
       - Although inital project setup still requires internet.
 
-### Version 3.1
+### Version 2.1.0
 
-- Dockerized the build.
+- The scoreboard page is configurable inside of the `config.json`. The `example_config.json` should be updated showing how.
+  - The poll period (how often the scoreboard makes a `GET` request to the server for new info) is configurable.
+  - The refresh threshold can be configurable. The scoreboard tracks the number of times it has made requests to the server, when the count exceeds the threshold, the page is refreshed. This is normally an issue when the page is viewed on a mobile browser.
+- Added admin feature to select team who has buzzed in (team buzzer state `1`), and select all the teams who have buzzed in but got the wrong answer (team buzzer state `2`).
 
+### Version 2.0.0
 
-### Version 4.0.0 (Rewrite)
-- Migrated the project to the T3 Stack.
-- Introduced modern technologies: Next.js, Prisma, tRPC, Tailwind CSS, and shadcn.
-- Added support for multiple authentication providers via NextAuth.js.
-- Refactored the backend to use PostgreSQL and KeyDB.
-- Improved UI/UX with Tailwind CSS and reusable components.
-- Enhanced error handling using `neverthrow`.
-- Updated the README with detailed setup and usage instructions.
+- Several Admin Features have been added.
+  - As a result, the configuation data sent from server to client is very different
+  - Multiple teams can be sent in an operation
+    - A set operation for multiple teams is broken down into several additions and subtractions
+  - The set operation now changes the scaleFactor to `1.0`
+
+### Version 1.0.2
+
+- The scoreboard meta data is no logger written to file and read from file, but now just kept in memory. This has increased the response time of the scoreboard page.
+
+### Version 1.0.1
+
+- Made the http server be threaded, note that the class `BaseHTTPServer.HTTPServer` is single threaded
+
+### Version 1.0.0
+
+- Initial Release
